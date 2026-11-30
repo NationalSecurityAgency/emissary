@@ -1173,7 +1173,7 @@ public class BaseDataObject implements Serializable, Cloneable, Remote, IBaseDat
 
     @Override
     public String getFileType() {
-        return getParameterAsString(FILETYPE);
+        return getParameterAsConcatString(FILETYPE);
     }
 
     @Override
