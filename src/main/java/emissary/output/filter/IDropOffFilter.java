@@ -2,6 +2,8 @@ package emissary.output.filter;
 
 import emissary.config.Configurator;
 import emissary.core.IBaseDataObject;
+import emissary.output.AbstractDropOffPlace;
+import emissary.output.evaluation.OutputEvaluator;
 
 import java.io.OutputStream;
 import java.util.Collection;
@@ -150,4 +152,9 @@ public interface IDropOffFilter {
      * Get the set of configured output types
      */
     Collection<String> getOutputTypes();
+
+    /** Explain this filter's decision without invoking its write path. */
+    default OutputEvaluator evaluatorFor(final AbstractDropOffPlace place) {
+        return new DropOffFilterEvaluator(place, this);
+    }
 }
