@@ -29,7 +29,7 @@ class RequestSizeLimitFilterTest {
     void setUp() {
         when(this.request.getMethod()).thenReturn("POST");
         when(this.request.getUriInfo()).thenReturn(this.uriInfo);
-        when(this.uriInfo.getPath()).thenReturn("output/Place/sinks/JSON/trace");
+        when(this.uriInfo.getPath()).thenReturn("output/Place/destinations/JSON/report");
     }
 
     @Test
