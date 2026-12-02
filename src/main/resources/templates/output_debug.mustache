@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <title>Debug output</title>
+    <base href="{{baseResourcePath}}/">
+    <link rel="stylesheet" href="css/lib/bootstrap.min.css">
+    <link type="text/css" rel="stylesheet" href="css/emissary.css"/>
+  </head>
+
+  <body>
+  <header></header>
+  <main class="container">
+    <h2>Debug output</h2>
+    <p class="text-muted">
+      Describe a payload. The server evaluates what each configured destination would write and why anything is left out.
+      No output is produced.
+    </p>
+
+    <form id="output-test-form">
+      <div class="row">
+        <div class="col-md-6 mb-3">
+          <label class="form-label" for="place">Output place</label>
+          <select class="form-select" id="place"></select>
+        </div>
+        <div class="col-md-6 mb-3">
+          <label class="form-label" for="destination">Destination</label>
+          <select class="form-select" id="destination"></select>
+        </div>
+      </div>
+
+      <div class="card mb-3">
+        <div class="card-header">Payload</div>
+        <div class="card-body">
+          <div class="row">
+            <div class="col-md-4 mb-3">
+              <label class="form-label" for="fileType">File type</label>
+              <input class="form-control" id="fileType" value="UNKNOWN">
+            </div>
+            <div class="col-md-4 mb-3">
+              <label class="form-label" for="form">Form</label>
+              <input class="form-control" id="form" value="UNKNOWN">
+            </div>
+            <div class="col-md-4 mb-3 d-flex align-items-end">
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="outputable" checked>
+                <label class="form-check-label" for="outputable">Allowed to be output</label>
+              </div>
+            </div>
+          </div>
+          <div class="mb-0">
+            <label class="form-label" for="content">Content</label>
+            <textarea class="form-control" id="content" rows="2" placeholder="Optional payload content"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="card mb-3">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <span>Parameters</span>
+          <button type="button" class="btn btn-sm btn-outline-secondary" id="add-parameter">Add parameter</button>
+        </div>
+        <div class="card-body">
+          <table class="table table-sm align-middle mb-0">
+            <thead>
+              <tr><th>Name</th><th>Value</th><th></th></tr>
+            </thead>
+            <tbody id="parameter-rows"></tbody>
+          </table>
+          <div class="text-muted small mt-2">Leave empty if the payload has no parameters.</div>
+        </div>
+      </div>
+
+      <div class="card mb-3">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <span>Views</span>
+          <button type="button" class="btn btn-sm btn-outline-secondary" id="add-view">Add view</button>
+        </div>
+        <div class="card-body">
+          <table class="table table-sm align-middle mb-0">
+            <thead>
+              <tr><th>Name</th><th>Content</th><th></th></tr>
+            </thead>
+            <tbody id="view-rows"></tbody>
+          </table>
+          <div class="text-muted small mt-2">Leave empty if the payload has no alternate views.</div>
+        </div>
+      </div>
+
+      <details class="mb-3">
+        <summary>Advanced</summary>
+        <div class="row mt-3">
+          <div class="col-md-4 mb-3">
+            <label class="form-label" for="shortName">Short name</label>
+            <input class="form-control" id="shortName" value="sample">
+          </div>
+          <div class="col-md-8 mb-3">
+            <label class="form-label" for="members">Children (JSON array)</label>
+            <textarea class="form-control font-monospace" id="members" rows="2"
+                      placeholder='[{"shortName":"child","form":"TEXT"}]'></textarea>
+          </div>
+        </div>
+      </details>
+
+      <button type="submit" class="btn btn-primary">Show what gets emitted</button>
+    </form>
+
+    <div id="output-test-status" class="alert mt-3" role="status" style="display:none"></div>
+
+    <div id="output-test-summary" class="mt-3" style="display:none">
+      <table class="table table-sm">
+        <thead>
+          <tr><th>Item</th><th>Result</th><th>Why</th></tr>
+        </thead>
+        <tbody id="output-test-rows"></tbody>
+      </table>
+      <details>
+        <summary>Raw response</summary>
+        <pre id="output-test-raw" class="mt-2 p-3 bg-light border rounded"></pre>
+      </details>
+    </div>
+  </main>
+
+  <script src="js/lib/jquery.min.js"></script>
+  <script src="js/lib/popper.min.js"></script>
+  <script src="js/lib/bootstrap.min.js"></script>
+  <script src="js/emissary.js" type="text/javascript"></script>
+
+  <script>
+    function outputTestBase64(text) {
+      return btoa(unescape(encodeURIComponent(text)));
+    }
+
+    function outputTestStatus(message, level) {
+      $('#output-test-status')
+        .removeClass('alert-info alert-success alert-warning alert-danger')
+        .addClass('alert alert-' + level)
+        .text(message)
+        .show();
+    }
+
+    function outputTestAddRow(body, namePlaceholder, valuePlaceholder) {
+      var row = $('<tr></tr>');
+      $('<td></td>').append($('<input class="form-control form-control-sm">').attr('placeholder', namePlaceholder)).appendTo(row);
+      $('<td></td>').append($('<input class="form-control form-control-sm">').attr('placeholder', valuePlaceholder)).appendTo(row);
+      $('<td class="text-end"></td>').append('<button type="button" class="btn btn-sm btn-outline-danger">Remove</button>').appendTo(row);
+      row.find('button').on('click', function () {
+        row.remove();
+      });
+      $(body).append(row);
+    }
+
+    function outputTestSetOptions(selector, values, fallback) {
+      var select = $(selector);
+      var current = select.val();
+      select.empty();
+      var options = values && values.length ? values : (fallback ? [fallback] : []);
+      options.forEach(function (value) {
+        select.append($('<option>').val(value).text(value));
+      });
+      if (current && options.indexOf(current) >= 0) {
+        select.val(current);
+      }
+    }
+
+    function outputTestLoadDestinations() {
+      var place = $('#place').val();
+      if (!place) {
+        return;
+      }
+      $.getJSON('api/output/' + encodeURIComponent(place) + '/destinations')
+        .done(function (data) {
+          outputTestSetOptions('#destination', data, 'JSON');
+        })
+        .fail(function () {
+          outputTestSetOptions('#destination', [], 'JSON');
+        });
+    }
+
+    function outputTestLoadPlaces() {
+      $.getJSON('api/output/places')
+        .done(function (data) {
+          outputTestSetOptions('#place', data, 'DropOffPlace');
+          outputTestLoadDestinations();
+        })
+        .fail(function () {
+          outputTestSetOptions('#place', [], 'DropOffPlace');
+          outputTestLoadDestinations();
+        });
+    }
+
+    function outputTestParameters() {
+      var parameters = {};
+      $('#parameter-rows tr').each(function () {
+        var key = $(this).find('input').eq(0).val().trim();
+        var value = $(this).find('input').eq(1).val();
+        if (key.length === 0) {
+          return;
+        }
+        if (!parameters[key]) {
+          parameters[key] = [];
+        }
+        parameters[key].push(value);
+      });
+      return parameters;
+    }
+
+    function outputTestViews() {
+      var views = {};
+      $('#view-rows tr').each(function () {
+        var name = $(this).find('input').eq(0).val().trim();
+        var content = $(this).find('input').eq(1).val();
+        if (name.length > 0) {
+          views[name] = outputTestBase64(content);
+        }
+      });
+      return views;
+    }
+
+    function outputTestResult(data) {
+      var rows = $('#output-test-rows').empty();
+      data.checks.forEach(function (check) {
+        var outcome = check.outcome === 'EMIT' ? 'Will be written'
+          : check.outcome === 'SUPPRESS' ? 'Left out' : 'Can’t tell';
+        var level = check.outcome === 'EMIT' ? 'success'
+          : check.outcome === 'SUPPRESS' ? 'danger' : 'warning';
+        var row = $('<tr></tr>');
+        $('<td></td>').text(check.path).appendTo(row);
+        $('<td></td>').append($('<span class="badge"></span>').addClass('text-bg-' + level).text(outcome)).appendTo(row);
+        $('<td></td>').text(check.explanation).appendTo(row);
+        rows.append(row);
+      });
+      $('#output-test-raw').text(JSON.stringify(data, null, 2));
+      $('#output-test-summary').show();
+    }
+
+    $(document).ready(function () {
+      $('#add-parameter').on('click', function () {
+        outputTestAddRow('#parameter-rows', 'EMAIL', 'person@example.com');
+      });
+      $('#add-view').on('click', function () {
+        outputTestAddRow('#view-rows', 'TEXT', 'view content');
+      });
+      $('#place').on('change', outputTestLoadDestinations);
+      outputTestLoadPlaces();
+
+      $('#output-test-form').on('submit', function (event) {
+        event.preventDefault();
+
+        var place = $('#place').val();
+        var destination = $('#destination').val();
+        if (!place || !destination) {
+          outputTestStatus('Choose an output place and destination.', 'warning');
+          return;
+        }
+
+        var payload = {
+          fileType: $('#fileType').val().trim() || 'UNKNOWN',
+          form: $('#form').val().trim() || 'UNKNOWN',
+          shortName: $('#shortName').val().trim() || 'sample',
+          outputable: $('#outputable').is(':checked')
+        };
+
+        var content = $('#content').val();
+        if (content.length > 0) {
+          payload.content = outputTestBase64(content);
+        }
+
+        var parameters = outputTestParameters();
+        if (Object.keys(parameters).length > 0) {
+          payload.parameters = parameters;
+        }
+
+        var views = outputTestViews();
+        if (Object.keys(views).length > 0) {
+          payload.views = views;
+        }
+
+        try {
+          var members = $('#members').val().trim();
+          if (members.length > 0) {
+            payload.members = JSON.parse(members);
+          }
+        } catch (e) {
+          outputTestStatus('Children must be valid JSON: ' + e.message, 'warning');
+          return;
+        }
+
+        $('#output-test-summary').hide();
+        outputTestStatus('Checking...', 'info');
+
+        $.ajax({
+          url: 'api/output/' + encodeURIComponent(place) + '/destinations/' + encodeURIComponent(destination) + '/report',
+          type: 'POST',
+          contentType: 'application/json',
+          dataType: 'json',
+          data: JSON.stringify(payload)
+        }).done(function (data) {
+          var unknown = data.unknown || 0;
+          var suppressed = data.suppressed || 0;
+          if (unknown > 0) {
+            outputTestStatus('Some items could not be decided. Supply the missing context and try again.', 'warning');
+          } else if (suppressed > 0) {
+            outputTestStatus('Done. ' + data.emitted + ' item(s) will be written, ' + suppressed + ' will be left out.', 'info');
+          } else {
+            outputTestStatus('Done. All ' + data.emitted + ' item(s) will be written.', 'success');
+          }
+          outputTestResult(data);
+        }).fail(function (xhr) {
+          var body = xhr.responseJSON || xhr.responseText || xhr.statusText;
+          outputTestStatus('Request failed (' + xhr.status + '): ' + JSON.stringify(body), 'danger');
+        });
+      });
+    });
+  </script>
+
+  </body>
+</html>
