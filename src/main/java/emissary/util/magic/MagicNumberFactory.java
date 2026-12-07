@@ -180,7 +180,7 @@ public class MagicNumberFactory {
      * @param target the parent rule object
      */
     private static void addExtensionsLayer(List<MagicNumber> extensions, MagicNumber target) {
-        target.addDependencyLayer(extensions.toArray(new MagicNumber[0]));
+        target.addDependencyLayer(extensions.toArray(MagicNumber[]::new));
     }
 
     /**

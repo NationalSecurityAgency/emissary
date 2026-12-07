@@ -191,7 +191,7 @@ public abstract class IdPlace extends ServiceProviderPlace {
         if (newForms == null || newForms.isEmpty()) {
             sz = setNonFinalCurrentForm(d, null);
         } else {
-            final String[] forms = newForms.toArray(new String[0]);
+            final String[] forms = newForms.toArray(String[]::new);
             // Set all the but top dog as final
             for (int i = forms.length - 1; i > 0; i--) {
                 setFinalCurrentForm(d, forms[i]);

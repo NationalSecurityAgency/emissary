@@ -119,7 +119,7 @@ class FeedCommandIT extends UnitTest {
 
         @Override
         public Stream<? extends Arguments> provideArguments(ParameterDeclarations parameters, ExtensionContext context) {
-            return cartesian.stream().map(list -> Arguments.of((Object[]) list.toArray(new String[0])));
+            return cartesian.stream().map(list -> Arguments.of((Object[]) list.toArray(String[]::new)));
         }
     }
 

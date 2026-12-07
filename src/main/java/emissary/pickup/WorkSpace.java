@@ -392,7 +392,7 @@ public class WorkSpace implements Runnable {
 
     public List<String> getDirectories() {
         final List<String> l = new ArrayList<>();
-        final PriorityDirectory[] pds = this.myDirectories.toArray(new PriorityDirectory[0]);
+        final PriorityDirectory[] pds = this.myDirectories.toArray(PriorityDirectory[]::new);
         Arrays.sort(pds);
         for (final PriorityDirectory pd : pds) {
             l.add(pd.toString());
@@ -780,7 +780,7 @@ public class WorkSpace implements Runnable {
     @Deprecated
     @SuppressWarnings("AvoidObjectArrays")
     public String[] showPendingItems() {
-        return showPendingItemsList().toArray(new String[0]);
+        return showPendingItemsList().toArray(String[]::new);
     }
 
     /**
