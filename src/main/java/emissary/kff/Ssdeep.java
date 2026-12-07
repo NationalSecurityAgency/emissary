@@ -3,7 +3,6 @@ package emissary.kff;
 import emissary.core.channels.SeekableByteChannelFactory;
 
 import jakarta.annotation.Nullable;
-import org.apache.commons.io.IOUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -709,7 +708,7 @@ public final class Ssdeep {
         final Ssdeep ss = new Ssdeep();
         for (final String f : args) {
             try (InputStream is = Files.newInputStream(Path.of(f))) {
-                final byte[] buffer = IOUtils.toByteArray(is);
+                final byte[] buffer = is.readAllBytes();
                 // output format matches the original ssdeep program
                 System.out.println(ss.fuzzyHash(buffer) + ",\"" + f + "\"");
             }
