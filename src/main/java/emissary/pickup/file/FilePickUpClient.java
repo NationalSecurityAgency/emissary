@@ -15,7 +15,6 @@ import emissary.util.TimeUtil;
 import jakarta.annotation.Nullable;
 
 import java.io.File;
-import java.io.FileFilter;
 import java.io.IOException;
 import java.io.InputStream;
 import java.security.MessageDigest;
@@ -186,12 +185,7 @@ public class FilePickUpClient extends PickUpSpace implements IPickUp {
 
 
             // Or if it is one level down due to an emissary.node.name-emissary.node.port dir
-            for (File subdir : new File(holdingArea).listFiles(new FileFilter() {
-                @Override
-                public boolean accept(File d) {
-                    return d.isDirectory();
-                }
-            })) {
+            for (File subdir : new File(holdingArea).listFiles(File::isDirectory)) {
                 File hdf = new File(subdir + fpart);
                 if (hdf.exists()) {
                     logger.debug("Data recovered from holding subdir " + hdf);
