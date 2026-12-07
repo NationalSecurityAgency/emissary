@@ -2,18 +2,15 @@ package emissary.util;
 
 import jakarta.annotation.Nullable;
 import jakarta.xml.bind.DatatypeConverter;
-import org.apache.commons.io.FileUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
-import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.security.GeneralSecurityException;
 import java.security.KeyStore;
 import java.security.KeyStoreException;
@@ -49,7 +46,7 @@ public class PkiUtil {
             return null;
         }
         final KeyStore keyStore = KeyStore.getInstance(type);
-        String pemData = FileUtils.readFileToString(new File(path), US_ASCII);
+        String pemData = new String(Files.readAllBytes(Path.of(path)), US_ASCII);
         if (isPemCertificate(pemData)) {
             loadKeyStore(keyStore, pemData);
         } else {
@@ -93,7 +90,7 @@ public class PkiUtil {
         if (password.startsWith(FILE_PRE)) {
             final String pth = password.substring(FILE_PRE.length());
             log.debug("Loading key password from file " + pth);
-            try (BufferedReader r = Files.newBufferedReader(Paths.get(pth), UTF_8)) {
+            try (BufferedReader r = Files.newBufferedReader(Path.of(pth), UTF_8)) {
                 realPw = r.readLine();
             }
             if (realPw == null) {
