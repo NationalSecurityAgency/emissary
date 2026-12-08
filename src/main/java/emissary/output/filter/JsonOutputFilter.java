@@ -4,6 +4,9 @@ import emissary.config.Configurator;
 import emissary.core.IBaseDataObject;
 import emissary.core.channels.SeekableByteChannelFactory;
 import emissary.directory.DirectoryEntry;
+import emissary.output.AbstractDropOffPlace;
+import emissary.output.evaluation.EvaluationRequest;
+import emissary.output.evaluation.OutputEvaluator;
 import emissary.output.io.DateFilterFilenameGenerator;
 import emissary.util.TimeUtil;
 
@@ -95,6 +98,68 @@ public class JsonOutputFilter extends AbstractRollableFilter {
     @Override
     public byte[] convert(final List<IBaseDataObject> list, final Map<String, Object> params) throws IOException {
         return jsonMapper.writeValueAsBytes(list);
+    }
+
+    @Override
+    public OutputEvaluator evaluatorFor(final AbstractDropOffPlace place) {
+        return new JsonEvaluator(place, this);
+    }
+
+    private static final class JsonEvaluator extends DropOffFilterEvaluator {
+
+        private final JsonOutputFilter json;
+
+        private JsonEvaluator(final AbstractDropOffPlace place, final JsonOutputFilter json) {
+            super(place, json);
+            this.json = json;
+        }
+
+        @Override
+        protected Verdict decide(final EvaluationRequest request, final IBaseDataObject data) {
+            return switch (request.target) {
+                case PAYLOAD -> this.json.emitsPayload()
+                        ? verdict(true, "payload will be written", "payload is omitted")
+                        : verdict(false, "payload will be written", "payload is omitted because EMIT_PAYLOAD=false");
+                case PRIMARY_CONTENT -> verdict(this.json.emitsPayload(), "primary content will be written",
+                        "primary content is omitted because EMIT_PAYLOAD=false");
+                case VIEW -> this.json.emitsPayload()
+                        ? verdict(request.views == null || request.views.containsKey(request.name),
+                                "view " + request.name + " will be written", "view " + request.name + " is not present")
+                        : verdict(false, "view will be written", "view is omitted because EMIT_PAYLOAD=false");
+                case PARAMETER -> verdict(this.json.includesParameter(request.name),
+                        "parameter " + request.name + " is allowed", "parameter " + request.name + " is denied");
+                case PARAMETER_VALUE -> verdict(this.json.includesParameterValue(request.name, request.value()),
+                        "parameter value is allowed", "parameter value is denied");
+            };
+        }
+
+        @Override
+        protected String describe() {
+            return "JSON filter (" + this.json.getClass().getName() + ", EMIT_PAYLOAD=" + this.json.emitsPayload() + ")";
+        }
+    }
+
+    boolean emitsPayload() {
+        return this.emitPayload;
+    }
+
+    boolean includesParameter(final String key) {
+        return new IbdoParameterFilter().includeParameter(key);
+    }
+
+    boolean includesParameterValue(final String key, final Object value) {
+        if (!includesParameter(key)) {
+            return false;
+        }
+        if (this.denylistValues == null) {
+            return true;
+        }
+        final Set<String> denied = this.denylistValues.get(key);
+        return denied == null || !denied.contains(String.valueOf(value));
+    }
+
+    String outputParameterName(final String key) {
+        return new IbdoParameterFilter().transform(key);
     }
 
     class IbdoParameterFilter extends SimpleBeanPropertyFilter {
