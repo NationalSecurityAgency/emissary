@@ -7,6 +7,7 @@ import emissary.core.Namespace;
 import emissary.core.NamespaceException;
 import emissary.core.sentinel.Sentinel;
 import emissary.core.sentinel.protocols.actions.Action;
+import emissary.core.sentinel.protocols.actions.Exit;
 import emissary.core.sentinel.protocols.actions.Notify;
 import emissary.core.sentinel.protocols.rules.AllMaxTime;
 import emissary.core.sentinel.protocols.rules.AnyMaxTime;
@@ -133,6 +134,8 @@ class ProtocolTest extends UnitTest {
             namespace.when(Namespace::keySet).thenReturn(Set.of());
             sentinelStatic.when(Sentinel::lookup).thenReturn(sentinel);
             protocol.run();
+            assertTrue(protocol.trackers.containsKey("MobileAgent-99"));
+            protocol.run();
         }
 
         assertTrue(protocol.trackers.isEmpty());
@@ -143,6 +146,8 @@ class ProtocolTest extends UnitTest {
         AgentProtocol protocol = new AgentProtocol();
         protocol.action = action;
         protocol.rules.put("RULE", rule1);
+
+        protocol.trackers.put("MobileAgent-02", new AgentTracker("MobileAgent-02"));
 
         IMobileAgent agent = mock(IMobileAgent.class);
         when(agent.getName()).thenReturn("MobileAgent-01");
@@ -157,6 +162,9 @@ class ProtocolTest extends UnitTest {
             namespace.when(() -> Namespace.lookup("MobileAgent-01")).thenReturn(agent);
             namespace.when(() -> Namespace.lookup("MobileAgent-02")).thenThrow(new NamespaceException("gone"));
             sentinelStatic.when(Sentinel::lookup).thenReturn(sentinel);
+            protocol.run();
+            assertTrue(protocol.trackers.containsKey("MobileAgent-01"));
+            assertTrue(protocol.trackers.containsKey("MobileAgent-02"));
             protocol.run();
         }
 
@@ -241,6 +249,35 @@ class ProtocolTest extends UnitTest {
             protocol.configure(config);
             assertEquals(Notify.class, protocol.action.getClass());
             assertEquals(AllMaxTime.class, protocol.rules.get("LONG_RUNNING").getClass());
+        }
+    }
+
+    @Test
+    void rejectsTerminatingActionUnlessAllowed() {
+        Configurator config = new ServiceConfigGuide();
+        config.addEntry("ACTION", Exit.class.getName());
+
+        AgentProtocol protocol = new AgentProtocol();
+        protocol.configure(config);
+
+        assertEquals(Notify.class, protocol.action.getClass());
+
+        Configurator allowed = new ServiceConfigGuide();
+        allowed.addEntry("ACTION", Exit.class.getName());
+        allowed.addEntry("ALLOW_TERMINATING_ACTIONS", "true");
+
+        AgentProtocol allowedProtocol = new AgentProtocol();
+        allowedProtocol.configure(allowed);
+
+        assertEquals(Exit.class, allowedProtocol.action.getClass());
+    }
+
+    @Test
+    void validateWithoutDirectoryPlace() {
+        try (MockedStatic<Namespace> namespace = Mockito.mockStatic(Namespace.class)) {
+            namespace.when(() -> Namespace.lookup(DirectoryPlace.class)).thenReturn(Set.of());
+
+            assertThrows(IllegalStateException.class, () -> protocol.validate("thePlace"));
         }
     }
 

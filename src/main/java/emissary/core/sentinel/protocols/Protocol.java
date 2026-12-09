@@ -4,6 +4,7 @@ import emissary.config.Configurator;
 import emissary.core.Factory;
 import emissary.core.sentinel.protocols.actions.Action;
 import emissary.core.sentinel.protocols.actions.Notify;
+import emissary.core.sentinel.protocols.actions.TerminatingAction;
 import emissary.core.sentinel.protocols.rules.Rule;
 
 import org.apache.commons.collections4.MapUtils;
@@ -52,6 +53,11 @@ public abstract class Protocol<T> {
     protected void init() {
         this.enabled = this.config.findBooleanEntry("ENABLED", false);
         this.action = (Action) Factory.create(this.config.findStringEntry("ACTION", Notify.class.getName()));
+        if (this.action instanceof TerminatingAction && !this.config.findBooleanEntry("ALLOW_TERMINATING_ACTIONS", false)) {
+            logger.warn("Terminating action [{}] is disabled without ALLOW_TERMINATING_ACTIONS=true; using {} instead", this.action,
+                    Notify.class.getSimpleName());
+            this.action = new Notify();
+        }
 
         logger.trace("Loading rules...");
         for (String ruleId : this.config.findEntries("RULE_ID")) {

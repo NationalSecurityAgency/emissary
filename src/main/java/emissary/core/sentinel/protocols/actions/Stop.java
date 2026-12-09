@@ -9,7 +9,7 @@ import java.util.concurrent.CompletableFuture;
 /**
  * Attempt a graceful shutdown of the system
  */
-public class Stop extends Action {
+public class Stop extends Action implements TerminatingAction {
 
     @Override
     public void trigger(Map<String, Tracker> trackers) {

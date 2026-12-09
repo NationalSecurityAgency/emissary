@@ -7,7 +7,7 @@ import java.util.Map;
 /**
  * Try to terminate the JVM
  */
-public class Exit extends Action {
+public class Exit extends Action implements TerminatingAction {
 
     @Override
     @SuppressWarnings("SystemExitOutsideMain")

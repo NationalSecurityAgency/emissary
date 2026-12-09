@@ -18,6 +18,7 @@ import emissary.pool.MobileAgentFactory;
 import org.apache.commons.lang3.StringUtils;
 
 import java.io.IOException;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -35,8 +36,14 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class AgentProtocol extends Protocol<AgentTracker> {
 
+    // how many consecutive polls an agent may be absent before its tracker is discarded
+    protected static final int MISSING_AGENT_GRACE_POLLS = 1;
+
     // key: agent name, value: how long Sentinel has observed the mobile agent
     protected final Map<String, AgentTracker> trackers = new ConcurrentHashMap<>();
+
+    // key: agent name, value: number of consecutive polls the agent has been missing from the namespace
+    protected final Map<String, Integer> missingPolls = new ConcurrentHashMap<>();
 
     public AgentProtocol() {}
 
@@ -78,7 +85,11 @@ public class AgentProtocol extends Protocol<AgentTracker> {
      */
     protected String validate(final String place) throws NamespaceException {
         // validate that the place exists
-        DirectoryPlace directoryPlace = Namespace.lookup(DirectoryPlace.class).iterator().next();
+        Set<DirectoryPlace> directoryPlaces = Namespace.lookup(DirectoryPlace.class);
+        if (directoryPlaces.isEmpty()) {
+            throw new IllegalStateException("No directory place is available to validate place [" + place + "]");
+        }
+        DirectoryPlace directoryPlace = directoryPlaces.iterator().next();
         if (directoryPlace.getEntries().stream()
                 .noneMatch(entry -> KeyManipulator.getServiceClassname(entry.getFullKey()).matches(place))) {
             throw new IllegalStateException("Place not found in the directory");
@@ -108,8 +119,30 @@ public class AgentProtocol extends Protocol<AgentTracker> {
                     logger.debug("Agent [{}] disappeared before it could be inspected", agentKey, e);
                 }
             }
-            trackers.keySet().removeIf(agentName -> !currentAgents.contains(agentName));
-            runRules(trackers);
+            trackers.keySet().removeIf(agentName -> {
+                if (currentAgents.contains(agentName)) {
+                    missingPolls.remove(agentName);
+                    return false;
+                }
+                int missed = missingPolls.merge(agentName, 1, Integer::sum);
+                if (missed > MISSING_AGENT_GRACE_POLLS) {
+                    missingPolls.remove(agentName);
+                    logger.debug("Removing tracker for agent [{}] after {} missed poll(s)", agentName, missed);
+                    return true;
+                }
+                logger.debug("Agent [{}] missing for {} poll(s), keeping tracker until grace expires", agentName, missed);
+                return false;
+            });
+            // Only evaluate agents that are still present this poll; trackers within the grace window keep their timers for
+            // when the agent reappears, but a missing agent is not actively processing and must not trigger a rule.
+            Map<String, AgentTracker> observed = new HashMap<>();
+            for (String agentName : currentAgents) {
+                AgentTracker tracker = trackers.get(agentName);
+                if (tracker != null) {
+                    observed.put(agentName, tracker);
+                }
+            }
+            runRules(observed);
         } catch (NamespaceException e) {
             throw new IOException("There was an issue running protocol", e);
         }

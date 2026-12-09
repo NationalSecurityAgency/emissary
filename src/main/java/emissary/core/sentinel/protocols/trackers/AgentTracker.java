@@ -15,7 +15,6 @@ public class AgentTracker implements Tracker, Comparable<AgentTracker> {
     private String shortName;
     private String directoryEntryKey;
     private long timer = -1;
-    private boolean flagged = false;
 
     public AgentTracker(String agentName) {
         this.agentName = agentName;
@@ -102,20 +101,11 @@ public class AgentTracker implements Tracker, Comparable<AgentTracker> {
         }
     }
 
-    public boolean isFlagged() {
-        return flagged;
-    }
-
-    public void flag() {
-        this.flagged = true;
-    }
-
     public void clear() {
         this.agentId = "";
         this.shortName = "";
         this.bundleFileName = "";
         this.directoryEntryKey = "";
-        this.flagged = false;
         resetTimer();
     }
 

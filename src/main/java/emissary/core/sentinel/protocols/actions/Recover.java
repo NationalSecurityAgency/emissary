@@ -29,7 +29,7 @@ public class Recover extends Action {
                 logger.warn("Sentinel attempting recovery for {}", agentName);
                 mobileAgent.interrupt();
             } catch (Exception e) {
-                throw new IllegalStateException("Recovery unavailable", e);
+                logger.error("Unable to recover agent {}", agentName, e);
             }
         }
     }
