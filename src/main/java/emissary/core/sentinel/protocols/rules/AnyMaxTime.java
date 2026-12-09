@@ -32,14 +32,7 @@ public class AnyMaxTime extends AgentRule {
     @Override
     protected boolean overTimeLimit(final Collection<AgentTracker> agentTrackers) {
         logger.debug("Testing timeLimit for place={}, timeLimit={}", place, timeLimit);
-        boolean over = false;
-        for (AgentTracker agentTracker : agentTrackers) {
-            if (agentTracker.getTimer() >= timeLimit) {
-                agentTracker.flag();
-                over = true;
-            }
-        }
-        return over;
+        return agentTrackers.stream().anyMatch(agentTracker -> agentTracker.getTimer() >= timeLimit);
     }
 
 }

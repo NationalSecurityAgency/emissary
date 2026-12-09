@@ -10,16 +10,24 @@ public abstract class Rule<T> {
 
     protected static final Logger logger = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
 
-    public Rule() {
-
-    }
+    /**
+     * Evaluate the rule and report whether it matched along with the affected items. This is the single primitive that
+     * subclasses must implement so both the match decision and the targeted items come from one place.
+     *
+     * @param items collection of items to check
+     * @return the evaluation result
+     */
+    public abstract RuleResult<T> evaluate(Collection<T> items);
 
     /**
-     * Check the rule conditions
+     * Convenience wrapper around {@link #evaluate(Collection)} for callers that only need the match decision. This cannot
+     * be overridden: implement {@code evaluate} instead so the affected items are reported consistently.
      *
      * @param items collection of items to check
      * @return true if conditions are met, false otherwise
      */
-    public abstract boolean condition(Collection<T> items);
+    public final boolean condition(Collection<T> items) {
+        return evaluate(items).matched();
+    }
 
 }

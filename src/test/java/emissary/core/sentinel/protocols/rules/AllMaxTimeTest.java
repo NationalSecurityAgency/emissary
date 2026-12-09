@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -64,6 +65,38 @@ class AllMaxTimeTest extends UnitTest {
     void notOverTimeLimit() {
         AgentRule rule = new AllMaxTime("rule1", "TestPlace", 2, 0.75);
         assertFalse(rule.overTimeLimit(agentTrackers));
+    }
+
+    @Test
+    void notOverTimeLimitWhenNoAgents() {
+        AgentRule rule = new AllMaxTime("rule1", "TestPlace", 1, 0.75);
+        assertFalse(rule.overTimeLimit(List.of()));
+    }
+
+    @Test
+    void evaluateReportsAllAgentsWhenAllOverLimit() {
+        AgentRule rule = new AllMaxTime("rule1", "TestPlace", 1, 1.0);
+        AgentPool pool = mock(AgentPool.class);
+        try (MockedStatic<AgentPool> agentPool = Mockito.mockStatic(AgentPool.class)) {
+            agentPool.when(AgentPool::lookup).thenReturn(pool);
+            when(pool.getCurrentPoolSize()).thenReturn(agentTrackers.size());
+            RuleResult<AgentTracker> result = rule.evaluate(agentTrackers);
+            assertTrue(result.matched());
+            assertEquals(agentTrackers.size(), result.affected().size());
+        }
+    }
+
+    @Test
+    void evaluateDoesNotMatchWhenNotAllOverLimit() {
+        AgentRule rule = new AllMaxTime("rule1", "TestPlace", 5, 1.0);
+        AgentPool pool = mock(AgentPool.class);
+        try (MockedStatic<AgentPool> agentPool = Mockito.mockStatic(AgentPool.class)) {
+            agentPool.when(AgentPool::lookup).thenReturn(pool);
+            when(pool.getCurrentPoolSize()).thenReturn(agentTrackers.size());
+            RuleResult<AgentTracker> result = rule.evaluate(agentTrackers);
+            assertFalse(result.matched());
+            assertTrue(result.affected().isEmpty());
+        }
     }
 
     @Nested
@@ -124,6 +157,16 @@ class AllMaxTimeTest extends UnitTest {
         @Test
         void condition8() {
             assertFalse(testRule(toLowerPlace, defaultTimeLimit, 1.0, defaultPoolSize));
+        }
+
+        @Test
+        void thresholdUsesTotalPoolIncludingIdleThreads() {
+            Rule rule = new AllMaxTime("rule", toUpperLowerPattern, defaultTimeLimit, 0.75);
+            try (MockedStatic<AgentPool> agentPool = Mockito.mockStatic(AgentPool.class)) {
+                agentPool.when(AgentPool::lookup).thenReturn(pool);
+                when(pool.getCurrentPoolSize()).thenReturn(defaultPoolSize * 2);
+                assertFalse(rule.condition(stats));
+            }
         }
 
         boolean testRule(String matcher, int time, double threshold, int poolSize) {

@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -66,6 +67,19 @@ class AnyMaxTimeTest extends UnitTest {
         assertFalse(rule.overTimeLimit(agentTrackers));
     }
 
+    @Test
+    void evaluateReportsOnlyAgentsOverLimit() {
+        AgentRule rule = new AnyMaxTime("rule1", "TestPlace", 3, 0.1);
+        AgentPool pool = mock(AgentPool.class);
+        try (MockedStatic<AgentPool> agentPool = Mockito.mockStatic(AgentPool.class)) {
+            agentPool.when(AgentPool::lookup).thenReturn(pool);
+            when(pool.getCurrentPoolSize()).thenReturn(agentTrackers.size());
+            RuleResult<AgentTracker> result = rule.evaluate(agentTrackers);
+            assertTrue(result.matched());
+            assertEquals(List.of(3L, 4L, 5L), result.affected().stream().map(AgentTracker::getTimer).toList());
+        }
+    }
+
     @Nested
     class ConditionTest extends UnitTest {
 
@@ -88,47 +102,52 @@ class AnyMaxTimeTest extends UnitTest {
 
         @Test
         void condition1() {
-            assertTrue(testRule(toUpperLowerPattern, defaultTimeLimit, 1.0, defaultPoolSize));
+            assertTrue(testRule(toUpperLowerPattern, defaultTimeLimit, 0.2, defaultPoolSize));
         }
 
         @Test
         void condition2() {
-            assertFalse(testRule(toUpperLowerPattern, defaultTimeLimit, 1.0, defaultPoolSize + 1));
+            assertFalse(testRule(toUpperLowerPattern, defaultTimeLimit, 0.4, defaultPoolSize));
         }
 
         @Test
         void condition3() {
-            assertFalse(testRule(toUpperLowerPattern, defaultTimeLimit + 1, 1.0, defaultPoolSize));
+            assertFalse(testRule(toUpperLowerPattern, defaultTimeLimit + 1, 0.2, defaultPoolSize));
         }
 
         @Test
         void condition4() {
-            assertFalse(testRule(toUpperLowerPattern, defaultTimeLimit + 1, 1.0, defaultPoolSize + 1));
+            assertTrue(testRule(toLowerPlace, defaultTimeLimit - 1, 0.2, defaultPoolSize));
         }
 
         @Test
         void condition5() {
-            assertTrue(testRule(toLowerPlace, defaultTimeLimit - 1, 0.5, defaultPoolSize));
+            assertFalse(testRule(toLowerPlace, defaultTimeLimit - 1, 0.4, defaultPoolSize));
         }
 
         @Test
         void condition6() {
-            assertFalse(testRule(toLowerPlace, defaultTimeLimit, 0.5, defaultPoolSize));
-        }
-
-        @Test
-        void condition7() {
-            assertFalse(testRule(toLowerPlace, defaultTimeLimit - 1, 0.75, defaultPoolSize));
-        }
-
-        @Test
-        void condition8() {
             assertTrue(testRule(toUpperPlace, defaultTimeLimit, 0.2, defaultPoolSize));
         }
 
         @Test
-        void condition9() {
-            assertFalse(testRule(toUpperPlace, defaultTimeLimit, 0.5, defaultPoolSize));
+        void condition7() {
+            assertFalse(testRule(toUpperPlace, defaultTimeLimit, 0.4, defaultPoolSize));
+        }
+
+        @Test
+        void condition8() {
+            assertTrue(testRule(toUpperPlace, defaultTimeLimit - 3, 0.4, defaultPoolSize));
+        }
+
+        @Test
+        void thresholdUsesTotalPoolIncludingIdleThreads() {
+            Rule rule = new AnyMaxTime("rule", toUpperPlace, defaultTimeLimit, 0.2);
+            try (MockedStatic<AgentPool> agentPool = Mockito.mockStatic(AgentPool.class)) {
+                agentPool.when(AgentPool::lookup).thenReturn(pool);
+                when(pool.getCurrentPoolSize()).thenReturn(defaultPoolSize * 2);
+                assertFalse(rule.condition(stats));
+            }
         }
 
         boolean testRule(String matcher, int time, double threshold, int poolSize) {

@@ -27,7 +27,7 @@ public abstract class AgentRule extends Rule<AgentTracker> {
     // how long to wait before alerting on stuck agents
     protected final long timeLimit;
 
-    // percentage of mobile agents that are stuck on the same place before sounding the alarm
+    // percentage of the agent pool (threads) that is stuck on the same place before sounding the alarm
     protected final double threshold;
 
     public AgentRule(String name, String place, long timeLimit, double threshold) {
@@ -56,35 +56,64 @@ public abstract class AgentRule extends Rule<AgentTracker> {
     }
 
     /**
-     * Check the rule conditions
+     * Evaluate the rule against the active agents whose place matches this rule's pattern. This is pure: it does not mutate
+     * the trackers, and the affected agents are reported in the result so actions can target them. Subclasses change the
+     * match decision by overriding this method or the protected hooks ({@link #overThreshold(Collection)},
+     * {@link #overTimeLimit(Collection)}). The threshold is measured against the current agent pool (idle plus active
+     * threads) rather than the configured maximum, so the denominator reflects what is actually available. The time limit
+     * is applied to the matching agents.
      *
-     * @param agentTrackers collection of the trackers of a place that is currently processing
-     * @return true if conditions are met, false otherwise
+     * @param agentTrackers collection of agent trackers to evaluate
+     * @return the evaluation result, including the agents that exceeded the time limit
      */
     @Override
-    public boolean condition(Collection<AgentTracker> agentTrackers) {
-        List<AgentTracker> filtered =
-                agentTrackers.stream().filter(p -> place.matcher(p.getPlaceName()).matches()).toList();
-        return overThreshold(filtered) && overTimeLimit(filtered);
+    public RuleResult<AgentTracker> evaluate(Collection<AgentTracker> agentTrackers) {
+        List<AgentTracker> filtered = filter(agentTrackers);
+        List<AgentTracker> affected = filtered.stream()
+                .filter(tracker -> tracker.getTimer() >= timeLimit)
+                .toList();
+        if (affected.isEmpty() || !overThreshold(affected) || !overTimeLimit(filtered)) {
+            return RuleResult.none();
+        }
+        return RuleResult.matched(affected);
     }
 
     /**
-     * Check to see if the number of places in mobile agents are over the configured threshold
+     * Select the agents this rule applies to: active agents whose current place matches the configured pattern.
      *
-     * @param agentTrackers the stats of a place that is currently processing
-     * @return true if the number of mobile agents stuck on the place is over the threshold, false otherwise
+     * @param agentTrackers collection of agent trackers to filter
+     * @return the matching active trackers
      */
-    protected boolean overThreshold(final Collection<AgentTracker> agentTrackers) {
-        int count = agentTrackers.size();
+    protected List<AgentTracker> filter(Collection<AgentTracker> agentTrackers) {
+        return agentTrackers.stream()
+                .filter(AgentTracker::isActive)
+                .filter(tracker -> place.matcher(tracker.getPlaceName()).matches())
+                .toList();
+    }
+
+    /**
+     * Check to see if the number of stuck mobile agents is over the configured threshold
+     *
+     * @param affected the matching agents that have exceeded the time limit
+     * @return true if the fraction of the agent pool that is stuck is over the threshold, false otherwise
+     */
+    protected boolean overThreshold(final Collection<AgentTracker> affected) {
+        int count = affected.size();
         int poolSize = getAgentCount();
         logger.debug("Testing threshold for place={}, counter={}, poolSize={}, threshold={}", place, count, poolSize, threshold);
+        if (poolSize <= 0) {
+            logger.warn("Unable to evaluate threshold for place={}, agent pool size is {}", place, poolSize);
+            return false;
+        }
         return (double) count / poolSize >= this.threshold;
     }
 
     /**
-     * Get the total number of agents, idle and active. Override this method to
+     * Get the number of agent threads currently in the pool, including idle threads. This is the threshold denominator so
+     * the comparison is relative to what is available now. It can shrink below the configured maximum if agent threads are
+     * lost, which keeps a 100% threshold reachable. Override this method to change how the denominator is determined.
      *
-     * @return the total number of agents
+     * @return the number of agent threads currently in the pool
      */
     protected int getAgentCount() {
         try {

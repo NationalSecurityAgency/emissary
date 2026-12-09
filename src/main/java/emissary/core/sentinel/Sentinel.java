@@ -36,7 +36,7 @@ public class Sentinel implements Runnable {
     protected long pollingInterval = 5;
 
     // Loop control
-    protected boolean timeToQuit = false;
+    protected volatile boolean timeToQuit = false;
 
     // turn on/off sentinel
     protected boolean enabled = false;
@@ -105,8 +105,12 @@ public class Sentinel implements Runnable {
                 logger.debug("Sentinel is still watching");
                 protocols.forEach(this::run);
             } catch (InterruptedException e) {
+                if (this.timeToQuit) {
+                    logger.debug("Sentinel polling was interrupted while stopping", e);
+                    Thread.currentThread().interrupt();
+                    break;
+                }
                 logger.debug("Sentinel polling was interrupted", e);
-                Thread.currentThread().interrupt();
             }
         }
         Namespace.unbind(DEFAULT_NAMESPACE_NAME);

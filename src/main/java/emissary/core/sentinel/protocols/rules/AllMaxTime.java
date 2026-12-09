@@ -27,20 +27,12 @@ public class AllMaxTime extends AgentRule {
      * Check to see if ALL places in mobile agents are over the configured time limit.
      *
      * @param agentTrackers the stats of a place that is currently processing
-     * @return true if any places in mobile agents are over the configured time limit, false otherwise
+     * @return true if there are matching agents and all of them are over the configured time limit, false otherwise
      */
     @Override
     protected boolean overTimeLimit(Collection<AgentTracker> agentTrackers) {
         logger.debug("Testing timeLimit for place={}, timeLimit={}", place, timeLimit);
-        boolean over = true;
-        for (AgentTracker agentTracker : agentTrackers) {
-            if (agentTracker.getTimer() >= timeLimit) {
-                agentTracker.flag();
-            } else {
-                over = false;
-            }
-        }
-        return over;
+        return !agentTrackers.isEmpty() && agentTrackers.stream().allMatch(agentTracker -> agentTracker.getTimer() >= timeLimit);
     }
 
 }

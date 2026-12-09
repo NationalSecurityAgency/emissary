@@ -11,7 +11,9 @@ import emissary.core.sentinel.protocols.actions.Notify;
 import emissary.core.sentinel.protocols.rules.AllMaxTime;
 import emissary.core.sentinel.protocols.rules.AnyMaxTime;
 import emissary.core.sentinel.protocols.rules.Rule;
+import emissary.core.sentinel.protocols.rules.RuleResult;
 import emissary.core.sentinel.protocols.trackers.AgentTracker;
+import emissary.core.sentinel.protocols.trackers.Tracker;
 import emissary.directory.DirectoryEntry;
 import emissary.directory.DirectoryPlace;
 import emissary.pool.AgentPool;
@@ -26,6 +28,7 @@ import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,12 +36,14 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -82,9 +87,141 @@ class ProtocolTest extends UnitTest {
 
     @Test
     void run() {
-        when(rule1.condition(any())).thenReturn(true);
+        when(rule1.evaluate(any())).thenReturn(RuleResult.matched(List.of()));
         protocol.runRules(trackers);
         verify(action, times(1)).trigger(any());
+    }
+
+    @Test
+    void ignoresInactiveAgents() {
+        AgentTracker active = new AgentTracker("MobileAgent-01");
+        active.setAgentId("Agent-1-testing.txt");
+        active.setDirectoryEntryKey("http://host.domain.com:8001/ToLowerPlace");
+        active.incrementTimer(0);
+        active.incrementTimer(10);
+
+        AgentTracker idle = new AgentTracker("MobileAgent-02");
+        idle.clear();
+
+        AgentProtocol protocol = new AgentProtocol();
+        protocol.action = action;
+        protocol.rules.put("RULE", new AllMaxTime("rule", ".*", 5, 0.5));
+
+        AgentPool pool = mock(AgentPool.class);
+        try (MockedStatic<AgentPool> agentPool = Mockito.mockStatic(AgentPool.class)) {
+            agentPool.when(AgentPool::lookup).thenReturn(pool);
+            when(pool.getCurrentPoolSize()).thenReturn(2);
+            protocol.runRules(Map.of("MobileAgent-01", active, "MobileAgent-02", idle));
+            verify(action, times(1)).trigger(any());
+        }
+    }
+
+    @Test
+    void prunesTrackersForVanishedAgents() throws Exception {
+        AgentProtocol protocol = new AgentProtocol();
+        protocol.action = action;
+        protocol.rules.put("RULE", rule1);
+
+        AgentTracker stale = tracker("MobileAgent-99", "Agent-9999-testing.txt", "http://host.domain.com:8001/thePlace", 5);
+        protocol.trackers.put("MobileAgent-99", stale);
+
+        Sentinel sentinel = mock(Sentinel.class);
+        when(sentinel.getPollingInterval()).thenReturn(5L);
+
+        try (MockedStatic<Namespace> namespace = Mockito.mockStatic(Namespace.class);
+                MockedStatic<Sentinel> sentinelStatic = Mockito.mockStatic(Sentinel.class)) {
+            namespace.when(Namespace::keySet).thenReturn(Set.of());
+            sentinelStatic.when(Sentinel::lookup).thenReturn(sentinel);
+            protocol.run();
+        }
+
+        assertTrue(protocol.trackers.isEmpty());
+    }
+
+    @Test
+    void continuesWhenAnAgentDisappears() throws Exception {
+        AgentProtocol protocol = new AgentProtocol();
+        protocol.action = action;
+        protocol.rules.put("RULE", rule1);
+
+        IMobileAgent agent = mock(IMobileAgent.class);
+        when(agent.getName()).thenReturn("MobileAgent-01");
+        when(agent.isInUse()).thenReturn(false);
+
+        Sentinel sentinel = mock(Sentinel.class);
+        when(sentinel.getPollingInterval()).thenReturn(5L);
+
+        try (MockedStatic<Namespace> namespace = Mockito.mockStatic(Namespace.class);
+                MockedStatic<Sentinel> sentinelStatic = Mockito.mockStatic(Sentinel.class)) {
+            namespace.when(Namespace::keySet).thenReturn(Set.of("MobileAgent-01", "MobileAgent-02"));
+            namespace.when(() -> Namespace.lookup("MobileAgent-01")).thenReturn(agent);
+            namespace.when(() -> Namespace.lookup("MobileAgent-02")).thenThrow(new NamespaceException("gone"));
+            sentinelStatic.when(Sentinel::lookup).thenReturn(sentinel);
+            protocol.run();
+        }
+
+        assertTrue(protocol.trackers.containsKey("MobileAgent-01"));
+        assertFalse(protocol.trackers.containsKey("MobileAgent-02"));
+    }
+
+    @Test
+    void noMatchWhenPoolSizeIsZero() {
+        AgentProtocol protocol = new AgentProtocol();
+        protocol.action = action;
+        protocol.rules.put("RULE", new AnyMaxTime("rule", ".*", 1, 0.5));
+
+        AgentTracker active = tracker("MobileAgent-01", "Agent-1234-testing.txt", "http://host.domain.com:8001/thePlace", 5);
+
+        AgentPool pool = mock(AgentPool.class);
+        try (MockedStatic<AgentPool> agentPool = Mockito.mockStatic(AgentPool.class)) {
+            agentPool.when(AgentPool::lookup).thenReturn(pool);
+            when(pool.getCurrentPoolSize()).thenReturn(0);
+            protocol.runRules(Map.of("MobileAgent-01", active));
+            verify(action, never()).trigger(any());
+        }
+    }
+
+    @Test
+    void triggersActionWithUnionOfAffectedAgents() {
+        AgentTracker agent1 = tracker("MobileAgent-01", "Agent-1-testing.txt", "http://host.domain.com:8001/thePlace", 10);
+        AgentTracker agent2 = tracker("MobileAgent-02", "Agent-2-testing.txt", "http://host.domain.com:8001/thePlace", 10);
+        Map<String, AgentTracker> agentTrackers = Map.of("MobileAgent-01", agent1, "MobileAgent-02", agent2);
+
+        Rule ruleA = mock(Rule.class);
+        Rule ruleB = mock(Rule.class);
+        when(ruleA.evaluate(any())).thenReturn(RuleResult.matched(List.of(agent1)));
+        when(ruleB.evaluate(any())).thenReturn(RuleResult.matched(List.of(agent2)));
+
+        List<String> captured = new ArrayList<>();
+        Action capturingAction = new Action() {
+            @Override
+            public void trigger(Map<String, Tracker> trackers) {
+                captured.addAll(trackers.keySet());
+            }
+        };
+
+        AgentProtocol protocol = new AgentProtocol();
+        protocol.action = capturingAction;
+        protocol.rules.put("A", ruleA);
+        protocol.rules.put("B", ruleB);
+
+        protocol.runRules(agentTrackers);
+
+        assertEquals(List.of("MobileAgent-01", "MobileAgent-02"), captured);
+    }
+
+    @Test
+    void initRejectsMissingPlaceMatcher() {
+        Configurator config = new ServiceConfigGuide();
+        config.addEntry("ENABLED", "true");
+        config.addEntry("RULE_ID", "LONG_RUNNING");
+        config.addEntry("LONG_RUNNING_TIME_LIMIT_MINUTES", "60");
+
+        AgentProtocol protocol = new AgentProtocol();
+        protocol.configure(config);
+
+        assertTrue(protocol.rules.isEmpty());
+        assertFalse(protocol.isEnabled());
     }
 
     @Test
@@ -222,12 +359,7 @@ class ProtocolTest extends UnitTest {
                 agentPool.when(AgentPool::lookup).thenReturn(pool);
                 when(pool.getCurrentPoolSize()).thenReturn(poolSize);
                 protocol.runRules(trackers);
-                verify(action, times(expected)).trigger(trackers.entrySet()
-                        .stream()
-                        .filter(e -> e.getValue().isFlagged())
-                        .collect(Collectors.toMap(
-                                Map.Entry::getKey,
-                                Map.Entry::getValue)));
+                verify(action, times(expected)).trigger(any());
             }
         }
 
@@ -304,6 +436,7 @@ class ProtocolTest extends UnitTest {
         when(sm.getPollingInterval()).thenReturn(5L);
 
         AgentTracker tracker;
+        when(rule1.evaluate(any())).thenReturn(RuleResult.none());
         try (MockedStatic<Namespace> namespace = Mockito.mockStatic(Namespace.class);
                 MockedStatic<Sentinel> sentinel = Mockito.mockStatic(Sentinel.class)) {
             namespace.when(Namespace::keySet).thenReturn(Set.of(agentKey));
@@ -317,5 +450,14 @@ class ProtocolTest extends UnitTest {
         assertEquals(0, tracker.getTimer());
         assertEquals(placename, tracker.getPlaceName());
         assertEquals(shortname, tracker.getShortName());
+    }
+
+    private static AgentTracker tracker(String name, String agentId, String place, long minutes) {
+        AgentTracker tracker = new AgentTracker(name);
+        tracker.setAgentId(agentId);
+        tracker.setDirectoryEntryKey(place);
+        tracker.incrementTimer(0);
+        tracker.incrementTimer(minutes);
+        return tracker;
     }
 }

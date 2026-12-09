@@ -22,7 +22,10 @@ public abstract class Action {
     public abstract void trigger(Map<String, Tracker> trackers);
 
     public List<Tracker> format(Map<String, Tracker> trackers) {
-        return trackers.values().stream().sorted().toList();
+        return trackers.entrySet().stream()
+                .sorted(Map.Entry.comparingByKey())
+                .map(Map.Entry::getValue)
+                .toList();
     }
 
     @Override
