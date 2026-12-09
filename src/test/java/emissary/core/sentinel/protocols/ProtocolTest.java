@@ -14,7 +14,6 @@ import emissary.core.sentinel.protocols.rules.AnyMaxTime;
 import emissary.core.sentinel.protocols.rules.Rule;
 import emissary.core.sentinel.protocols.rules.RuleResult;
 import emissary.core.sentinel.protocols.trackers.AgentTracker;
-import emissary.core.sentinel.protocols.trackers.Tracker;
 import emissary.directory.DirectoryEntry;
 import emissary.directory.DirectoryPlace;
 import emissary.pool.AgentPool;
@@ -90,7 +89,7 @@ class ProtocolTest extends UnitTest {
     void run() {
         when(rule1.evaluate(any())).thenReturn(RuleResult.matched(List.of()));
         protocol.runRules(trackers);
-        verify(action, times(1)).trigger(any());
+        verify(action, times(1)).trigger(any(SentinelEvent.class));
     }
 
     @Test
@@ -113,7 +112,7 @@ class ProtocolTest extends UnitTest {
             agentPool.when(AgentPool::lookup).thenReturn(pool);
             when(pool.getCurrentPoolSize()).thenReturn(2);
             protocol.runRules(Map.of("MobileAgent-01", active, "MobileAgent-02", idle));
-            verify(action, times(1)).trigger(any());
+            verify(action, times(1)).trigger(any(SentinelEvent.class));
         }
     }
 
@@ -185,7 +184,7 @@ class ProtocolTest extends UnitTest {
             agentPool.when(AgentPool::lookup).thenReturn(pool);
             when(pool.getCurrentPoolSize()).thenReturn(0);
             protocol.runRules(Map.of("MobileAgent-01", active));
-            verify(action, never()).trigger(any());
+            verify(action, never()).trigger(any(SentinelEvent.class));
         }
     }
 
@@ -201,10 +200,12 @@ class ProtocolTest extends UnitTest {
         when(ruleB.evaluate(any())).thenReturn(RuleResult.matched(List.of(agent2)));
 
         List<String> captured = new ArrayList<>();
+        List<SentinelEvent> events = new ArrayList<>();
         Action capturingAction = new Action() {
             @Override
-            public void trigger(Map<String, Tracker> trackers) {
-                captured.addAll(trackers.keySet());
+            public void trigger(SentinelEvent event) {
+                captured.addAll(event.affectedAgentNames());
+                events.add(event);
             }
         };
 
@@ -216,6 +217,9 @@ class ProtocolTest extends UnitTest {
         protocol.runRules(agentTrackers);
 
         assertEquals(List.of("MobileAgent-01", "MobileAgent-02"), captured);
+        assertEquals(1, events.size());
+        assertEquals(List.of("A", "B"), events.get(0).matchedRules());
+        assertNotNull(events.get(0).detectedAt());
     }
 
     @Test
@@ -396,7 +400,7 @@ class ProtocolTest extends UnitTest {
                 agentPool.when(AgentPool::lookup).thenReturn(pool);
                 when(pool.getCurrentPoolSize()).thenReturn(poolSize);
                 protocol.runRules(trackers);
-                verify(action, times(expected)).trigger(any());
+                verify(action, times(expected)).trigger(any(SentinelEvent.class));
             }
         }
 
@@ -497,4 +501,5 @@ class ProtocolTest extends UnitTest {
         tracker.incrementTimer(minutes);
         return tracker;
     }
+
 }

@@ -1,9 +1,8 @@
 package emissary.core.sentinel.protocols.actions;
 
-import emissary.core.sentinel.protocols.trackers.Tracker;
+import emissary.core.sentinel.protocols.SentinelEvent;
 import emissary.server.EmissaryServer;
 
-import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -12,8 +11,8 @@ import java.util.concurrent.CompletableFuture;
 public class Kill extends Action implements TerminatingAction {
 
     @Override
-    public void trigger(Map<String, Tracker> trackers) {
-        logger.error("Sentinel detected unrecoverable state, initiating forceful shutdown -- {}", format(trackers));
+    public void trigger(final SentinelEvent event) {
+        logger.error("Sentinel detected unrecoverable state, initiating forceful shutdown -- {}", format(event));
         var unused = CompletableFuture.runAsync(EmissaryServer::stopServerForce);
     }
 }

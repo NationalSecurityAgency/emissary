@@ -3,16 +3,14 @@ package emissary.core.sentinel.protocols.actions;
 import emissary.core.IMobileAgent;
 import emissary.core.Namespace;
 import emissary.core.NamespaceException;
+import emissary.core.sentinel.protocols.SentinelEvent;
 import emissary.core.sentinel.protocols.trackers.AgentTracker;
-import emissary.core.sentinel.protocols.trackers.Tracker;
 import emissary.log.MDCConstants;
 
 import jakarta.annotation.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
-
-import java.util.Map;
 
 /**
  * Shared implementation for actions that log per-agent thread details. Subclasses supply the thread-specific detail
@@ -23,9 +21,9 @@ abstract class AgentThreadAction extends Action {
     private static final Logger SENTINEL_LOG = LoggerFactory.getLogger("sentinel");
 
     @Override
-    public void trigger(final Map<String, Tracker> trackers) {
-        SENTINEL_LOG.warn("Sentinel detected possible locked agents -- {}", format(trackers));
-        for (AgentTracker agent : toAgentTrackers(trackers)) {
+    public void trigger(final SentinelEvent event) {
+        SENTINEL_LOG.warn("Sentinel detected possible locked agents -- {}", format(event));
+        for (AgentTracker agent : event.affectedAgents()) {
             try {
                 final IMobileAgent mobileAgent = (IMobileAgent) Namespace.lookup(agent.getAgentName());
                 final String threadDetails = describe(mobileAgent);

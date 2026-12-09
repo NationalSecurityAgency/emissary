@@ -2,11 +2,8 @@ package emissary.core.sentinel.protocols.actions;
 
 import emissary.core.IMobileAgent;
 import emissary.core.Namespace;
+import emissary.core.sentinel.protocols.SentinelEvent;
 import emissary.core.sentinel.protocols.trackers.AgentTracker;
-import emissary.core.sentinel.protocols.trackers.Tracker;
-
-import java.util.List;
-import java.util.Map;
 
 /**
  * Attempts to recover the mobile agents by interrupting the thread
@@ -14,16 +11,10 @@ import java.util.Map;
 public class Recover extends Action {
 
     @Override
-    public void trigger(Map<String, Tracker> tracker) {
-
+    public void trigger(final SentinelEvent event) {
         logger.warn("Sentinel detected locked agents, attempting recovery...");
-        List<String> agentNames = tracker.values().stream()
-                .filter(AgentTracker.class::isInstance)
-                .map(t -> ((AgentTracker) t).getAgentName())
-                .sorted()
-                .toList();
-
-        for (String agentName : agentNames) {
+        for (AgentTracker agent : event.affectedAgents()) {
+            String agentName = agent.getAgentName();
             try {
                 IMobileAgent mobileAgent = (IMobileAgent) Namespace.lookup(agentName);
                 logger.warn("Sentinel attempting recovery for {}", agentName);
@@ -33,5 +24,4 @@ public class Recover extends Action {
             }
         }
     }
-
 }

@@ -10,7 +10,6 @@ import emissary.core.sentinel.protocols.rules.AllMaxTime;
 import emissary.core.sentinel.protocols.rules.Rule;
 import emissary.core.sentinel.protocols.rules.RuleResult;
 import emissary.core.sentinel.protocols.trackers.AgentTracker;
-import emissary.core.sentinel.protocols.trackers.Tracker;
 import emissary.directory.DirectoryPlace;
 import emissary.directory.KeyManipulator;
 import emissary.pool.MobileAgentFactory;
@@ -18,6 +17,7 @@ import emissary.pool.MobileAgentFactory;
 import org.apache.commons.lang3.StringUtils;
 
 import java.io.IOException;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -202,22 +202,22 @@ public class AgentProtocol extends Protocol<AgentTracker> {
             return;
         }
         logger.debug("Running rules on agents {}", activeAgents);
-        List<Rule<AgentTracker>> orderedRules = rules.entrySet().stream()
+        List<Map.Entry<String, Rule<AgentTracker>>> orderedRules = rules.entrySet().stream()
                 .sorted(Map.Entry.comparingByKey())
-                .map(Map.Entry::getValue)
                 .toList();
         List<RuleResult<AgentTracker>> results = orderedRules.stream()
-                .map(rule -> rule.evaluate(activeAgents))
+                .map(entry -> entry.getValue().evaluate(activeAgents))
                 .toList();
         if (results.stream().allMatch(RuleResult::matched)) {
-            logger.warn("Sentinel rules matched -- {}", orderedRules);
-            Map<String, Tracker> affected = new TreeMap<>();
+            logger.warn("Sentinel rules matched -- {}", orderedRules.stream().map(Map.Entry::getValue).toList());
+            Map<String, AgentTracker> affected = new TreeMap<>();
             for (RuleResult<AgentTracker> result : results) {
                 for (AgentTracker tracker : result.affected()) {
                     affected.put(tracker.getAgentName(), tracker);
                 }
             }
-            action.trigger(affected);
+            List<String> matchedRules = orderedRules.stream().map(Map.Entry::getKey).toList();
+            action.trigger(new SentinelEvent(List.copyOf(affected.values()), matchedRules, Instant.now()));
         }
     }
 
