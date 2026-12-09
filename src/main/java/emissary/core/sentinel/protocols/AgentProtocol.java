@@ -6,15 +6,12 @@ import emissary.core.IMobileAgent;
 import emissary.core.Namespace;
 import emissary.core.NamespaceException;
 import emissary.core.sentinel.Sentinel;
-import emissary.core.sentinel.protocols.rules.AllMaxTime;
 import emissary.core.sentinel.protocols.rules.Rule;
 import emissary.core.sentinel.protocols.rules.RuleResult;
 import emissary.core.sentinel.protocols.trackers.AgentTracker;
 import emissary.directory.DirectoryPlace;
 import emissary.directory.KeyManipulator;
 import emissary.pool.MobileAgentFactory;
-
-import org.apache.commons.lang3.StringUtils;
 
 import java.io.IOException;
 import java.time.Instant;
@@ -52,18 +49,12 @@ public class AgentProtocol extends Protocol<AgentTracker> {
     }
 
     @Override
-    protected Rule<AgentTracker> getRule(final String ruleId) throws IOException {
+    protected Rule<AgentTracker> getRule(final ProtocolConfig.RuleConfig ruleConfig) throws IOException {
         try {
-            Map<String, String> map = config.findStringMatchMap(ruleId + "_");
-            String rule = map.getOrDefault("RULE", AllMaxTime.class.getName());
-            String placeMatcher = map.get("PLACE_MATCHER");
-            if (StringUtils.isNotBlank(placeMatcher)) {
-                placeMatcher = validate(placeMatcher);
-            }
-            Object ruleImpl = Factory.create(rule, ruleId, placeMatcher, map.get("TIME_LIMIT_MINUTES"),
-                    map.get("PLACE_THRESHOLD"));
+            String placeMatcher = validate(ruleConfig.placeMatcher());
+            Object ruleImpl = createRule(ruleConfig, placeMatcher);
             if (!(ruleImpl instanceof Rule<?>)) {
-                throw new IOException("Configured rule [" + rule + "] is not a Rule implementation");
+                throw new IOException("Configured rule [" + ruleConfig.ruleClass() + "] is not a Rule implementation");
             }
             // The cast is safe because ruleImpl was validated to be a Rule<?> instance above
             @SuppressWarnings("unchecked")
@@ -72,7 +63,26 @@ public class AgentProtocol extends Protocol<AgentTracker> {
         } catch (NamespaceException e) {
             throw new IOException(e);
         } catch (AssertionError e) {
-            throw new IOException("Could not create rule [" + ruleId + "]", e);
+            throw new IOException("Could not create rule [" + ruleConfig.id() + "]", e);
+        }
+    }
+
+    /**
+     * Create the rule using the typed constructor when available, falling back to the legacy String-based constructor for
+     * custom rules that have not adopted numeric arguments yet.
+     *
+     * @param ruleConfig the typed rule configuration
+     * @param placeMatcher the validated place pattern
+     * @return the created rule
+     */
+    private static Object createRule(final ProtocolConfig.RuleConfig ruleConfig, final String placeMatcher) {
+        try {
+            return Factory.create(ruleConfig.ruleClass(), ruleConfig.id(), placeMatcher,
+                    ruleConfig.timeLimitMinutes(), ruleConfig.placeThreshold());
+        } catch (AssertionError e) {
+            logger.debug("Rule [{}] has no numeric constructor, falling back to string values", ruleConfig.id(), e);
+            return Factory.create(ruleConfig.ruleClass(), ruleConfig.id(), placeMatcher,
+                    String.valueOf(ruleConfig.timeLimitMinutes()), String.valueOf(ruleConfig.placeThreshold()));
         }
     }
 

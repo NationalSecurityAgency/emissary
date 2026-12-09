@@ -23,7 +23,9 @@ public abstract class Protocol<T> {
 
     protected static final Logger logger = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
 
+    // retained for subclasses that still read the raw configurator
     protected Configurator config;
+    protected ProtocolConfig settings;
     protected final Map<String, Rule<T>> rules = new ConcurrentHashMap<>();
     protected Action action;
     protected boolean enabled = false;
@@ -36,7 +38,31 @@ public abstract class Protocol<T> {
 
     public abstract void run() throws IOException;
 
-    protected abstract Rule<T> getRule(String ruleId) throws IOException;
+    /**
+     * Create a rule from typed configuration. New protocols should override this method.
+     *
+     * @param ruleConfig the typed rule configuration
+     * @return the configured rule
+     * @throws IOException if the rule cannot be created
+     */
+    @SuppressWarnings("deprecation") // adapts to the legacy getRule hook below
+    protected Rule<T> getRule(final ProtocolConfig.RuleConfig ruleConfig) throws IOException {
+        return getRule(ruleConfig.id());
+    }
+
+    /**
+     * Legacy rule creation hook.
+     *
+     * @param ruleId the rule ID
+     * @return the configured rule
+     * @throws IOException if the rule cannot be created
+     * @deprecated Override {@link #getRule(ProtocolConfig.RuleConfig)} instead. This method will be removed in a future
+     *             release.
+     */
+    @Deprecated(since = "9.0.0")
+    protected Rule<T> getRule(final String ruleId) throws IOException {
+        throw new UnsupportedOperationException("Protocols must implement getRule(ProtocolConfig.RuleConfig)");
+    }
 
     public boolean isEnabled() {
         return this.enabled && MapUtils.isNotEmpty(this.rules);
@@ -44,6 +70,7 @@ public abstract class Protocol<T> {
 
     protected void configure(final Configurator config) {
         this.config = config;
+        this.settings = ProtocolConfig.from(config);
         init();
     }
 
@@ -51,25 +78,22 @@ public abstract class Protocol<T> {
      * Initialize rule set and action
      */
     protected void init() {
-        this.enabled = this.config.findBooleanEntry("ENABLED", false);
-        this.action = (Action) Factory.create(this.config.findStringEntry("ACTION", Notify.class.getName()));
-        if (this.action instanceof TerminatingAction && !this.config.findBooleanEntry("ALLOW_TERMINATING_ACTIONS", false)) {
+        this.enabled = this.settings.enabled();
+        this.action = (Action) Factory.create(this.settings.actionClass());
+        if (this.action instanceof TerminatingAction && !this.settings.allowTerminatingActions()) {
             logger.warn("Terminating action [{}] is disabled without ALLOW_TERMINATING_ACTIONS=true; using {} instead", this.action,
                     Notify.class.getSimpleName());
             this.action = new Notify();
         }
 
         logger.trace("Loading rules...");
-        for (String ruleId : this.config.findEntries("RULE_ID")) {
-            if (this.rules.containsKey(ruleId)) {
-                logger.warn("Sentinel rule with ID[{}] already exists, this may result in unexpected behavior", ruleId);
-            }
+        for (ProtocolConfig.RuleConfig ruleConfig : this.settings.rules()) {
             try {
-                final Rule<T> ruleImpl = getRule(ruleId);
-                this.rules.put(ruleId, ruleImpl);
-                logger.debug("Sentinel loaded rule[{}] - {}", ruleId, ruleImpl);
+                final Rule<T> ruleImpl = getRule(ruleConfig);
+                this.rules.put(ruleConfig.id(), ruleImpl);
+                logger.debug("Sentinel loaded rule[{}] - {}", ruleConfig.id(), ruleImpl);
             } catch (Exception e) {
-                logger.warn("Sentinel rule[{}] is invalid", ruleId, e);
+                logger.warn("Sentinel rule[{}] is invalid", ruleConfig.id(), e);
             }
         }
 
