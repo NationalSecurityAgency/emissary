@@ -53,6 +53,7 @@ class AllMaxTimeTest extends UnitTest {
     void constructorInvalidThreshold() {
         assertThrows(NumberFormatException.class, () -> new AllMaxTime("rule1", "TestPlace", "3L", "."));
         assertThrows(IllegalArgumentException.class, () -> new AllMaxTime("rule1", "TestPlace", "3L", "0.0"));
+        assertThrows(IllegalArgumentException.class, () -> new AllMaxTime("rule1", "TestPlace", "3L", "NaN"));
     }
 
     @Test

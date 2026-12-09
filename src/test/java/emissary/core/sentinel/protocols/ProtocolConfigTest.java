@@ -76,6 +76,18 @@ class ProtocolConfigTest extends UnitTest {
     }
 
     @Test
+    void skipsRuleWithNaNThreshold() {
+        Configurator config = new ServiceConfigGuide();
+        config.addEntry("RULE_ID", "SLOW");
+        config.addEntry("SLOW_PLACE_MATCHER", ".*");
+        config.addEntry("SLOW_PLACE_THRESHOLD", "NaN");
+
+        ProtocolConfig parsed = ProtocolConfig.from(config);
+
+        assertTrue(parsed.rules().isEmpty());
+    }
+
+    @Test
     void skipsDuplicateRuleIds() {
         Configurator config = new ServiceConfigGuide();
         config.addEntry("RULE_ID", "SLOW");

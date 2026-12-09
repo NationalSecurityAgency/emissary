@@ -1,6 +1,8 @@
 package emissary.core.sentinel;
 
 import emissary.config.ConfigUtil;
+import emissary.config.Configurator;
+import emissary.config.ServiceConfigGuide;
 import emissary.core.sentinel.protocols.trackers.AgentTracker;
 import emissary.test.core.junit5.UnitTest;
 
@@ -47,6 +49,19 @@ class SentinelTest extends UnitTest {
         assertTrue(sentinel.timeToQuit);
         assertFalse(worker.isAlive());
         assertTrue(worker.isInterrupted());
+    }
+
+    @Test
+    void invalidPollingIntervalFallsBackToDefault() {
+        Sentinel sentinel = new SentinelTester();
+        Configurator config = new ServiceConfigGuide();
+        config.addEntry("ENABLED", "true");
+        config.addEntry("POLLING_INTERVAL_MINUTES", "0");
+        sentinel.config = config;
+
+        sentinel.init();
+
+        assertEquals(Sentinel.DEFAULT_POLLING_INTERVAL_MINUTES, sentinel.getPollingInterval());
     }
 
     @Test

@@ -25,6 +25,7 @@ public class Sentinel implements Runnable {
     protected static final Logger logger = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
 
     public static final String DEFAULT_NAMESPACE_NAME = "Sentinel";
+    protected static final int DEFAULT_POLLING_INTERVAL_MINUTES = 5;
 
     // protocols contain an action to perform when the set of rule conditions are met
     protected final Set<Protocol<?>> protocols = new LinkedHashSet<>();
@@ -33,7 +34,7 @@ public class Sentinel implements Runnable {
     protected Configurator config;
 
     // how many minutes to sleep before checking protocols
-    protected long pollingInterval = 5;
+    protected long pollingInterval = DEFAULT_POLLING_INTERVAL_MINUTES;
 
     // the thread running the polling loop
     @Nullable
@@ -166,7 +167,14 @@ public class Sentinel implements Runnable {
     protected void init() {
         this.enabled = config.findBooleanEntry("ENABLED", false);
         if (this.enabled) {
-            this.pollingInterval = this.config.findIntEntry("POLLING_INTERVAL_MINUTES", 5);
+            int configuredInterval = this.config.findIntEntry("POLLING_INTERVAL_MINUTES", DEFAULT_POLLING_INTERVAL_MINUTES);
+            if (configuredInterval <= 0) {
+                logger.warn("Invalid POLLING_INTERVAL_MINUTES [{}], using default of {} minutes", configuredInterval,
+                        DEFAULT_POLLING_INTERVAL_MINUTES);
+                this.pollingInterval = DEFAULT_POLLING_INTERVAL_MINUTES;
+            } else {
+                this.pollingInterval = configuredInterval;
+            }
 
             logger.trace("Sentinel protocols initializing...");
             for (String protocolConfig : this.config.findEntries("PROTOCOL")) {

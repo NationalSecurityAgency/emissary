@@ -87,6 +87,7 @@ public abstract class Protocol<T> {
         }
 
         logger.trace("Loading rules...");
+        this.rules.clear();
         for (ProtocolConfig.RuleConfig ruleConfig : this.settings.rules()) {
             try {
                 final Rule<T> ruleImpl = getRule(ruleConfig);

@@ -259,6 +259,33 @@ class ProtocolTest extends UnitTest {
     }
 
     @Test
+    void reconfigureReplacesRules() {
+        DirectoryPlace dir = mock(DirectoryPlace.class);
+        when(dir.getEntries()).thenReturn(
+                List.of(new DirectoryEntry("UNKNOWN.FOOPLACE.ID.http://host.domain.com:8001/thePlace", "This is a place", 10, 90)));
+        try (MockedStatic<Namespace> namespace = Mockito.mockStatic(Namespace.class)) {
+            namespace.when(() -> Namespace.lookup(DirectoryPlace.class)).thenReturn(Set.of(dir));
+
+            Configurator first = new ServiceConfigGuide();
+            first.addEntry("ENABLED", "true");
+            first.addEntry("RULE_ID", "FIRST");
+            first.addEntry("FIRST_PLACE_MATCHER", ".*");
+
+            AgentProtocol protocol = new AgentProtocol();
+            protocol.configure(first);
+            assertEquals(Set.of("FIRST"), protocol.rules.keySet());
+
+            Configurator second = new ServiceConfigGuide();
+            second.addEntry("ENABLED", "true");
+            second.addEntry("RULE_ID", "SECOND");
+            second.addEntry("SECOND_PLACE_MATCHER", ".*");
+
+            protocol.configure(second);
+            assertEquals(Set.of("SECOND"), protocol.rules.keySet());
+        }
+    }
+
+    @Test
     void rejectsTerminatingActionUnlessAllowed() {
         Configurator config = new ServiceConfigGuide();
         config.addEntry("ACTION", Exit.class.getName());

@@ -129,7 +129,7 @@ public record ProtocolConfig(boolean enabled, boolean allowTerminatingActions, S
                 throw new IllegalArgumentException(
                         "Invalid time limit [" + timeLimitMinutes + "] for rule[" + id + "], must be greater than 0");
             }
-            if (placeThreshold <= 0.0 || placeThreshold > 1.0) {
+            if (!Double.isFinite(placeThreshold) || placeThreshold <= 0.0 || placeThreshold > 1.0) {
                 throw new IllegalArgumentException(
                         "Invalid threshold [" + placeThreshold + "] for rule[" + id + "], expected a value > 0.0 and <= 1.0");
             }

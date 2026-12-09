@@ -41,8 +41,8 @@ public abstract class AgentRule extends Rule<AgentTracker> {
         if (timeLimit <= 0) {
             throw new IllegalArgumentException("Invalid timeLimit [" + timeLimit + "], must be greater than 0");
         }
-        if (threshold <= 0.0 || threshold > 1.0) {
-            throw new IllegalArgumentException("Invalid threshold [" + threshold + "], expected a value > 0.0 or <= 1.0");
+        if (!Double.isFinite(threshold) || threshold <= 0.0 || threshold > 1.0) {
+            throw new IllegalArgumentException("Invalid threshold [" + threshold + "], expected a value > 0.0 and <= 1.0");
         }
         this.name = name;
         this.place = Pattern.compile(place);
