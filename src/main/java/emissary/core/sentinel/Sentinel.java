@@ -7,7 +7,7 @@ import emissary.core.NamespaceException;
 import emissary.core.sentinel.protocols.Protocol;
 import emissary.core.sentinel.protocols.ProtocolFactory;
 
-import org.apache.commons.lang3.ThreadUtils;
+import jakarta.annotation.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -35,6 +35,10 @@ public class Sentinel implements Runnable {
     // how many minutes to sleep before checking protocols
     protected long pollingInterval = 5;
 
+    // the thread running the polling loop
+    @Nullable
+    protected Thread monitor;
+
     // Loop control
     protected volatile boolean timeToQuit = false;
 
@@ -48,11 +52,11 @@ public class Sentinel implements Runnable {
     public Sentinel() {
         configure();
         if (this.enabled) {
-            final Thread thread = new Thread(this, DEFAULT_NAMESPACE_NAME);
-            thread.setPriority(Thread.NORM_PRIORITY);
-            thread.setDaemon(true);
+            this.monitor = new Thread(this, DEFAULT_NAMESPACE_NAME);
+            this.monitor.setPriority(Thread.NORM_PRIORITY);
+            this.monitor.setDaemon(true);
             Namespace.bind(DEFAULT_NAMESPACE_NAME, this);
-            thread.start();
+            this.monitor.start();
         } else {
             logger.info("Sentinel is disabled");
         }
@@ -86,10 +90,24 @@ public class Sentinel implements Runnable {
     /**
      * Safely stop the monitoring Thread
      */
+    // Interrupting the dedicated monitor thread is supported, and thread identity requires reference equality.
+    @SuppressWarnings({"Interruption", "ReferenceEquality"})
     public void quit() {
         logger.info("Stopping Sentinel...");
         this.timeToQuit = true;
-        ThreadUtils.findThreadsByName(DEFAULT_NAMESPACE_NAME).forEach(Thread::interrupt);
+        Thread worker = this.monitor;
+        if (worker == null || worker == Thread.currentThread()) {
+            return;
+        }
+        worker.interrupt();
+        try {
+            worker.join(Duration.ofSeconds(5));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        if (worker.isAlive()) {
+            logger.warn("Sentinel did not stop within the shutdown grace period");
+        }
     }
 
     /**

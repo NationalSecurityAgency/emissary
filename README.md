@@ -8,6 +8,7 @@ Table of Contents
 * [Introduction](#introduction)
 * [Minimum Requirements](#minimum-requirements)
 * [Getting Started](#getting-started)
+* [Sentinel](#sentinel)
 * [Contact Us](#contact-us)
 
 
@@ -355,6 +356,10 @@ Clustered
 mkdir ~/Desktop/feed1
 ./emissary feed -p 7443 --ssl --disableSniHostCheck -i ~/Desktop/feed1/
 ````
+
+## Sentinel
+
+Sentinel watches Emissary agents and alerts when work stops making progress. It is disabled by default. See [contrib/sentinel/README.md](contrib/sentinel/README.md) for configuration, safety controls, and rollout guidance.
 
 ## Contact Us
 

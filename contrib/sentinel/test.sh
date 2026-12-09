@@ -18,6 +18,7 @@ DEMO_CONFIG="$ROOT/target/sentinel-config"
 INPUT_DIR="$ROOT/target/data/InputData"
 LOG_DIR="$ROOT/target/logs"
 SERVER_LOG="$LOG_DIR/sentinel-server.log"
+GATING_LOG="$LOG_DIR/sentinel-gating.log"
 
 if curl -sf http://localhost:8001/api/health >/dev/null 2>&1; then
     echo "Something is already listening on port 8001; stop it first." >&2
@@ -36,7 +37,7 @@ echo "==> Preparing demo config in $DEMO_CONFIG"
 rm -rf "$DEMO_CONFIG"
 cp -R "$BASE_CONFIG" "$DEMO_CONFIG"
 mkdir -p "$LOG_DIR" "$INPUT_DIR"
-rm -f "$LOG_DIR"/sentinel-*.json
+rm -f "$LOG_DIR"/sentinel-*.json "$SERVER_LOG" "$GATING_LOG"
 
 if ! grep -q '/DelayPlace' "$DEMO_CONFIG/places.cfg"; then
     printf '\nPLACE = "@{URL}/DelayPlace"\n' >> "$DEMO_CONFIG/places.cfg"
@@ -136,3 +137,59 @@ fi
 
 echo
 echo "PASSED: Sentinel detected and reported the stuck DelayPlace agent"
+
+echo
+echo "==> Verifying terminating action gating"
+cleanup
+SERVER_PID=""
+for _ in $(seq 1 30); do
+    if ! curl -sf http://localhost:8001/api/health >/dev/null 2>&1; then
+        break
+    fi
+    sleep 1
+done
+
+cat > "$DEMO_CONFIG/emissary.core.sentinel.protocols.ProtocolSample.cfg" <<'EOF'
+PROTOCOL_CLASS = "emissary.core.sentinel.protocols.AgentProtocol"
+ENABLED = true
+ACTION = "emissary.core.sentinel.protocols.actions.Exit"
+RULE_ID = "DELAY"
+DELAY_PLACE_MATCHER = "DelayPlace"
+DELAY_PLACE_THRESHOLD = "0.1"
+DELAY_RULE = "emissary.core.sentinel.protocols.rules.AnyMaxTime"
+DELAY_TIME_LIMIT_MINUTES = "1"
+EOF
+
+./emissary server -a 2 -c "$DEMO_CONFIG" > "$GATING_LOG" 2>&1 &
+SERVER_PID=$!
+READY=false
+for _ in $(seq 1 120); do
+    if curl -sf http://localhost:8001/api/health >/dev/null 2>&1; then
+        READY=true
+        break
+    fi
+    if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+        echo "Server exited early during gating check; see $GATING_LOG" >&2
+        tail -50 "$GATING_LOG" >&2 || true
+        exit 1
+    fi
+    sleep 1
+done
+if [[ "$READY" != "true" ]]; then
+    echo "Server did not become ready during gating check; see $GATING_LOG" >&2
+    tail -80 "$GATING_LOG" >&2 || true
+    exit 1
+fi
+
+if ! grep -q 'Terminating action.*Exit.*disabled' "$GATING_LOG"; then
+    echo "FAILED: terminating action was not gated" >&2
+    echo "--- gating log tail ---" >&2
+    tail -80 "$GATING_LOG" >&2 || true
+    exit 1
+fi
+if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+    echo "FAILED: server exited during terminating action gating check" >&2
+    exit 1
+fi
+
+echo "PASSED: terminating action was gated and the server stayed up"

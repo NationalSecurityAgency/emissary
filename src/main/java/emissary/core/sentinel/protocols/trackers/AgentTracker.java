@@ -7,6 +7,7 @@ import org.apache.commons.lang3.builder.HashCodeBuilder;
 
 import java.util.StringJoiner;
 
+@SuppressWarnings("deprecation") // implements the legacy Tracker marker for source compatibility
 public class AgentTracker implements Tracker, Comparable<AgentTracker> {
 
     private final String agentName;

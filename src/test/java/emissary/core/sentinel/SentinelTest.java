@@ -10,8 +10,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.time.Duration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 class SentinelTest extends UnitTest {
@@ -23,6 +26,27 @@ class SentinelTest extends UnitTest {
     public void setUp() throws Exception {
         super.setUp();
         sentinel = new SentinelTester();
+    }
+
+    @Test
+    void quitInterruptsMonitorThread() throws InterruptedException {
+        Sentinel sentinel = new SentinelTester();
+        Thread worker = new Thread(() -> {
+            try {
+                Thread.sleep(Duration.ofSeconds(30));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }, "sentinel-test-monitor");
+        sentinel.monitor = worker;
+        worker.start();
+
+        sentinel.quit();
+        worker.join(2_000);
+
+        assertTrue(sentinel.timeToQuit);
+        assertFalse(worker.isAlive());
+        assertTrue(worker.isInterrupted());
     }
 
     @Test
