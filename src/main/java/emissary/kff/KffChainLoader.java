@@ -6,7 +6,6 @@ import emissary.core.Factory;
 import emissary.kff.KffFilter.FilterType;
 
 import jakarta.annotation.Nullable;
-import org.apache.commons.io.IOUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -114,7 +113,7 @@ public class KffChainLoader {
 
         for (int i = 0; i < args.length; i++) {
             try (InputStream is = Files.newInputStream(Path.of(args[i]))) {
-                byte[] buffer = IOUtils.toByteArray(is);
+                byte[] buffer = is.readAllBytes();
 
                 KffResult r = kff.check(args[i], buffer);
                 System.out.println(args[i] + ": known=" + r.isKnown());
