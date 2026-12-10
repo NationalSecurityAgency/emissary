@@ -72,6 +72,23 @@ class HDMobileAgentTest extends UnitTest {
         assertNotSame(root, child.getTld());
     }
 
+    @Test
+    void testAtPlaceHDBatchPlaceReceivesWholeList() throws Exception {
+        final BatchPlace place = new BatchPlace("emissary.core.FakePlace.cfg");
+
+        List<IBaseDataObject> payloads = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            payloads.add(DataObjectFactory.getInstance(new byte[] {}, "testFile" + i, "someForm"));
+        }
+
+        HDMobileAgent ma = new HDMobileAgent();
+        ma.atPlaceHD(place, payloads);
+
+        for (IBaseDataObject d : payloads) {
+            assertEquals("3", d.getParameterAsString("BATCH_SIZE"), "Batch place should have seen the full sibling list");
+        }
+    }
+
     static final class SimplePlace extends ServiceProviderPlace {
 
         private List<IBaseDataObject> children = Collections.emptyList();
@@ -90,5 +107,20 @@ class HDMobileAgentTest extends UnitTest {
         }
 
 
+    }
+
+    static final class BatchPlace extends ServiceProviderPlace {
+
+        BatchPlace(String configInfo) throws IOException {
+            super(configInfo, "BatchPlace.www.example.com:8002");
+        }
+
+        @Override
+        public List<IBaseDataObject> processHeavyDutyBatch(List<IBaseDataObject> payloadList) {
+            for (IBaseDataObject d : payloadList) {
+                d.setParameter("BATCH_SIZE", String.valueOf(payloadList.size()));
+            }
+            return Collections.emptyList();
+        }
     }
 }

@@ -81,6 +81,30 @@ The [MobileAgent](src/main/java/emissary/core/MobileAgent.java) processing loop 
 
 To identify which [ServiceProviderPlace](src/main/java/emissary/place/ServiceProviderPlace.java) the [MobileAgent](src/main/java/emissary/core/MobileAgent.java) will visit next, it calls _getNextKey()_
 
+#### Batch processing
+
+`HDMobileAgent` already groups sibling payloads that share the same current form and last place visited, and hands them
+to a place as a single list via `agentProcessHeavyDuty(List)`. By default, a place processes that list one payload at a
+time, exactly as before, so no existing place needs to change.
+
+A place can opt in to receiving the whole batch at once by overriding `processHeavyDutyBatch(List<IBaseDataObject>)`.
+`isBatchProcessingEnabled()` will then report `true` for it, and the framework will call the batch method directly:
+
+```java
+@Override
+public List<IBaseDataObject> processHeavyDutyBatch(List<IBaseDataObject> payloads) throws ResourceException {
+    // operate on the whole batch
+    return Collections.emptyList();
+}
+```
+
+Batch processing is opt-in and additive:
+
+* Places that do not override the list method keep their existing per-payload behavior.
+* A `CoordinationPlace` only switches to batch handling when at least one of its coordinated places is batch-enabled;
+  otherwise it keeps the existing per-payload path.
+* A batch place owns per-item error handling. If it throws, the whole batch is marked `ERROR`.
+
 ### Stages
 
 The Emissary data driven workflow has stages. These are specified by [emissary.core.Stage](src/main/java/emissary/core/Stage.java).

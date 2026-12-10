@@ -2,6 +2,9 @@ package emissary.place;
 
 import emissary.admin.PlaceStarter;
 import emissary.config.ConfigUtil;
+import emissary.config.Configurator;
+import emissary.config.ServiceConfigGuide;
+import emissary.core.BaseDataObject;
 import emissary.core.DataObjectFactory;
 import emissary.core.EmissaryException;
 import emissary.core.IBaseDataObject;
@@ -9,6 +12,7 @@ import emissary.core.MobileAgent;
 import emissary.core.Namespace;
 import emissary.core.ResourceWatcher;
 import emissary.directory.EmissaryNode;
+import emissary.place.sample.BatchPlace;
 import emissary.place.sample.DevNullPlace;
 import emissary.server.EmissaryServer;
 import emissary.test.core.junit5.UnitTest;
@@ -18,6 +22,8 @@ import org.apache.commons.collections4.CollectionUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 
@@ -26,17 +32,23 @@ import java.io.InputStream;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.endsWith;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class CoordinationPlaceTest extends UnitTest {
@@ -219,6 +231,91 @@ class CoordinationPlaceTest extends UnitTest {
         } finally {
             place.configG.removeEntry("SERVICE_COORDINATION", MISSING_PLACE);
             restoreStrictProperty(originalStrict);
+        }
+    }
+
+    @Test
+    void testNonBatchCoordinationUsesSinglePayloadPath() throws Exception {
+        when(mockCoordPlace.isBatchProcessingEnabled()).thenReturn(false);
+
+        List<IBaseDataObject> dList = Stream.generate(BaseDataObject::new)
+                .limit(3)
+                .collect(Collectors.toList());
+
+        place.agentProcessHeavyDuty(dList);
+
+        // Existing behavior: each payload is handed to the member individually, never as a batch
+        verify(mockCoordPlace, times(3)).agentProcessHeavyDuty(any(IBaseDataObject.class));
+        verify(mockCoordPlace, never()).agentProcessHeavyDuty(anyList());
+    }
+
+    @Test
+    void testMixedBatchAndNonBatchMembers() throws Exception {
+        Configurator batchCfg = new ServiceConfigGuide();
+        batchCfg.addEntry("SERVICE_KEY", "BATCH.ANALYZE.BATCH_PLACE.http://myhost.example.com:9999/BatchPlace");
+        batchCfg.addEntry(BatchPlace.ENABLE_BATCH_PROCESSING, "true");
+        BatchPlace batchPlace = new BatchPlace(batchCfg);
+
+        Configurator singleCfg = new ServiceConfigGuide();
+        singleCfg.addEntry("SERVICE_KEY", "SINGLE.ANALYZE.SINGLE_PLACE.http://myhost.example.com:9999/SinglePurposePlace");
+        SinglePurposePlace singlePlace = new SinglePurposePlace(singleCfg);
+
+        place.placeRefs = List.of(batchPlace, singlePlace);
+        assertTrue(place.isBatchProcessingEnabled());
+
+        List<IBaseDataObject> dList = Stream.generate(BaseDataObject::new)
+                .limit(3)
+                .collect(Collectors.toList());
+
+        place.agentProcessHeavyDuty(dList);
+        assertAll(dList.stream()
+                .map(d -> () -> assertAll(
+                        () -> assertEquals(BatchPlace.BATCH, d.getParameterAsString(BatchPlace.PROCESSED)),
+                        () -> assertEquals("true", d.getParameterAsString(SinglePurposePlace.PROCESSED)))));
+    }
+
+    @ParameterizedTest
+    @CsvSource(value = {
+            "false" + "," + BatchPlace.SINGLE,
+            "true" + "," + BatchPlace.BATCH})
+    void testBatchedCoordination(boolean enable, String expected) throws Exception {
+        String batchPlaceName = BatchPlace.class.getName();
+
+        Configurator batchCfg = new ServiceConfigGuide();
+        batchCfg.addEntry("SERVICE_KEY", "BATCH.ANALYZE.BATCH_PLACE.http://myhost.example.com:9999/BatchPlace");
+        batchCfg.addEntry(BatchPlace.ENABLE_BATCH_PROCESSING, Boolean.toString(enable));
+
+        try {
+            Namespace.bind(batchPlaceName, new BatchPlace(batchCfg)); // Allows CoordinationPlace to find existing place
+
+            place.configG = ConfigUtil.getConfigInfo(CoordinationPlaceTest.class);
+            place.configG.addEntry("SERVICE_COORDINATION", batchPlaceName);
+            place.configurePlace();
+
+            List<IBaseDataObject> dList = Stream.generate(BaseDataObject::new)
+                    .limit(3)
+                    .collect(Collectors.toList());
+
+            place.agentProcessHeavyDuty(dList);
+            assertAll(dList.stream()
+                    .map(d -> () -> assertAll(
+                            () -> assertEquals(expected, d.getParameterAsString(BatchPlace.PROCESSED)),
+                            () -> assertTrue(d.getAllCurrentForms().contains("TESTCOORDINATE")))));
+        } finally {
+            Namespace.unbind(batchPlaceName);
+        }
+    }
+
+    private static final class SinglePurposePlace extends ServiceProviderPlace {
+        static final String PROCESSED = "SINGLE_PROCESSED";
+
+        SinglePurposePlace(Configurator configs) throws IOException {
+            super(configs);
+        }
+
+        @Override
+        public void process(IBaseDataObject d) {
+            d.setParameter(PROCESSED, "true");
         }
     }
 
