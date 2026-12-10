@@ -466,7 +466,7 @@ public class DropOffPlace extends ServiceProviderPlace implements EmptyFormPlace
     @Deprecated
     @SuppressWarnings("AvoidObjectArrays")
     public String[] getFilterNames() {
-        return getFilterNamesList().toArray(new String[0]);
+        return getFilterNamesList().toArray(String[]::new);
     }
 
     /**

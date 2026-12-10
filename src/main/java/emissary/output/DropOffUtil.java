@@ -490,7 +490,7 @@ public class DropOffUtil {
     @Deprecated
     @SuppressWarnings("AvoidObjectArrays")
     public String[] getExistingIds(final IBaseDataObject d) {
-        return getExistingIdsList(d).toArray(new String[0]);
+        return getExistingIdsList(d).toArray(String[]::new);
     }
 
     /**

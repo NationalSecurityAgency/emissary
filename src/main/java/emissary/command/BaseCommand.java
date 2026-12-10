@@ -192,7 +192,7 @@ public abstract class BaseCommand implements EmissaryCommand {
      * @param args vararg of Strings
      */
     public static <T extends EmissaryCommand> T parse(Class<T> clazz, List<String> args) throws EmissaryException {
-        return parse(clazz, args.toArray(new String[0]));
+        return parse(clazz, args.toArray(String[]::new));
     }
 
     /*
