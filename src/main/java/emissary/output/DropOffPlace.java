@@ -290,7 +290,7 @@ public class DropOffPlace extends ServiceProviderPlace implements EmptyFormPlace
      */
     public void preFilterHook(final List<IBaseDataObject> payloadList, final Map<String, Object> filterParams) {
         // Sort the list of records
-        Collections.sort(payloadList, new ShortNameComparator());
+        payloadList.sort(new ShortNameComparator());
         filterParams.put(IDropOffFilter.PRE_SORTED, true);
         filterParams.put(IDropOffFilter.TLD_PARAM, payloadList.getFirst());
 
