@@ -22,7 +22,7 @@
 <a class="jxr_linenumber" name="L14" href="#L14">14</a>  <strong class="jxr_keyword">import</strong> java.nio.channels.Channels;
 <a class="jxr_linenumber" name="L15" href="#L15">15</a>  <strong class="jxr_keyword">import</strong> java.nio.channels.SeekableByteChannel;
 <a class="jxr_linenumber" name="L16" href="#L16">16</a>  <strong class="jxr_keyword">import</strong> java.nio.file.Files;
-<a class="jxr_linenumber" name="L17" href="#L17">17</a>  <strong class="jxr_keyword">import</strong> java.nio.file.Paths;
+<a class="jxr_linenumber" name="L17" href="#L17">17</a>  <strong class="jxr_keyword">import</strong> java.nio.file.Path;
 <a class="jxr_linenumber" name="L18" href="#L18">18</a>  <strong class="jxr_keyword">import</strong> java.util.Arrays;
 <a class="jxr_linenumber" name="L19" href="#L19">19</a>  
 <a class="jxr_linenumber" name="L20" href="#L20">20</a>  <em class="jxr_javadoccomment">/**</em>
@@ -716,7 +716,7 @@
 <a class="jxr_linenumber" name="L708" href="#L708">708</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> main(<strong class="jxr_keyword">final</strong> String[] args) <strong class="jxr_keyword">throws</strong> Exception {
 <a class="jxr_linenumber" name="L709" href="#L709">709</a>         <strong class="jxr_keyword">final</strong> <a name="Ssdeep" href="../../emissary/kff/Ssdeep.html#Ssdeep">Ssdeep</a> ss = <strong class="jxr_keyword">new</strong> <a name="Ssdeep" href="../../emissary/kff/Ssdeep.html#Ssdeep">Ssdeep</a>();
 <a class="jxr_linenumber" name="L710" href="#L710">710</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">final</strong> String f : args) {
-<a class="jxr_linenumber" name="L711" href="#L711">711</a>             <strong class="jxr_keyword">try</strong> (InputStream is = Files.newInputStream(Paths.get(f))) {
+<a class="jxr_linenumber" name="L711" href="#L711">711</a>             <strong class="jxr_keyword">try</strong> (InputStream is = Files.newInputStream(Path.of(f))) {
 <a class="jxr_linenumber" name="L712" href="#L712">712</a>                 <strong class="jxr_keyword">final</strong> byte[] buffer = IOUtils.toByteArray(is);
 <a class="jxr_linenumber" name="L713" href="#L713">713</a>                 <em class="jxr_comment">// output format matches the original ssdeep program</em>
 <a class="jxr_linenumber" name="L714" href="#L714">714</a>                 System.out.println(ss.fuzzyHash(buffer) + <span class="jxr_string">",\&quot;"</span> + f + <span class="jxr_string">"\&quot;"</span>);

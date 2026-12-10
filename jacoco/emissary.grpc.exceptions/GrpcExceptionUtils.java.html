@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GrpcExceptionUtils.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Emissary</a> &gt; <a href="index.source.html" class="el_package">emissary.grpc.exceptions</a> &gt; <span class="el_source">GrpcExceptionUtils.java</span></div><h1>GrpcExceptionUtils.java</h1><pre class="source lang-java linenums">package emissary.grpc.exceptions;
+
+import io.grpc.Status;
+import io.grpc.StatusRuntimeException;
+
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutionException;
+
+public class GrpcExceptionUtils {
+    private GrpcExceptionUtils() {}
+
+    /**
+     * Adds additional context to exception messages. If a throwable is not an instance of a {@link RuntimeException},
+     * returns it wrapped with an {@code IllegalStateException} so that it can be immediately thrown unchecked.
+     *
+     * @param throwable some throwable
+     * @return the throwable as a {@link RuntimeException}
+     */
+    public static RuntimeException toContextualRuntimeException(Throwable throwable) {
+<span class="fc bfc" id="L20" title="All 2 branches covered.">        if (throwable instanceof StatusRuntimeException exception) {</span>
+<span class="fc" id="L21">            return addStatusRuntimeExceptionMessage(exception);</span>
+        }
+<span class="fc bfc" id="L23" title="All 2 branches covered.">        if (throwable instanceof RuntimeException exception1) {</span>
+<span class="fc" id="L24">            return exception1;</span>
+        }
+<span class="fc" id="L26">        return new IllegalStateException(throwable);</span>
+    }
+
+    private static StatusRuntimeException addStatusRuntimeExceptionMessage(StatusRuntimeException e) {
+<span class="fc" id="L30">        Status status = e.getStatus();</span>
+<span class="fc" id="L31">        return new StatusRuntimeException(status.withDescription(getStatusCodeDescription(status)), e.getTrailers());</span>
+    }
+
+    private static String getStatusCodeDescription(Status status) {
+<span class="fc" id="L35">        Status.Code code = status.getCode();</span>
+<span class="fc bfc" id="L36" title="All 6 branches covered.">        return switch (code) {</span>
+<span class="fc" id="L37">            case CANCELLED -&gt; getStatusCodeDescription(status, &quot;It's likely a client side interrupt occurred&quot;);</span>
+<span class="fc" id="L38">            case DEADLINE_EXCEEDED -&gt; getStatusCodeDescription(status, &quot;gRPC client connection has timed out&quot;);</span>
+<span class="fc" id="L39">            case RESOURCE_EXHAUSTED -&gt; getStatusCodeDescription(status, &quot;It's likely we've exceeded the maximum number of requests&quot;);</span>
+<span class="fc" id="L40">            case INTERNAL -&gt; getStatusCodeDescription(status, &quot;It's likely a GPU OOM error or other resource error has caused server to kill itself&quot;);</span>
+            case UNAVAILABLE -&gt; {
+                // Likely server has gone down. Could be a crash or resources were scaled down.
+                // So-called &quot;poison pill&quot; files have resulted in crashes for unknown reasons.
+                // Out of an abundance of caution, we consider these files as failures.
+                // Otherwise, we indicate the server is not live.
+<span class="fc bfc" id="L46" title="All 4 branches covered.">                yield status.getDescription() != null &amp;&amp; status.getDescription().contains(&quot;Network closed for unknown reason&quot;)</span>
+<span class="fc" id="L47">                        ? getStatusCodeDescription(status, &quot;It's possible service crashed due to a misbehaving file&quot;)</span>
+<span class="fc" id="L48">                        : getStatusCodeDescription(status, &quot;It's likely service crashed&quot;);</span>
+            }
+<span class="fc" id="L50">            default -&gt; status.getDescription();</span>
+        };
+    }
+
+    private static String getStatusCodeDescription(Status status, String message) {
+<span class="fc" id="L55">        String description = status.getDescription();</span>
+<span class="fc bfc" id="L56" title="All 4 branches covered.">        if (description != null &amp;&amp; !description.equals(message)) {</span>
+<span class="fc" id="L57">            return String.format(&quot;%s (%s)&quot;, description, message);</span>
+        }
+<span class="fc" id="L59">        return message;</span>
+    }
+
+    /**
+     * Unwraps common async wrapper exceptions, as Java async APIs often wrap the real causes of failure.
+     *
+     * @param throwable wrapped throwable
+     * @return root cause when available, otherwise the original throwable
+     */
+    public static Throwable unwrapAsyncThrowable(Throwable throwable) {
+<span class="fc" id="L69">        Throwable current = throwable;</span>
+<span class="pc bpc" id="L70" title="1 of 4 branches missed.">        while (current instanceof CompletionException || current instanceof ExecutionException) {</span>
+<span class="pc bpc" id="L71" title="1 of 2 branches missed.">            if (current.getCause() == null) {</span>
+<span class="nc" id="L72">                break;</span>
+            }
+<span class="fc" id="L74">            current = current.getCause();</span>
+        }
+<span class="fc" id="L76">        return current;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -25,15 +25,15 @@
 <a class="jxr_linenumber" name="L17" href="#L17">17</a>  <strong class="jxr_keyword">import</strong> java.io.PrintStream;
 <a class="jxr_linenumber" name="L18" href="#L18">18</a>  <strong class="jxr_keyword">import</strong> java.io.PrintWriter;
 <a class="jxr_linenumber" name="L19" href="#L19">19</a>  <strong class="jxr_keyword">import</strong> java.io.StringWriter;
-<a class="jxr_linenumber" name="L20" href="#L20">20</a>  <strong class="jxr_keyword">import</strong> java.nio.charset.StandardCharsets;
-<a class="jxr_linenumber" name="L21" href="#L21">21</a>  <strong class="jxr_keyword">import</strong> java.util.concurrent.ExecutorService;
-<a class="jxr_linenumber" name="L22" href="#L22">22</a>  <strong class="jxr_keyword">import</strong> java.util.concurrent.Executors;
-<a class="jxr_linenumber" name="L23" href="#L23">23</a>  <strong class="jxr_keyword">import</strong> java.util.concurrent.RejectedExecutionException;
-<a class="jxr_linenumber" name="L24" href="#L24">24</a>  <strong class="jxr_keyword">import</strong> java.util.concurrent.TimeUnit;
-<a class="jxr_linenumber" name="L25" href="#L25">25</a>  <strong class="jxr_keyword">import</strong> java.util.concurrent.atomic.AtomicInteger;
-<a class="jxr_linenumber" name="L26" href="#L26">26</a>  
-<a class="jxr_linenumber" name="L27" href="#L27">27</a>  <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> emissary.util.io.LoggingPrintStream.NORMAL_SEPARATOR;
-<a class="jxr_linenumber" name="L28" href="#L28">28</a>  <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> emissary.util.io.LoggingPrintStream.THROWABLE_PREFIX;
+<a class="jxr_linenumber" name="L20" href="#L20">20</a>  <strong class="jxr_keyword">import</strong> java.util.concurrent.ExecutorService;
+<a class="jxr_linenumber" name="L21" href="#L21">21</a>  <strong class="jxr_keyword">import</strong> java.util.concurrent.Executors;
+<a class="jxr_linenumber" name="L22" href="#L22">22</a>  <strong class="jxr_keyword">import</strong> java.util.concurrent.RejectedExecutionException;
+<a class="jxr_linenumber" name="L23" href="#L23">23</a>  <strong class="jxr_keyword">import</strong> java.util.concurrent.TimeUnit;
+<a class="jxr_linenumber" name="L24" href="#L24">24</a>  <strong class="jxr_keyword">import</strong> java.util.concurrent.atomic.AtomicInteger;
+<a class="jxr_linenumber" name="L25" href="#L25">25</a>  
+<a class="jxr_linenumber" name="L26" href="#L26">26</a>  <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> emissary.util.io.LoggingPrintStream.NORMAL_SEPARATOR;
+<a class="jxr_linenumber" name="L27" href="#L27">27</a>  <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> emissary.util.io.LoggingPrintStream.THROWABLE_PREFIX;
+<a class="jxr_linenumber" name="L28" href="#L28">28</a>  <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> java.nio.charset.StandardCharsets.UTF_8;
 <a class="jxr_linenumber" name="L29" href="#L29">29</a>  <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> org.junit.jupiter.api.Assertions.assertEquals;
 <a class="jxr_linenumber" name="L30" href="#L30">30</a>  <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> org.junit.jupiter.api.Assertions.assertThrows;
 <a class="jxr_linenumber" name="L31" href="#L31">31</a>  
@@ -97,7 +97,7 @@
 <a class="jxr_linenumber" name="L89" href="#L89">89</a>                  <strong class="jxr_keyword">new</strong> LoggingPrintStream(NullOutputStream.INSTANCE, logbackTester.name + <span class="jxr_string">"_WARN"</span>, logbackTester.logger,
 <a class="jxr_linenumber" name="L90" href="#L90">90</a>                          org.slf4j.event.Level.WARN, 30, TimeUnit.SECONDS);
 <a class="jxr_linenumber" name="L91" href="#L91">91</a>          <strong class="jxr_keyword">try</strong> {
-<a class="jxr_linenumber" name="L92" href="#L92">92</a>              logbackTester.logger.setLevel(Level.ALL);
+<a class="jxr_linenumber" name="L92" href="#L92">92</a>              logbackTester.logger.setLevel(Level.TRACE);
 <a class="jxr_linenumber" name="L93" href="#L93">93</a>  
 <a class="jxr_linenumber" name="L94" href="#L94">94</a>              loggingPrintStreamDebug.print(LOG_MSG_1);
 <a class="jxr_linenumber" name="L95" href="#L95">95</a>              EXCEPTION_ONE.printStackTrace(loggingPrintStreamDebug);
@@ -167,7 +167,7 @@
 <a class="jxr_linenumber" name="L159" href="#L159">159</a>             logger.detachAndStopAllAppenders();
 <a class="jxr_linenumber" name="L160" href="#L160">160</a> 
 <a class="jxr_linenumber" name="L161" href="#L161">161</a>         } <strong class="jxr_keyword">finally</strong> {
-<a class="jxr_linenumber" name="L162" href="#L162">162</a>             <strong class="jxr_keyword">final</strong> String logMessage = baos.toString();
+<a class="jxr_linenumber" name="L162" href="#L162">162</a>             <strong class="jxr_keyword">final</strong> String logMessage = baos.toString(UTF_8);
 <a class="jxr_linenumber" name="L163" href="#L163">163</a> 
 <a class="jxr_linenumber" name="L164" href="#L164">164</a>             assertEquals(<span class="jxr_string">" INFO emissary.util.io.LoggingPrintStreamTest.testMdcContextMap - MDC_VALUE1 MDC_VALUE2 - STDTEST : MDC_TEST_MESSAGE\n"</span>,
 <a class="jxr_linenumber" name="L165" href="#L165">165</a>                     logMessage);
@@ -186,7 +186,7 @@
 <a class="jxr_linenumber" name="L178" href="#L178">178</a>             loggingPrintStream.println(LOG_MSG_1);
 <a class="jxr_linenumber" name="L179" href="#L179">179</a>             loggingPrintStream.close();
 <a class="jxr_linenumber" name="L180" href="#L180">180</a>         } <strong class="jxr_keyword">finally</strong> {
-<a class="jxr_linenumber" name="L181" href="#L181">181</a>             <strong class="jxr_keyword">final</strong> String streamString = <strong class="jxr_keyword">new</strong> String(baos.toByteArray(), StandardCharsets.UTF_8);
+<a class="jxr_linenumber" name="L181" href="#L181">181</a>             <strong class="jxr_keyword">final</strong> String streamString = <strong class="jxr_keyword">new</strong> String(baos.toByteArray(), UTF_8);
 <a class="jxr_linenumber" name="L182" href="#L182">182</a> 
 <a class="jxr_linenumber" name="L183" href="#L183">183</a>             assertEquals(LOG_MSG_1 + <span class="jxr_string">"\n"</span>, streamString, <span class="jxr_string">"OutputStream did not contain expected data"</span>);
 <a class="jxr_linenumber" name="L184" href="#L184">184</a>             logbackTester.checkLogList(<strong class="jxr_keyword">new</strong> Level[] {Level.INFO}, <strong class="jxr_keyword">new</strong> String[] {logbackTester.name + NORMAL_SEPARATOR + LOG_MSG_1},
@@ -209,7 +209,7 @@
 <a class="jxr_linenumber" name="L201" href="#L201">201</a>             EXCEPTION_ONE.printStackTrace(printWriter);
 <a class="jxr_linenumber" name="L202" href="#L202">202</a>             loggingPrintStream.close();
 <a class="jxr_linenumber" name="L203" href="#L203">203</a>         } <strong class="jxr_keyword">finally</strong> {
-<a class="jxr_linenumber" name="L204" href="#L204">204</a>             <strong class="jxr_keyword">final</strong> String streamString = <strong class="jxr_keyword">new</strong> String(baos.toByteArray(), StandardCharsets.UTF_8);
+<a class="jxr_linenumber" name="L204" href="#L204">204</a>             <strong class="jxr_keyword">final</strong> String streamString = <strong class="jxr_keyword">new</strong> String(baos.toByteArray(), UTF_8);
 <a class="jxr_linenumber" name="L205" href="#L205">205</a>             <strong class="jxr_keyword">final</strong> String expectedString = stringWriter.toString();
 <a class="jxr_linenumber" name="L206" href="#L206">206</a> 
 <a class="jxr_linenumber" name="L207" href="#L207">207</a>             assertEquals(expectedString, streamString, <span class="jxr_string">"OutputStream did not contain expected data"</span>);
@@ -223,7 +223,7 @@
 <a class="jxr_linenumber" name="L215" href="#L215">215</a> 
 <a class="jxr_linenumber" name="L216" href="#L216">216</a>         LogbackTester logbackTester = <strong class="jxr_keyword">new</strong> LogbackTester(LoggingPrintStreamTest.<strong class="jxr_keyword">class</strong>.getName());
 <a class="jxr_linenumber" name="L217" href="#L217">217</a>         ByteArrayOutputStream byteArrayOutputStream = <strong class="jxr_keyword">new</strong> ByteArrayOutputStream();
-<a class="jxr_linenumber" name="L218" href="#L218">218</a>         PrintStream printStream = <strong class="jxr_keyword">new</strong> PrintStream(byteArrayOutputStream);
+<a class="jxr_linenumber" name="L218" href="#L218">218</a>         PrintStream printStream = <strong class="jxr_keyword">new</strong> PrintStream(byteArrayOutputStream, <strong class="jxr_keyword">true</strong>, UTF_8);
 <a class="jxr_linenumber" name="L219" href="#L219">219</a>         LoggingPrintStream loggingPrintStream =
 <a class="jxr_linenumber" name="L220" href="#L220">220</a>                 <strong class="jxr_keyword">new</strong> LoggingPrintStream(printStream, logbackTester.name, logbackTester.logger, slf4jLevel, 30, TimeUnit.SECONDS);
 <a class="jxr_linenumber" name="L221" href="#L221">221</a>         <strong class="jxr_keyword">try</strong> {
@@ -253,7 +253,7 @@
 <a class="jxr_linenumber" name="L245" href="#L245">245</a> 
 <a class="jxr_linenumber" name="L246" href="#L246">246</a>         LogbackTester logbackTester = <strong class="jxr_keyword">new</strong> LogbackTester(LoggingPrintStreamTest.<strong class="jxr_keyword">class</strong>.getName());
 <a class="jxr_linenumber" name="L247" href="#L247">247</a>         ByteArrayOutputStream byteArrayOutputStream = <strong class="jxr_keyword">new</strong> ByteArrayOutputStream();
-<a class="jxr_linenumber" name="L248" href="#L248">248</a>         PrintStream printStream = <strong class="jxr_keyword">new</strong> PrintStream(byteArrayOutputStream);
+<a class="jxr_linenumber" name="L248" href="#L248">248</a>         PrintStream printStream = <strong class="jxr_keyword">new</strong> PrintStream(byteArrayOutputStream, <strong class="jxr_keyword">true</strong>, UTF_8);
 <a class="jxr_linenumber" name="L249" href="#L249">249</a>         LoggingPrintStream loggingPrintStream =
 <a class="jxr_linenumber" name="L250" href="#L250">250</a>                 <strong class="jxr_keyword">new</strong> LoggingPrintStream(printStream, logbackTester.name, logbackTester.logger, slf4jLevel, 30, TimeUnit.SECONDS);
 <a class="jxr_linenumber" name="L251" href="#L251">251</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">int</strong> iterations = 25;

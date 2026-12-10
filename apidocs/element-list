@@ -14,11 +14,15 @@ emissary.core.sentinel.protocols
 emissary.core.sentinel.protocols.actions
 emissary.core.sentinel.protocols.rules
 emissary.core.sentinel.protocols.trackers
+emissary.core.threads
 emissary.directory
 emissary.grpc
+emissary.grpc.channel
+emissary.grpc.channel.impl
+emissary.grpc.channel.spi
 emissary.grpc.exceptions
+emissary.grpc.future
 emissary.grpc.invoker
-emissary.grpc.pool
 emissary.grpc.retry
 emissary.grpc.sample
 emissary.grpc.sample.v1
@@ -44,6 +48,7 @@ emissary.server.api
 emissary.server.mvc
 emissary.server.mvc.adapters
 emissary.server.mvc.internal
+emissary.server.util
 emissary.spi
 emissary.transform
 emissary.transform.decode

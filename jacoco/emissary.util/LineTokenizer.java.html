@@ -1,0 +1,218 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>LineTokenizer.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Emissary</a> &gt; <a href="index.source.html" class="el_package">emissary.util</a> &gt; <span class="el_source">LineTokenizer.java</span></div><h1>LineTokenizer.java</h1><pre class="source lang-java linenums">package emissary.util;
+
+import jakarta.annotation.Nullable;
+
+import java.nio.charset.Charset;
+
+import static java.nio.charset.StandardCharsets.UTF_8;
+
+/**
+ * Used the default way, this is equivalent to StringTokenizer st = new StringTokenizer(new String(theData),&quot;\n&quot;,false);
+ * except that a token is returned for blank lines as well. There seems no way to tell the StringTokenizer to do that.
+ */
+public class LineTokenizer {
+
+<span class="fc" id="L15">    protected int previousIndex = -1;</span>
+<span class="fc" id="L16">    protected int index = 0;</span>
+<span class="fc" id="L17">    protected byte delim = (byte) '\n';</span>
+<span class="fc" id="L18">    protected int tokenCount = 0;</span>
+    protected byte[] data;
+<span class="fc" id="L20">    @Nullable</span>
+<span class="fc" id="L21">    protected Charset charset = Charset.forName(&quot;8859_1&quot;);</span>
+
+    /**
+     * Create a line tokenizer to operate on some data
+     * 
+     * @param theData byte array of data
+     */
+    public LineTokenizer(byte[] theData) {
+<span class="fc" id="L29">        this(theData, (byte) ('\n' &amp; 0xff));</span>
+<span class="fc" id="L30">    }</span>
+
+    /**
+     * Create a line tokenizer to operate on some data
+     * 
+     * @param theData byte array of data
+     * @param delim the delimiter to mark off lines
+     */
+<span class="fc" id="L38">    public LineTokenizer(byte[] theData, byte delim) {</span>
+<span class="fc" id="L39">        this.delim = delim;</span>
+<span class="fc" id="L40">        data = new byte[theData.length];</span>
+
+        // Count delimiter tokens in data
+<span class="pc bpc" id="L43" title="1 of 2 branches missed.">        if (data.length &gt; 0) {</span>
+<span class="fc bfc" id="L44" title="All 2 branches covered.">            for (int i = 0; i &lt; theData.length; i++) {</span>
+<span class="fc" id="L45">                data[i] = theData[i];</span>
+<span class="fc bfc" id="L46" title="All 2 branches covered.">                if (data[i] == delim) {</span>
+<span class="fc" id="L47">                    tokenCount++;</span>
+                }
+            }
+
+            // Trailing portion with no trailing delim
+<span class="fc bfc" id="L52" title="All 2 branches covered.">            if (data[data.length - 1] != delim) {</span>
+<span class="fc" id="L53">                tokenCount++;</span>
+            }
+        }
+<span class="fc" id="L56">    }</span>
+
+    /**
+     * Create a line tokenizer to operate on some data
+     * 
+     * @param theData byte array of data
+     * @param delim the delimiter to mark off lines
+     * @param charset the character set to use the outputting tokens as strings
+     */
+    public LineTokenizer(byte[] theData, byte delim, @Nullable String charset) {
+<span class="fc" id="L66">        this(theData, delim);</span>
+<span class="pc bpc" id="L67" title="1 of 2 branches missed.">        this.charset = (charset == null ? null : Charset.forName(charset));</span>
+<span class="fc" id="L68">    }</span>
+
+    /**
+     * Create a line tokenizer to operate on some data
+     * 
+     * @param theData byte array of data
+     * @param delim the delimiter to mark off lines
+     * @param charset the character set to use the outputting tokens as strings
+     */
+    public LineTokenizer(byte[] theData, byte delim, Charset charset) {
+<span class="fc" id="L78">        this(theData, delim);</span>
+<span class="fc" id="L79">        this.charset = charset;</span>
+<span class="fc" id="L80">    }</span>
+
+    /**
+     * Create a line tokenizer to operate on some data
+     * 
+     * @param theData byte array of data
+     * @param charset the character set to use the outputting tokens as strings
+     */
+    public LineTokenizer(byte[] theData, @Nullable String charset) {
+<span class="nc" id="L89">        this(theData);</span>
+<span class="nc bnc" id="L90" title="All 2 branches missed.">        this.charset = (charset == null ? null : Charset.forName(charset));</span>
+<span class="nc" id="L91">    }</span>
+
+    /**
+     * Create a line tokenizer to operate on some data
+     * 
+     * @param theData byte array of data
+     * @param charset the character set to use the outputting tokens as strings
+     */
+    public LineTokenizer(byte[] theData, Charset charset) {
+<span class="fc" id="L100">        this(theData);</span>
+<span class="fc" id="L101">        this.charset = charset;</span>
+<span class="fc" id="L102">    }</span>
+
+    /**
+     * Set the character set to use when outputting tokens as strings default is 8859_1
+     * 
+     * @param charset the java charset value
+     */
+    public void setCharset(@Nullable String charset) {
+<span class="nc bnc" id="L110" title="All 2 branches missed.">        this.charset = (charset == null ? null : Charset.forName(charset));</span>
+<span class="nc" id="L111">    }</span>
+
+    /**
+     * Set the character set to use when outputting tokens as strings default is 8859_1
+     * 
+     * @param charset the java charset value
+     */
+    public void setCharset(Charset charset) {
+<span class="nc" id="L119">        this.charset = charset;</span>
+<span class="nc" id="L120">    }</span>
+
+    /**
+     * Indicate if there are more lines
+     * 
+     * @return true if there are more lines
+     */
+    public boolean hasMoreTokens() {
+<span class="pc bpc" id="L128" title="1 of 2 branches missed.">        return tokenCount &gt; 0;</span>
+    }
+
+    /**
+     * Current count of tokens remaining
+     * 
+     * @return count of tokens remaining
+     */
+    public int countTokens() {
+<span class="fc" id="L137">        return tokenCount;</span>
+    }
+
+    /**
+     * Current byte offset in the data Caller can use this on their copy of the original data buffer to extract data of
+     * interest
+     * 
+     * @return current byte offset
+     */
+    public int getCurrentPosition() {
+<span class="nc" id="L147">        return index - 1;</span>
+    }
+
+    /**
+     * Next token as a string The string is created using the charset specified in the constructor or in the
+     * setCharset(String s) method
+     * 
+     * @return the next line as a string
+     */
+    public String nextToken() {
+
+<span class="fc" id="L158">        byte[] btok = nextTokenBytes();</span>
+<span class="fc" id="L159">        String tok = null;</span>
+
+<span class="fc bfc" id="L161" title="All 2 branches covered.">        if (btok != null) {</span>
+
+            // Use the specified charset to create the string
+<span class="pc bpc" id="L164" title="1 of 2 branches missed.">            if (charset != null) {</span>
+<span class="fc" id="L165">                tok = new String(btok, charset);</span>
+            } else {
+<span class="nc" id="L167">                tok = new String(btok, UTF_8);</span>
+            }
+        }
+<span class="fc" id="L170">        return tok;</span>
+    }
+
+    /**
+     * Next token as an array of bytes
+     * 
+     * @return the next line as an array of bytes
+     */
+    @Nullable
+    public byte[] nextTokenBytes() {
+
+<span class="fc bfc" id="L181" title="All 2 branches covered.">        if (tokenCount == 0) {</span>
+<span class="fc" id="L182">            return null;</span>
+        }
+
+<span class="fc" id="L185">        int end = index;</span>
+
+<span class="fc bfc" id="L187" title="All 4 branches covered.">        for (; end &lt; data.length &amp;&amp; data[end] != delim; end++) {</span>
+            // Do nothing.
+        }
+
+<span class="fc" id="L191">        byte[] tok = new byte[end - index];</span>
+<span class="fc" id="L192">        System.arraycopy(data, index, tok, 0, end - index);</span>
+
+<span class="fc" id="L194">        tokenCount--;</span>
+<span class="fc" id="L195">        previousIndex = index;</span>
+<span class="pc bpc" id="L196" title="1 of 4 branches missed.">        if (tokenCount &gt; 0 &amp;&amp; data[end] == delim) {</span>
+<span class="fc" id="L197">            index = end + 1;</span>
+        } else {
+<span class="fc" id="L199">            index = end;</span>
+        }
+
+<span class="fc" id="L202">        return tok;</span>
+    }
+
+    /**
+     * Push back a single token onto the stack We only take a single push back. This just moves our pointers to the previous
+     * index
+     */
+    public void pushBack() {
+<span class="pc bpc" id="L210" title="1 of 2 branches missed.">        if (previousIndex == -1) {</span>
+<span class="nc" id="L211">            return; // already at beginning</span>
+        }
+<span class="fc" id="L213">        tokenCount++;</span>
+<span class="fc" id="L214">        index = previousIndex;</span>
+<span class="fc" id="L215">        previousIndex = -1;</span>
+<span class="fc" id="L216">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

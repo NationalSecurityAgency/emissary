@@ -38,7 +38,7 @@
 <a class="jxr_linenumber" name="L30" href="#L30">30</a>  <strong class="jxr_keyword">import</strong> org.junit.jupiter.api.Test;
 <a class="jxr_linenumber" name="L31" href="#L31">31</a>  
 <a class="jxr_linenumber" name="L32" href="#L32">32</a>  <strong class="jxr_keyword">import</strong> java.io.IOException;
-<a class="jxr_linenumber" name="L33" href="#L33">33</a>  <strong class="jxr_keyword">import</strong> java.nio.file.Paths;
+<a class="jxr_linenumber" name="L33" href="#L33">33</a>  <strong class="jxr_keyword">import</strong> java.nio.file.Path;
 <a class="jxr_linenumber" name="L34" href="#L34">34</a>  <strong class="jxr_keyword">import</strong> java.util.ArrayList;
 <a class="jxr_linenumber" name="L35" href="#L35">35</a>  <strong class="jxr_keyword">import</strong> java.util.Arrays;
 <a class="jxr_linenumber" name="L36" href="#L36">36</a>  <strong class="jxr_keyword">import</strong> java.util.Collections;
@@ -70,10 +70,10 @@
 <a class="jxr_linenumber" name="L62" href="#L62">62</a>          doReturn(8001).when(node).getNodePort();
 <a class="jxr_linenumber" name="L63" href="#L63">63</a>          when(mockServer.getNode()).thenReturn(node);
 <a class="jxr_linenumber" name="L64" href="#L64">64</a>          when(mockServer.getServerCommand()).thenReturn(srvCmd);
-<a class="jxr_linenumber" name="L65" href="#L65">65</a>          when(srvCmd.getConfig()).thenReturn(Paths.get(<span class="jxr_string">"/path/to/project/config"</span>));
-<a class="jxr_linenumber" name="L66" href="#L66">66</a>          when(srvCmd.getProjectBase()).thenReturn(Paths.get(<span class="jxr_string">"/path/to/project"</span>));
-<a class="jxr_linenumber" name="L67" href="#L67">67</a>          when(srvCmd.getOutputDir()).thenReturn(Paths.get(<span class="jxr_string">"/path/to/project/output"</span>));
-<a class="jxr_linenumber" name="L68" href="#L68">68</a>          when(srvCmd.getBinDir()).thenReturn(Paths.get(<span class="jxr_string">"/path/to/project/bin"</span>));
+<a class="jxr_linenumber" name="L65" href="#L65">65</a>          when(srvCmd.getConfig()).thenReturn(Path.of(<span class="jxr_string">"/path/to/project/config"</span>));
+<a class="jxr_linenumber" name="L66" href="#L66">66</a>          when(srvCmd.getProjectBase()).thenReturn(Path.of(<span class="jxr_string">"/path/to/project"</span>));
+<a class="jxr_linenumber" name="L67" href="#L67">67</a>          when(srvCmd.getOutputDir()).thenReturn(Path.of(<span class="jxr_string">"/path/to/project/output"</span>));
+<a class="jxr_linenumber" name="L68" href="#L68">68</a>          when(srvCmd.getBinDir()).thenReturn(Path.of(<span class="jxr_string">"/path/to/project/bin"</span>));
 <a class="jxr_linenumber" name="L69" href="#L69">69</a>          when(srvCmd.getHost()).thenReturn(<span class="jxr_string">"localhost"</span>);
 <a class="jxr_linenumber" name="L70" href="#L70">70</a>          when(srvCmd.getPort()).thenReturn(8001);
 <a class="jxr_linenumber" name="L71" href="#L71">71</a>          when(srvCmd.getScheme()).thenReturn(<span class="jxr_string">"https"</span>);

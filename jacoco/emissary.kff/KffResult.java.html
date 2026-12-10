@@ -1,0 +1,280 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>KffResult.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Emissary</a> &gt; <a href="index.source.html" class="el_package">emissary.kff</a> &gt; <span class="el_source">KffResult.java</span></div><h1>KffResult.java</h1><pre class="source lang-java linenums">package emissary.kff;
+
+import emissary.kff.KffFilter.FilterType;
+import emissary.util.Hexl;
+
+import jakarta.annotation.Nullable;
+
+import java.io.Serial;
+import java.io.Serializable;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+
+/**
+ * Provide results of a KFF check including the details of the hash or cryptographic sum or sums that were used.
+ */
+public class KffResult implements Serializable {
+
+    // Serializable
+    @Serial
+    static final long serialVersionUID = -5338535050376705502L;
+
+<span class="pc" id="L24">    @Nullable</span>
+    String itemName = null;
+
+<span class="pc" id="L27">    @Nullable</span>
+    String filterName = null;
+
+<span class="pc" id="L30">    boolean hit = false;</span>
+
+<span class="pc" id="L32">    @Nullable</span>
+    FilterType filterType = null;
+
+<span class="pc" id="L35">    long crc32 = -1L;</span>
+<span class="pc" id="L36">    @Nullable</span>
+    String ssdeep = null;
+
+<span class="pc" id="L39">    Map&lt;String, byte[]&gt; hashComp = new TreeMap&lt;&gt;();</span>
+
+    /**
+     * Create an empty result object
+     */
+<span class="nc" id="L44">    public KffResult() {}</span>
+
+    /**
+     * Create a result object using all of the hashes stored in the ChecksumResults
+     * 
+     * @param csum the computed hashes
+     */
+<span class="fc" id="L51">    public KffResult(ChecksumResults csum) {</span>
+<span class="fc" id="L52">        this.setCrc32(csum.getCrc());</span>
+<span class="fc" id="L53">        this.setSsdeep(csum.getSsdeep());</span>
+<span class="fc bfc" id="L54" title="All 2 branches covered.">        for (String alg : csum.getResultsPresent()) {</span>
+<span class="fc" id="L55">            hashComp.put(alg, csum.getHash(alg));</span>
+<span class="fc" id="L56">        }</span>
+<span class="fc" id="L57">    }</span>
+
+    /**
+     * Create a result indicating the result known/dupe status
+     * 
+     * @param isHit true if this result is a known/dupe file
+     */
+<span class="nc" id="L64">    public KffResult(boolean isHit) {</span>
+<span class="nc" id="L65">        this.hit = isHit;</span>
+<span class="nc" id="L66">    }</span>
+
+    /**
+     * Gets the value of hit
+     *
+     * @return the value of hit
+     */
+    public boolean isHit() {
+<span class="fc" id="L74">        return this.hit;</span>
+    }
+
+    /**
+     * Sets the value of known
+     *
+     * @param argHit Value to assign to this.known
+     */
+    public void setHit(boolean argHit) {
+<span class="nc" id="L83">        this.hit = argHit;</span>
+<span class="nc" id="L84">    }</span>
+
+    /**
+     * Set the hit status to true and copy in the filter type from the argument
+     * 
+     * @param ft the filter type
+     */
+    public void setHitAndType(FilterType ft) {
+<span class="nc" id="L92">        this.hit = true;</span>
+<span class="nc" id="L93">        this.filterType = ft;</span>
+<span class="nc" id="L94">    }</span>
+
+    /**
+     * Return the hit type DUPE or KNOWN
+     */
+    public FilterType getHitType() {
+<span class="nc" id="L100">        return filterType;</span>
+    }
+
+    /**
+     * It is a dupe if the hit indicator is on and the reporting filter is a DUPE type filter
+     */
+    public boolean isDupe() {
+<span class="pc bpc" id="L107" title="5 of 6 branches missed.">        return isHit() &amp;&amp; getHitType() != null &amp;&amp; getHitType() == FilterType.DUPLICATE;</span>
+    }
+
+    /**
+     * It is a known file if the hit indicator is on and the reporting filter is a IGNORE type filter
+     */
+    public boolean isKnown() {
+<span class="pc bpc" id="L114" title="5 of 6 branches missed.">        return isHit() &amp;&amp; getHitType() != null &amp;&amp; getHitType() == FilterType.IGNORE;</span>
+    }
+
+    /**
+     * Gets the value of crc32
+     *
+     * @return the value of crc32
+     */
+    public long getCrc32() {
+<span class="nc" id="L123">        return this.crc32;</span>
+    }
+
+    /**
+     * Sets the value of crc32
+     *
+     * @param argCrc32 Value to assign to this.crc32
+     */
+    public void setCrc32(long argCrc32) {
+<span class="fc" id="L132">        this.crc32 = argCrc32;</span>
+<span class="fc" id="L133">    }</span>
+
+    /**
+     * Gets the value of ssdeep
+     *
+     * @return the value of ssdeep
+     */
+    public String getSsdeep() {
+<span class="fc" id="L141">        return this.ssdeep;</span>
+    }
+
+    /**
+     * Sets the value of ssdeep
+     *
+     * @param ssdeep Value to assign to this.ssdeep
+     */
+    public void setSsdeep(String ssdeep) {
+<span class="fc" id="L150">        this.ssdeep = ssdeep;</span>
+<span class="fc" id="L151">    }</span>
+
+    /**
+     * Gets the value of sha[]
+     *
+     * @return the value of sha[]
+     */
+    public byte[] getSha() {
+<span class="nc" id="L159">        return getResult(&quot;SHA-1&quot;);</span>
+    }
+
+    /**
+     * Get SHA1 result as a string
+     */
+    public String getShaString() {
+<span class="fc" id="L166">        return getResultString(&quot;SHA-1&quot;);</span>
+    }
+
+    /**
+     * Get MD5 result as a string
+     */
+    public String getMd5String() {
+<span class="fc" id="L173">        return getResultString(&quot;MD5&quot;);</span>
+    }
+
+    /**
+     * Sets the value of sha[]
+     *
+     * @param argSha Value to assign to this.sha[]
+     */
+    public void setSha(byte[] argSha) {
+<span class="nc" id="L182">        setResult(&quot;SHA-1&quot;, argSha);</span>
+<span class="nc" id="L183">    }</span>
+
+    /**
+     * Gets the value of md5[]
+     *
+     * @return the value of md5[]
+     */
+    public byte[] getMd5() {
+<span class="fc" id="L191">        return getResult(&quot;MD5&quot;);</span>
+    }
+
+    /**
+     * Sets the value of md5[]
+     *
+     * @param argMd5 Value to assign to this.md5[]
+     */
+    public void setMd5(byte[] argMd5) {
+<span class="nc" id="L200">        setResult(&quot;MD5&quot;, argMd5);</span>
+<span class="nc" id="L201">    }</span>
+
+    /**
+     * Get any result
+     * 
+     * @param alg algorithm name
+     */
+    public byte[] getResult(String alg) {
+<span class="fc" id="L209">        return hashComp.get(alg);</span>
+    }
+
+    /**
+     * Store any result
+     * 
+     * @param alg name of algorithm
+     * @param digest the hash computation
+     */
+    public void setResult(String alg, byte[] digest) {
+<span class="nc" id="L219">        hashComp.put(alg, digest);</span>
+<span class="nc" id="L220">    }</span>
+
+    /**
+     * Get any result in string form
+     * 
+     * @param alg the name of the algorithm
+     */
+    @Nullable
+    public String getResultString(String alg) {
+<span class="fc bfc" id="L229" title="All 2 branches covered.">        if (alg.equals(&quot;SSDEEP&quot;)) {</span>
+<span class="fc" id="L230">            return getSsdeep();</span>
+        }
+
+<span class="fc" id="L233">        byte[] digest = hashComp.get(alg);</span>
+<span class="pc bpc" id="L234" title="1 of 2 branches missed.">        if (digest == null) {</span>
+<span class="nc" id="L235">            return null;</span>
+        }
+
+<span class="fc" id="L238">        return Hexl.toUnformattedHexString(digest);</span>
+    }
+
+    /**
+     * Get names of all algorithm results present
+     */
+    public Set&lt;String&gt; getResultNames() {
+<span class="fc" id="L245">        return new TreeSet&lt;&gt;(hashComp.keySet());</span>
+    }
+
+    /**
+     * Record the name of the item being tracked by this object
+     * 
+     * @param argItemName the name
+     */
+    public void setItemName(String argItemName) {
+<span class="fc" id="L254">        this.itemName = argItemName;</span>
+<span class="fc" id="L255">    }</span>
+
+    /**
+     * Get the item name
+     */
+    public String getItemName() {
+<span class="fc" id="L261">        return this.itemName;</span>
+    }
+
+    /**
+     * Set the name of the reporting filter
+     * 
+     * @param argFilterName the filter name
+     */
+    public void setFilterName(String argFilterName) {
+<span class="nc" id="L270">        this.filterName = argFilterName;</span>
+<span class="nc" id="L271">    }</span>
+
+    /**
+     * Get the name of the reporting filter
+     */
+    public String getFilterName() {
+<span class="nc" id="L277">        return this.filterName;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

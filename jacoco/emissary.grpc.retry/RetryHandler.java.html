@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RetryHandler.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Emissary</a> &gt; <a href="index.source.html" class="el_package">emissary.grpc.retry</a> &gt; <span class="el_source">RetryHandler.java</span></div><h1>RetryHandler.java</h1><pre class="source lang-java linenums">package emissary.grpc.retry;
+
+import emissary.config.Configurator;
+
+import io.github.resilience4j.core.IntervalFunction;
+import io.github.resilience4j.retry.Retry;
+import io.github.resilience4j.retry.RetryConfig;
+import io.github.resilience4j.retry.event.RetryOnErrorEvent;
+import io.github.resilience4j.retry.event.RetryOnRetryEvent;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.event.Level;
+
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
+
+/**
+ * Config class for handling retries after failed gRPG connections to a remote server. Uses the
+ * {@link io.github.resilience4j resilience4j} package with exponential backoff.
+ * &lt;p&gt;
+ * Configuration Keys:
+ * &lt;ul&gt;
+ * &lt;li&gt;{@code GRPC_RETRY_INITIAL_WAIT_MILLIS} - The amount of time to wait after the first failure before applying
+ * exponential backoff, default={@code 64}&lt;/li&gt;
+ * &lt;li&gt;{@code GRPC_RETRY_MAX_ATTEMPTS} - Maximum number of times to attempt execution, &lt;b&gt;including initial attempt
+ * before retries&lt;/b&gt;, default={@code 4}&lt;/li&gt;
+ * &lt;li&gt;{@code GRPC_RETRY_MAX_WAIT_MILLIS} - The maximum amount of time to wait to retry during exponential backoff,
+ * default={@code 1000}&lt;/li&gt;
+ * &lt;li&gt;{@code GRPC_RETRY_MULTIPLIER} - Multiplier used to determine wait-time for successive retries,
+ * default={@code 2.0}&lt;/li&gt;
+ * &lt;li&gt;{@code GRPC_RETRY_NUM_FAILS_BEFORE_WARN} - Determines the number of execution failures before logger should start
+ * sending warnings, default={@code 3}&lt;/li&gt;
+ * &lt;/ul&gt;
+ * To calculate exponential backoff wait time, let:
+ * &lt;ul&gt;
+ * &lt;li&gt;{@code M = GRPC_RETRY_MULTIPLIER}&lt;/li&gt;
+ * &lt;li&gt;{@code N = GRPC_RETRY_MAX_ATTEMPTS} (includes the initial attempt)&lt;/li&gt;
+ * &lt;li&gt;{@code W0 = GRPC_RETRY_INITIAL_WAIT_MILLIS}&lt;/li&gt;
+ * &lt;li&gt;{@code Wmax = GRPC_RETRY_MAX_WAIT_MILLIS}&lt;/li&gt;
+ * &lt;/ul&gt;
+ * The maximum wait (in milliseconds) before the {@code i}th retry is:
+ * 
+ * &lt;pre&gt;
+ * w(i) = min(W0 * (M ^ (i - 1)), Wmax)
+ * &lt;/pre&gt;
+ * 
+ * The maximum total wait time (in milliseconds), assuming all attempts fail, is:
+ * 
+ * &lt;pre&gt;
+ * T = sum(w(i) for i in [1, N - 1])
+ * &lt;/pre&gt;
+ */
+public final class RetryHandler {
+    public static final String GRPC_RETRY_INITIAL_WAIT_MILLIS = &quot;GRPC_RETRY_INITIAL_WAIT_MILLIS&quot;;
+    public static final String GRPC_RETRY_MAX_ATTEMPTS = &quot;GRPC_RETRY_MAX_ATTEMPTS&quot;;
+    public static final String GRPC_RETRY_MAX_WAIT_MILLIS = &quot;GRPC_RETRY_MAX_WAIT_MILLIS&quot;;
+    public static final String GRPC_RETRY_MULTIPLIER = &quot;GRPC_RETRY_MULTIPLIER&quot;;
+    public static final String GRPC_RETRY_NUM_FAILS_BEFORE_WARN = &quot;GRPC_RETRY_NUM_FAILS_BEFORE_WARN&quot;;
+
+<span class="fc" id="L63">    private static final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();</span>
+<span class="fc" id="L64">    private static final Logger logger = LoggerFactory.getLogger(RetryHandler.class);</span>
+
+    private final String internalName;
+    private final int maxAttempts;
+    private final int numFailsBeforeWarn;
+    private final Retry retry;
+
+    /**
+     * Constructs the retry policy for a given gRPC service.
+     * &lt;p&gt;
+     * See {@link RetryHandler} for supported configuration keys and defaults.
+     *
+     * @param configG configuration provider for retry logic
+     * @param retryName unique name to internally identify the retry policy
+     * @param retryOnException a function that takes a Throwable and determines if it should trigger a retry
+     */
+    public RetryHandler(Configurator configG, String retryName,
+<span class="fc" id="L81">            Predicate&lt;Throwable&gt; retryOnException, Predicate&lt;Object&gt; retryOnResult) {</span>
+<span class="fc" id="L82">        internalName = retryName;</span>
+<span class="fc" id="L83">        maxAttempts = configG.findIntEntry(GRPC_RETRY_MAX_ATTEMPTS, 4);</span>
+<span class="fc" id="L84">        numFailsBeforeWarn = configG.findIntEntry(GRPC_RETRY_NUM_FAILS_BEFORE_WARN, 3);</span>
+
+<span class="fc" id="L86">        retry = Retry.of(internalName, RetryConfig.custom()</span>
+<span class="fc" id="L87">                .maxAttempts(maxAttempts)</span>
+<span class="fc" id="L88">                .intervalFunction(IntervalFunction.ofExponentialBackoff(</span>
+<span class="fc" id="L89">                        configG.findIntEntry(GRPC_RETRY_INITIAL_WAIT_MILLIS, 64),</span>
+<span class="fc" id="L90">                        configG.findDoubleEntry(GRPC_RETRY_MULTIPLIER, 2.0),</span>
+<span class="fc" id="L91">                        configG.findLongEntry(GRPC_RETRY_MAX_WAIT_MILLIS, 1000)))</span>
+<span class="fc" id="L92">                .retryOnException(retryOnException)</span>
+<span class="fc" id="L93">                .retryOnResult(retryOnResult)</span>
+<span class="fc" id="L94">                .build());</span>
+
+<span class="fc" id="L96">        retry.getEventPublisher()</span>
+<span class="fc" id="L97">                .onRetry(this::logMessageOnRetry)</span>
+<span class="fc" id="L98">                .onError(this::logMessageOnError);</span>
+<span class="fc" id="L99">    }</span>
+
+    private void logMessageOnRetry(RetryOnRetryEvent event) {
+<span class="fc" id="L102">        int attemptNumber = event.getNumberOfRetryAttempts();</span>
+<span class="fc bfc" id="L103" title="All 2 branches covered.">        Level level = attemptNumber &lt;= numFailsBeforeWarn ? Level.INFO : Level.WARN;</span>
+<span class="fc" id="L104">        Throwable cause = event.getLastThrowable();</span>
+<span class="fc bfc" id="L105" title="All 2 branches covered.">        if (cause == null) {</span>
+<span class="fc" id="L106">            logger.atLevel(level).log(</span>
+<span class="fc" id="L107">                    &quot;{} received bad response for gRPC connection attempt #{}&quot;, internalName, attemptNumber);</span>
+        } else {
+<span class="fc" id="L109">            logger.atLevel(level).log(</span>
+<span class="fc" id="L110">                    &quot;{} failed gRPC connection attempt #{} with event error: {}&quot;, internalName, attemptNumber, cause.toString());</span>
+        }
+<span class="fc" id="L112">    }</span>
+
+    private void logMessageOnError(RetryOnErrorEvent event) {
+<span class="fc" id="L115">        logger.error(&quot;{} failed gRPC connection attempt #{} with event error: {}&quot;, internalName, maxAttempts, event);</span>
+<span class="fc" id="L116">    }</span>
+
+    public &lt;T&gt; T execute(Supplier&lt;T&gt; supplier) {
+<span class="fc" id="L119">        return Retry.decorateSupplier(retry, supplier).get();</span>
+    }
+
+    public &lt;T&gt; CompletionStage&lt;T&gt; executeAsync(Supplier&lt;CompletionStage&lt;T&gt;&gt; supplier) {
+<span class="fc" id="L123">        return Retry.decorateCompletionStage(retry, scheduler, supplier).get();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

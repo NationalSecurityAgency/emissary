@@ -285,7 +285,7 @@
 <a class="jxr_linenumber" name="L277" href="#L277">277</a>                 <strong class="jxr_keyword">return</strong> <span class="jxr_string">"Cound not find element "</span> + xmlPathElementName;
 <a class="jxr_linenumber" name="L278" href="#L278">278</a>             }
 <a class="jxr_linenumber" name="L279" href="#L279">279</a> 
-<a class="jxr_linenumber" name="L280" href="#L280">280</a>             element = elements.get(0);
+<a class="jxr_linenumber" name="L280" href="#L280">280</a>             element = elements.getFirst();
 <a class="jxr_linenumber" name="L281" href="#L281">281</a>         }
 <a class="jxr_linenumber" name="L282" href="#L282">282</a> 
 <a class="jxr_linenumber" name="L283" href="#L283">283</a>         String lengthElement = element.getAttributeValue(IBaseDataObjectXmlCodecs.LENGTH_ATTRIBUTE_NAME);
@@ -319,7 +319,7 @@
 <a class="jxr_linenumber" name="L311" href="#L311">311</a>                 <strong class="jxr_keyword">return</strong> <span class="jxr_string">"Cound not find element "</span> + xmlPathElementName;
 <a class="jxr_linenumber" name="L312" href="#L312">312</a>             }
 <a class="jxr_linenumber" name="L313" href="#L313">313</a> 
-<a class="jxr_linenumber" name="L314" href="#L314">314</a>             element = elements.get(0);
+<a class="jxr_linenumber" name="L314" href="#L314">314</a>             element = elements.getFirst();
 <a class="jxr_linenumber" name="L315" href="#L315">315</a>         }
 <a class="jxr_linenumber" name="L316" href="#L316">316</a> 
 <a class="jxr_linenumber" name="L317" href="#L317">317</a>         List&lt;Element&gt; keyValueElements = element.getChildren(xmlPathElementNames[xmlPathElementNames.length - 1]);

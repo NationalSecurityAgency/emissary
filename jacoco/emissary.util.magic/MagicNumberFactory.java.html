@@ -1,0 +1,465 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MagicNumberFactory.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Emissary</a> &gt; <a href="index.source.html" class="el_package">emissary.util.magic</a> &gt; <span class="el_source">MagicNumberFactory.java</span></div><h1>MagicNumberFactory.java</h1><pre class="source lang-java linenums">package emissary.util.magic;
+
+import emissary.core.EmissaryRuntimeException;
+
+import jakarta.annotation.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.BufferedReader;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Parses file-type configuration rules (magic style) into ready-to-use {@link MagicNumber} objects.
+ *
+ * &lt;p&gt;
+ * Each rule line is made up of four columns separated by spaces or tabs: the file location/nesting depth, the data type
+ * and optional mask, the comparison check and value, and the description text. Rules with a depth greater than zero act
+ * as sub-rules (continuations) linked to a parent rule.
+ * &lt;/p&gt;
+ */
+public class MagicNumberFactory {
+
+<span class="fc" id="L30">    private static final Logger log = LoggerFactory.getLogger(MagicNumberFactory.class);</span>
+
+    public static final String EMPTYSTRING = &quot;&quot;;
+    public static final String ENTRY_NOT_NULL_RULE = &quot;Entry cannot be null&quot;;
+    public static final String ENTRY_4COLUMN_RULE = &quot;Entry must have four tab separated columns&quot;;
+
+    public static final String UNSUPPORTED_DATATYPE_MSG_SEARCH = &quot;Data Type 'search/N' not supported - e.g. search/1&quot;;
+    public static final String UNSUPPORTED_DATATYPE_MSG_REGEX = &quot;Data Type 'regex' not supported&quot;;
+    public static final String UNSUPPORTED_DATATYPE_MSG_UNSIGNED = &quot;Signed Data Types unsupported - e.g. UBELONG&quot;;
+<span class="fc" id="L39">    protected static final List&lt;String&gt; IGNORABLE_DATATYPE_MSGS = List.of(UNSUPPORTED_DATATYPE_MSG_UNSIGNED,</span>
+            UNSUPPORTED_DATATYPE_MSG_REGEX, UNSUPPORTED_DATATYPE_MSG_SEARCH);
+
+    private MagicNumberFactory() {}
+
+
+    /**
+     * Reads a byte array of configuration data and turns it into a list of organized, nested rule objects.
+     *
+     * @param configData the raw bytes of the config file
+     * @param zeroDepthErrorList collects error messages for main rules that fail to parse
+     * @param continuationErrorMap collects error messages for sub-rules that fail to parse
+     * @return a list of top-level magic rules
+     */
+    public static List&lt;MagicNumber&gt; buildMagicNumberList(byte[] configData, List&lt;String&gt; zeroDepthErrorList,
+            Map&lt;String, List&lt;String&gt;&gt; continuationErrorMap) {
+<span class="fc" id="L55">        return buildMagicNumberList(configData, zeroDepthErrorList, continuationErrorMap, false);</span>
+    }
+
+    /**
+     * Reads a byte array of configuration data and turns it into a list of organized, nested rule objects, with an option
+     * to ignore unsupported data types.
+     *
+     * @param configData the raw bytes of the config file
+     * @param zeroDepthErrorList collects error messages for main rules that fail to parse
+     * @param continuationErrorMap collects error messages for sub-rules that fail to parse
+     * @param swallowParseException true to quietly skip unsupported data type errors instead of throwing them
+     * @return a list of top-level magic rules
+     */
+    public static List&lt;MagicNumber&gt; buildMagicNumberList(byte[] configData, @Nullable List&lt;String&gt; zeroDepthErrorList,
+            @Nullable Map&lt;String, List&lt;String&gt;&gt; continuationErrorMap, boolean swallowParseException) {
+
+<span class="fc" id="L71">        List&lt;MagicNumber&gt; magicNumberList = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L72">        MagicNumber finger = null;</span>
+<span class="fc" id="L73">        int currentDepth = -1;</span>
+<span class="fc" id="L74">        List&lt;MagicNumber&gt; extensions = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L75">        try (BufferedReader reader = new BufferedReader(new InputStreamReader(new ByteArrayInputStream(configData), MagicNumber.DEFAULT_CHARSET))) {</span>
+            String s;
+<span class="fc" id="L77">            int counter = 0;</span>
+<span class="fc bfc" id="L78" title="All 2 branches covered.">            while ((s = reader.readLine()) != null) {</span>
+<span class="fc" id="L79">                counter++;</span>
+<span class="fc bfc" id="L80" title="All 4 branches covered.">                if (s.isEmpty() || s.charAt(0) == '#') {</span>
+<span class="fc" id="L81">                    continue;</span>
+                }
+<span class="fc" id="L83">                int depth = getEntryDepth(s);</span>
+<span class="fc bfc" id="L84" title="All 2 branches covered.">                if (depth &lt; 0) {</span>
+<span class="fc" id="L85">                    continue;</span>
+                }
+                try {
+<span class="fc bfc" id="L88" title="All 4 branches covered.">                    if (depth == 0 &amp;&amp; !extensions.isEmpty()) {</span>
+<span class="pc bpc" id="L89" title="1 of 2 branches missed.">                        if (finger == null) {</span>
+<span class="nc" id="L90">                            extensions = new ArrayList&lt;&gt;();</span>
+                        } else {
+<span class="fc" id="L92">                            addExtensionsLayer(extensions, finger);</span>
+<span class="fc" id="L93">                            extensions = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L94">                            finger = null;</span>
+                        }
+                    }
+<span class="fc bfc" id="L97" title="All 2 branches covered.">                    if (depth == 0) {</span>
+<span class="fc" id="L98">                        MagicNumber item = parseAndStore(magicNumberList, s, swallowParseException);</span>
+<span class="pc bpc" id="L99" title="1 of 2 branches missed.">                        if (item != null) {</span>
+<span class="fc" id="L100">                            finger = item;</span>
+<span class="fc" id="L101">                            currentDepth = -1;</span>
+                        } else {
+<span class="nc" id="L103">                            finger = null;</span>
+                        }
+<span class="pc bpc" id="L105" title="1 of 2 branches missed.">                    } else if (depth &gt; 0) {</span>
+
+<span class="fc bfc" id="L107" title="All 2 branches covered.">                        if (finger == null) {</span>
+<span class="fc" id="L108">                            continue;</span>
+                        }
+<span class="fc bfc" id="L110" title="All 2 branches covered.">                        if (currentDepth &lt; 0) {</span>
+<span class="fc" id="L111">                            currentDepth = depth;</span>
+                        }
+<span class="fc bfc" id="L113" title="All 2 branches covered.">                        if (currentDepth == depth) {</span>
+<span class="fc" id="L114">                            parseAndStore(extensions, s, swallowParseException);</span>
+<span class="fc bfc" id="L115" title="All 2 branches covered.">                        } else if (currentDepth &lt; depth) {</span>
+<span class="fc bfc" id="L116" title="All 2 branches covered.">                            if (extensions.isEmpty()) {</span>
+<span class="fc" id="L117">                                finger = null;</span>
+<span class="fc" id="L118">                                currentDepth = -1;</span>
+<span class="fc" id="L119">                                continue;</span>
+                            }
+<span class="fc" id="L121">                            currentDepth = depth;</span>
+<span class="fc" id="L122">                            addExtensionsLayer(extensions, finger);</span>
+<span class="fc" id="L123">                            extensions = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L124">                            parseAndStore(extensions, s, swallowParseException);</span>
+                        }
+                    }
+<span class="fc" id="L127">                } catch (Exception e) {</span>
+
+<span class="pc bpc" id="L129" title="3 of 4 branches missed.">                    if (continuationErrorMap == null || zeroDepthErrorList == null) {</span>
+<span class="fc" id="L130">                        continue;</span>
+                    }
+<span class="nc bnc" id="L132" title="All 2 branches missed.">                    if (swallowParseException &amp;&amp;</span>
+<span class="nc bnc" id="L133" title="All 2 branches missed.">                            (e.getClass() == ParseException.class) &amp;&amp;</span>
+<span class="nc bnc" id="L134" title="All 2 branches missed.">                            IGNORABLE_DATATYPE_MSGS.contains(e.getMessage())) {</span>
+<span class="nc" id="L135">                        continue;</span>
+                    }
+
+
+<span class="nc bnc" id="L139" title="All 2 branches missed.">                    if (depth &gt; 0) {</span>
+<span class="nc" id="L140">                        MagicNumber mItem = magicNumberList.get(magicNumberList.size() - 1);</span>
+<span class="nc" id="L141">                        String signature = mItem.toString();</span>
+<span class="nc" id="L142">                        List&lt;String&gt; failedExtensions = continuationErrorMap.computeIfAbsent(signature, k -&gt; new ArrayList&lt;&gt;());</span>
+<span class="nc" id="L143">                        failedExtensions.add(&quot;[MAGIC LINE# &quot; + counter + &quot;] &quot; + s);</span>
+<span class="nc" id="L144">                    } else {</span>
+<span class="nc" id="L145">                        zeroDepthErrorList.add(&quot;[MAGIC LINE# &quot; + counter + &quot;] &quot; + s);</span>
+                    }
+<span class="fc" id="L147">                }</span>
+<span class="fc" id="L148">            }</span>
+<span class="pc bpc" id="L149" title="1 of 4 branches missed.">            if (finger != null &amp;&amp; !extensions.isEmpty()) {</span>
+<span class="fc" id="L150">                addExtensionsLayer(extensions, finger);</span>
+            }
+<span class="nc" id="L152">        } catch (IOException ioe) {</span>
+<span class="nc" id="L153">            log.error(&quot;Caught IOException on buildMagicNumberList (throwing a runtime exception): {}&quot;, ioe.getMessage(), ioe);</span>
+<span class="nc" id="L154">            throw new EmissaryRuntimeException(ioe);</span>
+<span class="fc" id="L155">        }</span>
+<span class="fc" id="L156">        return magicNumberList;</span>
+    }
+
+    /**
+     * Parses a single rule line and adds it to the target storage list.
+     *
+     * @param storage the list to add the rule to
+     * @param entry the raw text line of the rule
+     * @param swallowParseException whether to ignore unsupported type errors
+     * @return the created rule object, or null if skipped
+     * @throws Exception if parsing fails
+     */
+    private static MagicNumber parseAndStore(List&lt;MagicNumber&gt; storage, String entry, boolean swallowParseException) throws Exception {
+<span class="fc" id="L169">        MagicNumber item = buildMagicNumber(entry, swallowParseException);</span>
+<span class="pc bpc" id="L170" title="1 of 2 branches missed.">        if (item != null) {</span>
+<span class="fc" id="L171">            storage.add(item);</span>
+        }
+<span class="fc" id="L173">        return item;</span>
+    }
+
+    /**
+     * Attaches a group of sub-rules as a new evaluation layer onto a parent rule.
+     *
+     * @param extensions the list of child rule objects
+     * @param target the parent rule object
+     */
+    private static void addExtensionsLayer(List&lt;MagicNumber&gt; extensions, MagicNumber target) {
+<span class="fc" id="L183">        target.addDependencyLayer(extensions.toArray(new MagicNumber[0]));</span>
+<span class="fc" id="L184">    }</span>
+
+    /**
+     * Parses a single configuration line into a rule object.
+     *
+     * @param entry the rule text line
+     * @return the parsed rule object
+     * @throws ParseException if the line format is invalid
+     */
+    public static MagicNumber buildMagicNumber(String entry) throws ParseException {
+<span class="fc" id="L194">        return buildMagicNumber(entry, false);</span>
+    }
+
+    /**
+     * Parses a single configuration line into a rule object, with an option to ignore unsupported data types.
+     *
+     * @param entry the rule text line
+     * @param swallowParseException whether to ignore unsupported types
+     * @return the parsed rule object
+     * @throws ParseException if the line format is invalid
+     */
+    public static MagicNumber buildMagicNumber(String entry, boolean swallowParseException) throws ParseException {
+
+<span class="fc" id="L207">        String[] columns = prepareEntry(entry);</span>
+
+        int depth;
+        int offset;
+        char offsetUnary;
+        try {
+<span class="fc" id="L213">            depth = getEntryDepth(columns[0]);</span>
+<span class="fc" id="L214">            offsetUnary = resolveOffsetUnary(columns);</span>
+<span class="fc" id="L215">            offset = resolveOffset(columns, depth);</span>
+<span class="fc" id="L216">        } catch (Exception e) {</span>
+<span class="fc" id="L217">            throw new ParseException(&quot;Error on column 0:&quot; + columns[0] + &quot;. &quot; + e.getMessage());</span>
+<span class="fc" id="L218">        }</span>
+
+        MagicDataType dataType;
+        int dataTypeLength;
+        byte[] mask;
+        try {
+<span class="fc" id="L224">            dataType = resolveDataType(columns);</span>
+<span class="fc" id="L225">            dataTypeLength = dataType.getFixedByteLength();</span>
+<span class="fc" id="L226">            mask = resolveMask(columns, dataTypeLength);</span>
+<span class="fc" id="L227">        } catch (Exception e) {</span>
+<span class="fc bfc" id="L228" title="All 2 branches covered.">            if (swallowParseException) {</span>
+<span class="fc" id="L229">                log.debug(&quot;Warning unable to read column 1\t: {} - {}&quot;, columns[1], e.getMessage());</span>
+            } else {
+<span class="fc" id="L231">                log.error(&quot;original entry   \t: {}&quot;, entry);</span>
+<span class="fc" id="L232">                log.error(&quot;Error on column 1\t: {}&quot;, columns[1], e);</span>
+            }
+<span class="fc" id="L234">            throw new ParseException(&quot;Parse Error on column 1:&quot; + columns[1] + &quot;. &quot; + e.getMessage());</span>
+<span class="fc" id="L235">        }</span>
+
+        char unaryOperator;
+        byte[] value;
+        boolean substitute;
+        try {
+<span class="fc" id="L241">            unaryOperator = resolveUnary(columns, dataType);</span>
+<span class="fc" id="L242">            value = resolveValue(columns, dataType, dataTypeLength);</span>
+<span class="fc" id="L243">            substitute = isAnyValuePlaceholder(columns[2]);</span>
+
+<span class="pc bpc" id="L245" title="1 of 4 branches missed.">            if (dataType == MagicDataType.STRING &amp;&amp; value != null) {</span>
+<span class="fc" id="L246">                dataTypeLength = value.length;</span>
+            }
+<span class="fc" id="L248">        } catch (Exception e) {</span>
+<span class="fc" id="L249">            throw new ParseException(&quot;Error on column 2:&quot; + columns[2] + &quot;. &quot; + e.getMessage());</span>
+<span class="fc" id="L250">        }</span>
+
+<span class="fc" id="L252">        return new MagicNumber(depth, offset, offsetUnary, dataType, dataTypeLength, mask, unaryOperator, value,</span>
+                substitute, columns[3]);
+    }
+
+    /**
+     * Splits a configuration line into four distinct columns by spaces or tabs, taking escape characters into account.
+     */
+    private static String[] tokenizeEntry(String entry) {
+<span class="fc" id="L260">        int index = 0;</span>
+<span class="fc" id="L261">        String[] columns = new String[4];</span>
+<span class="fc" id="L262">        Arrays.fill(columns, EMPTYSTRING);</span>
+
+<span class="fc bfc" id="L264" title="All 2 branches covered.">        for (int i = 0; i &lt; entry.length(); i++) {</span>
+<span class="fc" id="L265">            char c = entry.charAt(i);</span>
+<span class="pc bpc" id="L266" title="1 of 6 branches missed.">            if (c == '\\' &amp;&amp; i != (entry.length() - 1) &amp;&amp; entry.charAt(i + 1) == ' ') {</span>
+<span class="fc" id="L267">                columns[index] += ' ';</span>
+<span class="fc" id="L268">                i++;</span>
+<span class="fc bfc" id="L269" title="All 4 branches covered.">            } else if (c == ' ' || c == '\t') {</span>
+<span class="fc bfc" id="L270" title="All 2 branches covered.">                while (entry.length() &gt; (i + 1)) {</span>
+<span class="fc bfc" id="L271" title="All 4 branches covered.">                    if (entry.charAt(i + 1) == ' ' || entry.charAt(i + 1) == '\t') {</span>
+<span class="fc" id="L272">                        i++;</span>
+                    } else {
+                        break;
+                    }
+                }
+<span class="fc" id="L277">                index++;</span>
+            } else {
+<span class="fc" id="L279">                columns[index] += c;</span>
+            }
+<span class="fc bfc" id="L281" title="All 2 branches covered.">            if (index == 3) {</span>
+<span class="fc bfc" id="L282" title="All 2 branches covered.">                if (entry.length() &gt; (i + 1)) {</span>
+<span class="fc" id="L283">                    columns[index] = entry.substring(i + 1);</span>
+                }
+                break;
+            }
+        }
+<span class="fc" id="L288">        return columns;</span>
+    }
+
+    /**
+     * Cleans up common syntax mistakes or formatting issues in a raw rule line before parsing.
+     */
+    private static String[] prepareEntry(String entry) throws ParseException {
+<span class="pc bpc" id="L295" title="1 of 2 branches missed.">        if (entry == null) {</span>
+<span class="nc" id="L296">            throw new ParseException(ENTRY_NOT_NULL_RULE);</span>
+        }
+<span class="fc" id="L298">        String subject = entry;</span>
+<span class="fc" id="L299">        int invalidOperatorIndex = subject.indexOf(&quot; = &quot;);</span>
+<span class="fc bfc" id="L300" title="All 2 branches covered.">        if (invalidOperatorIndex &gt; 0) {</span>
+<span class="pc bpc" id="L301" title="1 of 2 branches missed.">            String tail = subject.length() &gt; (invalidOperatorIndex + 3) ? ' ' + subject.substring(invalidOperatorIndex + 3) : &quot;&quot;;</span>
+<span class="fc" id="L302">            subject = subject.substring(0, invalidOperatorIndex) + tail;</span>
+        }
+
+<span class="fc" id="L305">        String[] columns = tokenizeEntry(subject);</span>
+<span class="fc bfc" id="L306" title="All 2 branches covered.">        for (int count = 0; count &lt; columns.length; count++) {</span>
+<span class="pc bpc" id="L307" title="1 of 4 branches missed.">            if (columns[count].isEmpty() &amp;&amp; count &lt; 3) {</span>
+<span class="nc" id="L308">                throw new ParseException(ENTRY_4COLUMN_RULE);</span>
+            }
+        }
+<span class="fc" id="L311">        return columns;</span>
+    }
+
+    private static int resolveOffset(String[] columns, int depth) throws ParseException {
+<span class="fc" id="L315">        String entry = columns[0];</span>
+<span class="fc bfc" id="L316" title="All 2 branches covered.">        if (depth &gt; 0) {</span>
+<span class="fc" id="L317">            entry = entry.substring(depth);</span>
+        }
+<span class="fc bfc" id="L319" title="All 2 branches covered.">        if (entry.charAt(0) == '&amp;') {</span>
+<span class="fc" id="L320">            entry = entry.substring(1);</span>
+<span class="pc bpc" id="L321" title="1 of 4 branches missed.">        } else if (entry.charAt(0) == '(' &amp;&amp; entry.charAt(entry.length() - 1) == ')') {</span>
+<span class="fc" id="L322">            entry = entry.substring(1, entry.length() - 1);</span>
+        }
+        try {
+<span class="fc" id="L325">            return MagicMath.stringToInt(entry);</span>
+<span class="fc" id="L326">        } catch (NumberFormatException e) {</span>
+<span class="fc" id="L327">            throw new ParseException(e + &quot;: Malformed offset value&quot;);</span>
+        }
+    }
+
+    private static char resolveOffsetUnary(String[] columns) {
+<span class="pc bpc" id="L332" title="2 of 4 branches missed.">        if (!columns[0].isEmpty() &amp;&amp; columns[0].charAt(0) == '&amp;') {</span>
+<span class="nc" id="L333">            return '&amp;';</span>
+        }
+<span class="fc" id="L335">        return (char) 0;</span>
+    }
+
+    /**
+     * Determines how deeply nested a rule line is based on how many greater-than symbols (&amp;gt;) start the line.
+     *
+     * @param entry the rule line text
+     * @return the nesting depth number, or -1 if invalid
+     */
+    public static int getEntryDepth(String entry) {
+<span class="pc bpc" id="L345" title="1 of 6 branches missed.">        if (entry.isEmpty() || (entry.charAt(0) != '&gt;' &amp;&amp; !Character.isDigit(entry.charAt(0)))) {</span>
+<span class="fc" id="L346">            return -1;</span>
+        }
+<span class="fc" id="L348">        int depth = 0;</span>
+<span class="fc bfc" id="L349" title="All 2 branches covered.">        for (; depth &lt; entry.length(); depth++) {</span>
+<span class="fc bfc" id="L350" title="All 2 branches covered.">            if (entry.charAt(depth) != '&gt;') {</span>
+<span class="fc" id="L351">                break;</span>
+            }
+        }
+<span class="fc" id="L354">        return depth;</span>
+    }
+
+    private static MagicDataType resolveDataType(String[] columns) throws ParseException {
+<span class="fc" id="L358">        String subject = columns[1];</span>
+<span class="fc bfc" id="L359" title="All 2 branches covered.">        if (subject.startsWith(&quot;search&quot;)) {</span>
+<span class="fc" id="L360">            throw new ParseException(UNSUPPORTED_DATATYPE_MSG_SEARCH);</span>
+        }
+<span class="fc bfc" id="L362" title="All 2 branches covered.">        if (subject.equals(&quot;regex&quot;)) {</span>
+<span class="fc" id="L363">            throw new ParseException(UNSUPPORTED_DATATYPE_MSG_REGEX);</span>
+        }
+<span class="pc bpc" id="L365" title="1 of 4 branches missed.">        if (subject.charAt(0) == 'u' || subject.charAt(0) == 'U') {</span>
+<span class="fc" id="L366">            throw new ParseException(UNSUPPORTED_DATATYPE_MSG_UNSIGNED);</span>
+        }
+
+<span class="fc bfc" id="L369" title="All 2 branches covered.">        int ix = subject.indexOf(&quot;&amp;&quot;) &gt; 0 ? subject.indexOf(&quot;&amp;&quot;) : subject.indexOf(&quot;/&quot;);</span>
+<span class="fc bfc" id="L370" title="All 2 branches covered.">        String typeName = ix &gt; 0 ? columns[1].substring(0, ix) : subject;</span>
+
+<span class="fc" id="L372">        return MagicDataType.fromKey(typeName)</span>
+<span class="fc" id="L373">                .filter(MagicDataType::isSupported)</span>
+<span class="fc" id="L374">                .orElseThrow(() -&gt; new ParseException(&quot;Unsupported Data Type: &quot; + typeName));</span>
+    }
+
+    @Nullable
+    private static byte[] resolveMask(String[] columns, int dataTypeLength) {
+<span class="fc" id="L379">        int ix = columns[1].indexOf(&quot;&amp;&quot;);</span>
+<span class="fc bfc" id="L380" title="All 2 branches covered.">        if (ix &gt; 0) {</span>
+<span class="fc" id="L381">            byte[] maskValues = MagicMath.stringToByteArray(columns[1].substring(ix + 1));</span>
+<span class="fc" id="L382">            return MagicMath.setLength(maskValues, dataTypeLength);</span>
+        }
+<span class="fc" id="L384">        return null;</span>
+    }
+
+    private static byte[] resolveValue(String[] columns, MagicDataType dataType, int dataTypeLength) {
+<span class="fc" id="L388">        String subject = columns[2];</span>
+
+<span class="fc bfc" id="L390" title="All 4 branches covered.">        if (dataType == MagicDataType.STRING &amp;&amp; !isAnyValuePlaceholder(subject)) {</span>
+<span class="fc" id="L391">            return MagicMath.parseEscapedString(subject);</span>
+<span class="fc bfc" id="L392" title="All 2 branches covered.">        } else if (isAnyValuePlaceholder(subject)) {</span>
+<span class="fc" id="L393">            return new byte[0];</span>
+        }
+
+<span class="fc" id="L396">        int unaryLen = unaryPrefixLength(subject);</span>
+<span class="fc bfc" id="L397" title="All 2 branches covered.">        if (unaryLen &gt; 0) {</span>
+<span class="fc" id="L398">            subject = subject.substring(unaryLen);</span>
+        }
+<span class="fc bfc" id="L400" title="All 2 branches covered.">        if (subject.toUpperCase(Locale.ROOT).endsWith(&quot;L&quot;)) {</span>
+<span class="fc" id="L401">            subject = subject.substring(0, subject.length() - 1);</span>
+        }
+<span class="fc" id="L403">        byte[] valueArray = MagicMath.stringToByteArray(subject);</span>
+<span class="fc" id="L404">        valueArray = MagicMath.setLength(valueArray, dataTypeLength);</span>
+
+<span class="fc bfc" id="L406" title="All 2 branches covered.">        if (dataType == MagicDataType.LELONG) {</span>
+<span class="fc" id="L407">            MagicMath.longEndianSwap(valueArray, 0);</span>
+<span class="fc bfc" id="L408" title="All 2 branches covered.">        } else if (dataType == MagicDataType.LESHORT) {</span>
+<span class="fc" id="L409">            MagicMath.shortEndianSwap(valueArray, 0);</span>
+        }
+<span class="fc" id="L411">        return valueArray;</span>
+    }
+
+    private static boolean isAnyValuePlaceholder(String subject) {
+<span class="fc bfc" id="L415" title="All 4 branches covered.">        return subject.length() == 1 &amp;&amp; subject.charAt(0) == 'x';</span>
+    }
+
+    private static int unaryPrefixLength(@Nullable String s) {
+
+<span class="pc bpc" id="L420" title="2 of 4 branches missed.">        if (s == null || s.isEmpty()) {</span>
+<span class="nc" id="L421">            return 0;</span>
+        }
+
+<span class="fc" id="L424">        char op = s.charAt(0);</span>
+<span class="fc" id="L425">        int len = s.length();</span>
+<span class="fc bfc" id="L426" title="All 2 branches covered.">        if (!Character.isDigit(op)) {</span>
+<span class="fc bfc" id="L427" title="All 3 branches covered.">            return switch (op) {</span>
+                case MagicNumber.MAGICOPERATOR_AND, MagicNumber.MAGICOPERATOR_OR, MagicNumber.MAGICOPERATOR_BWAND,
+                        MagicNumber.MAGICOPERATOR_BWNOT, MagicNumber.MAGICOPERATOR_NOT -&gt;
+<span class="fc" id="L430">                    1;</span>
+                case MagicNumber.MAGICOPERATOR_GTHAN, MagicNumber.MAGICOPERATOR_LTHAN -&gt;
+<span class="fc bfc" id="L432" title="All 4 branches covered.">                    len &gt; 1 &amp;&amp; s.charAt(1) == MagicNumber.MAGICOPERATOR_AND ? 2 : 1;</span>
+<span class="fc" id="L433">                default -&gt; 0;</span>
+            };
+        }
+<span class="fc" id="L436">        return 0;</span>
+    }
+
+    private static char resolveUnary(String[] columns, MagicDataType dataType) throws ParseException {
+<span class="fc" id="L440">        int unaryLen = unaryPrefixLength(columns[2]);</span>
+<span class="fc bfc" id="L441" title="All 4 branches covered.">        if (dataType == MagicDataType.STRING || unaryLen == 0) {</span>
+<span class="fc" id="L442">            return MagicNumber.MAGICOPERATOR_DEFAULT;</span>
+<span class="fc bfc" id="L443" title="All 2 branches covered.">        } else if (unaryLen == 1) {</span>
+<span class="fc" id="L444">            return columns[2].charAt(0);</span>
+<span class="pc bpc" id="L445" title="1 of 4 branches missed.">        } else if (unaryLen == 2 &amp;&amp; columns[2].charAt(0) == MagicNumber.MAGICOPERATOR_LTHAN) {</span>
+<span class="fc" id="L446">            return MagicNumber.MAGICOPERATOR_EQUAL_LTHAN;</span>
+<span class="pc bpc" id="L447" title="2 of 4 branches missed.">        } else if (unaryLen == 2 &amp;&amp; columns[2].charAt(0) == MagicNumber.MAGICOPERATOR_GTHAN) {</span>
+<span class="fc" id="L448">            return MagicNumber.MAGICOPERATOR_EQUAL_GTHAN;</span>
+        } else {
+<span class="nc" id="L450">            throw new ParseException(&quot;Unrecognized unary prefix&quot;);</span>
+        }
+    }
+
+    /**
+     * Finds the text name of a data type using its old legacy numeric ID.
+     *
+     * @param legacyTypeId the historical numeric type ID
+     * @return the text key name, or null if unknown
+     */
+    @Nullable
+    public static String resolveReverseDataType(int legacyTypeId) {
+<span class="nc" id="L462">        return MagicDataType.fromLegacyId(legacyTypeId).map(MagicDataType::getKey).orElse(null);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

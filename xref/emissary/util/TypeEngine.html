@@ -101,16 +101,16 @@
 <a class="jxr_linenumber" name="L93" href="#L93">93</a>          <em class="jxr_comment">// Look up an override mapping</em>
 <a class="jxr_linenumber" name="L94" href="#L94">94</a>          Map&lt;String, String&gt; extra = extraMapping.get(engine);
 <a class="jxr_linenumber" name="L95" href="#L95">95</a>          <strong class="jxr_keyword">if</strong> (extra != <strong class="jxr_keyword">null</strong>) {
-<a class="jxr_linenumber" name="L96" href="#L96">96</a>              ret = extra.get(label.toUpperCase(Locale.getDefault()));
+<a class="jxr_linenumber" name="L96" href="#L96">96</a>              ret = extra.get(label.toUpperCase(Locale.ROOT));
 <a class="jxr_linenumber" name="L97" href="#L97">97</a>          }
 <a class="jxr_linenumber" name="L98" href="#L98">98</a>  
 <a class="jxr_linenumber" name="L99" href="#L99">99</a>          <em class="jxr_comment">// Grab the specified engine and do the default lookup</em>
 <a class="jxr_linenumber" name="L100" href="#L100">100</a>         <strong class="jxr_keyword">if</strong> (ret == <strong class="jxr_keyword">null</strong>) {
 <a class="jxr_linenumber" name="L101" href="#L101">101</a>             <a name="Configurator" href="../../emissary/config/Configurator.html#Configurator">Configurator</a> c = contextMapping.get(engine);
 <a class="jxr_linenumber" name="L102" href="#L102">102</a>             <strong class="jxr_keyword">if</strong> (c != <strong class="jxr_keyword">null</strong>) {
-<a class="jxr_linenumber" name="L103" href="#L103">103</a>                 ret = c.findStringEntry(label.toUpperCase(Locale.getDefault()), <strong class="jxr_keyword">null</strong>);
+<a class="jxr_linenumber" name="L103" href="#L103">103</a>                 ret = c.findStringEntry(label.toUpperCase(Locale.ROOT), <strong class="jxr_keyword">null</strong>);
 <a class="jxr_linenumber" name="L104" href="#L104">104</a>                 <strong class="jxr_keyword">if</strong> (logger.isDebugEnabled() &amp;&amp; ret != <strong class="jxr_keyword">null</strong>) {
-<a class="jxr_linenumber" name="L105" href="#L105">105</a>                     logger.debug(<span class="jxr_string">"Found {} while looking up type for {}"</span>, ret, label.toUpperCase(Locale.getDefault()));
+<a class="jxr_linenumber" name="L105" href="#L105">105</a>                     logger.debug(<span class="jxr_string">"Found {} while looking up type for {}"</span>, ret, label.toUpperCase(Locale.ROOT));
 <a class="jxr_linenumber" name="L106" href="#L106">106</a>                 }
 <a class="jxr_linenumber" name="L107" href="#L107">107</a>             }
 <a class="jxr_linenumber" name="L108" href="#L108">108</a>         }

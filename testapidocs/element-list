@@ -11,9 +11,11 @@ emissary.core.constants
 emissary.core.sentinel
 emissary.core.sentinel.protocols
 emissary.core.sentinel.protocols.rules
+emissary.core.threads
 emissary.directory
+emissary.grpc.channel
+emissary.grpc.channel.impl
 emissary.grpc.exceptions
-emissary.grpc.pool
 emissary.grpc.sample
 emissary.id
 emissary.kff
@@ -33,6 +35,7 @@ emissary.server.api
 emissary.server.mvc
 emissary.server.mvc.adapters
 emissary.server.mvc.internal
+emissary.server.util
 emissary.spi
 emissary.test.core.junit5
 emissary.test.core.junit5.extensions

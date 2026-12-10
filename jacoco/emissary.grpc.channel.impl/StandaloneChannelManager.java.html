@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>StandaloneChannelManager.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Emissary</a> &gt; <a href="index.source.html" class="el_package">emissary.grpc.channel.impl</a> &gt; <span class="el_source">StandaloneChannelManager.java</span></div><h1>StandaloneChannelManager.java</h1><pre class="source lang-java linenums">package emissary.grpc.channel.impl;
+
+import emissary.config.Configurator;
+import emissary.grpc.channel.ChannelManager;
+import emissary.grpc.channel.spi.ChannelManagerProvider;
+
+import io.grpc.ManagedChannel;
+
+/**
+ * Manages a single shared {@link ChannelManager}. gRPC channels can handle many simultaneous connections, allowing
+ * multiple Emissary threads to share one instance.
+ */
+public class StandaloneChannelManager extends ChannelManager {
+    private final ManagedChannel channel;
+
+    /**
+     * Constructs a new gRPC connection factory using the provided host, port, and configuration.
+     *
+     * @param host gRPC service hostname or DNS target
+     * @param port gRPC service port
+     * @param configG configuration provider for channel parameters
+     * @see ChannelManager
+     */
+    public StandaloneChannelManager(String host, int port, Configurator configG) {
+<span class="fc" id="L25">        super(host, port, configG);</span>
+<span class="fc" id="L26">        channel = create();</span>
+<span class="fc" id="L27">    }</span>
+
+    @Override
+    public ManagedChannel acquire() {
+<span class="fc" id="L31">        return channel;</span>
+    }
+
+    @Override
+    public void release(ManagedChannel channel) {
+        /* No-op */
+<span class="fc" id="L37">    }</span>
+
+    @Override
+    public void shutdown(ManagedChannel channel) {
+<span class="fc" id="L41">        channel.shutdownNow();</span>
+<span class="fc" id="L42">    }</span>
+
+    @Override
+    public void close() {
+<span class="fc bfc" id="L46" title="All 2 branches covered.">        if (!channel.isShutdown()) {</span>
+<span class="fc" id="L47">            shutdown(channel);</span>
+        }
+<span class="fc" id="L49">    }</span>
+
+<span class="fc" id="L51">    public static final class Provider implements ChannelManagerProvider {</span>
+        @Override
+        public Class&lt;? extends ChannelManager&gt; type() {
+<span class="fc" id="L54">            return StandaloneChannelManager.class;</span>
+        }
+
+        @Override
+        public ChannelManager build(String host, int port, Configurator configG) {
+<span class="fc" id="L59">            return new StandaloneChannelManager(host, port, configG);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

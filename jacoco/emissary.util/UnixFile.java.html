@@ -1,0 +1,186 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>UnixFile.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Emissary</a> &gt; <a href="index.source.html" class="el_package">emissary.util</a> &gt; <span class="el_source">UnixFile.java</span></div><h1>UnixFile.java</h1><pre class="source lang-java linenums">package emissary.util;
+
+import emissary.core.Form;
+import emissary.util.shell.Executrix;
+
+import jakarta.annotation.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.List;
+
+/**
+ * Behaves like the UNIX file command. Magic number entries are loaded from one or more magic configuration files and
+ * samples are evaluated against them, falling back to a simple ASCII or binary test when nothing matches.
+ */
+public class UnixFile {
+
+<span class="fc" id="L20">    private static final Logger log = LoggerFactory.getLogger(UnixFile.class);</span>
+
+    /** The magic number helper class */
+<span class="pc" id="L23">    private final MagicNumberUtil util = new MagicNumberUtil();</span>
+
+    /** The Binary file type description */
+    public static final String FILETYPE_BINARY = &quot;Binary File&quot;;
+
+    /** The ASCII file type description */
+    public static final String FILETYPE_ASCII = &quot;ASCII File&quot;;
+
+    /** The empty file type description */
+    public static final String FILETYPE_EMPTY = Form.EMPTY;
+
+    /**
+     * Constructor to load instance using the specified File. If the specified file is invalid, an exception will be thrown
+     * when attempting utilize the &lt;code&gt;execute&lt;/code&gt; method.
+     *
+     * @param magicFile the &lt;code&gt;File&lt;/code&gt; containing magic number entries
+     */
+    public UnixFile(File magicFile) throws IOException {
+<span class="nc" id="L41">        this(magicFile, false);</span>
+<span class="nc" id="L42">    }</span>
+
+    /**
+     * Constructor to load instance using the specified File. If the specified file is invalid, an exception will be thrown
+     * when attempting utilize the &lt;code&gt;execute&lt;/code&gt; method.
+     *
+     * @param magicFile the &lt;code&gt;File&lt;/code&gt; containing magic number entries
+     * @param swallowParseException should we swallow Ignorable ParseException or bubble them up
+     */
+<span class="nc" id="L51">    public UnixFile(File magicFile, boolean swallowParseException) throws IOException {</span>
+<span class="nc bnc" id="L52" title="All 2 branches missed.">        if (!magicFile.exists()) {</span>
+<span class="nc" id="L53">            throw new IllegalArgumentException(&quot;Magic file not found at: &quot; + magicFile.getAbsolutePath());</span>
+        }
+
+<span class="nc" id="L56">        util.load(magicFile, swallowParseException);</span>
+<span class="nc" id="L57">    }</span>
+
+    /**
+     * Load multiple magic files into one identification engine
+     *
+     * @param magicPaths the String names of magic files to load
+     */
+    public UnixFile(List&lt;String&gt; magicPaths) throws IOException {
+<span class="nc" id="L65">        this(magicPaths, false);</span>
+<span class="nc" id="L66">    }</span>
+
+    /**
+     * Load multiple magic files into one identification engine
+     *
+     * @param magicPaths the String names of magic files to load
+     * @param swallowParseException should we swallow Ignorable ParseException or bubble them up
+     */
+<span class="fc" id="L74">    public UnixFile(List&lt;String&gt; magicPaths, boolean swallowParseException) throws IOException {</span>
+<span class="fc bfc" id="L75" title="All 2 branches covered.">        for (String mPath : magicPaths) {</span>
+<span class="fc" id="L76">            File mFile = new File(mPath);</span>
+<span class="pc bpc" id="L77" title="2 of 4 branches missed.">            if (!mFile.exists() || !mFile.canRead()) {</span>
+<span class="nc" id="L78">                throw new IllegalArgumentException(&quot;Magic file not found at &quot; + mFile.getAbsolutePath());</span>
+            }
+<span class="fc" id="L80">            util.load(mFile, swallowParseException);</span>
+<span class="fc" id="L81">        }</span>
+<span class="fc" id="L82">    }</span>
+
+    public int magicEntryCount() {
+<span class="fc" id="L85">        return util.size();</span>
+    }
+
+    /**
+     * Behaves just like the UNIX file command. First performs a magic number test, then an ascii or binary file test. This
+     * is also the same as calling {@link #evaluateByMagicNumber(byte[])} and then calling
+     * {@link #evaluateBinaryProperty(byte[])}.
+     *
+     * @param bytes the data to identify
+     * @return the identified description or null when no entry matched and the data is not empty
+     */
+    public String execute(@Nullable byte[] bytes) throws IOException {
+<span class="nc bnc" id="L97" title="All 4 branches missed.">        if (bytes == null || bytes.length &lt; 1) {</span>
+<span class="nc" id="L98">            return FILETYPE_EMPTY;</span>
+        }
+
+<span class="nc" id="L101">        String subjectFileType = evaluateByMagicNumber(bytes);</span>
+
+<span class="nc bnc" id="L103" title="All 2 branches missed.">        if (subjectFileType != null) {</span>
+<span class="nc" id="L104">            return subjectFileType;</span>
+        } else {
+<span class="nc" id="L106">            return evaluateBinaryProperty(bytes);</span>
+        }
+    }
+
+    /**
+     * Statically tests a byte array to determine if the file representation can be of type ASCII or is binary. Any byte
+     * value below 32 marks the data as binary.
+     *
+     * @param bytes the data to test
+     * @return the empty, binary or ascii file type description
+     */
+    public static String evaluateBinaryProperty(@Nullable byte[] bytes) {
+<span class="nc bnc" id="L118" title="All 4 branches missed.">        if (bytes == null || bytes.length &lt; 1) {</span>
+<span class="nc" id="L119">            return FILETYPE_EMPTY;</span>
+        }
+
+<span class="nc bnc" id="L122" title="All 2 branches missed.">        for (byte aByte : bytes) {</span>
+<span class="nc bnc" id="L123" title="All 2 branches missed.">            if (aByte &lt; 32) {</span>
+<span class="nc" id="L124">                return FILETYPE_BINARY;</span>
+            }
+        }
+<span class="nc" id="L127">        return FILETYPE_ASCII;</span>
+    }
+
+    /**
+     * Evaluates the byte array against the collection of Magic numbers
+     *
+     * @param bytes the data to identify
+     * @return the matching description or null when no entry matched
+     */
+    public String evaluateByMagicNumber(byte[] bytes) throws IOException {
+<span class="fc" id="L137">        return util.describe(bytes);</span>
+    }
+
+    /**
+     * Test standalone main
+     */
+    @SuppressWarnings(&quot;SystemOut&quot;)
+    public static void main(String[] args) throws Exception {
+<span class="nc bnc" id="L145" title="All 2 branches missed.">        if (args.length &lt; 2) {</span>
+<span class="nc" id="L146">            log.info(&quot;Usage: UnixFile [-v] magicfile file1 [file2 ...]&quot;);</span>
+<span class="nc" id="L147">            return;</span>
+        }
+
+<span class="nc" id="L150">        boolean verbose = false;</span>
+
+<span class="nc" id="L152">        int argIndex = 0;</span>
+<span class="nc bnc" id="L153" title="All 2 branches missed.">        if (args[argIndex].equalsIgnoreCase(&quot;-v&quot;)) {</span>
+<span class="nc" id="L154">            verbose = true;</span>
+<span class="nc" id="L155">            argIndex++;</span>
+        }
+
+<span class="nc" id="L158">        UnixFile unixfile = null;</span>
+
+<span class="nc" id="L160">        File magicNumberFile = new File(args[argIndex++]);</span>
+<span class="nc bnc" id="L161" title="All 2 branches missed.">        if (!magicNumberFile.exists()) {</span>
+<span class="nc" id="L162">            System.err.println(&quot;Could not find magic file: &quot; + magicNumberFile.getAbsolutePath());</span>
+<span class="nc" id="L163">            return;</span>
+        } else {
+<span class="nc" id="L165">            unixfile = new UnixFile(magicNumberFile);</span>
+<span class="nc bnc" id="L166" title="All 2 branches missed.">            if (verbose) {</span>
+<span class="nc" id="L167">                System.err.println(&quot;Using magic file at: &quot; + magicNumberFile.getAbsolutePath());</span>
+            }
+        }
+
+<span class="nc bnc" id="L171" title="All 2 branches missed.">        while (argIndex &lt; args.length) {</span>
+<span class="nc" id="L172">            File target = new File(args[argIndex]);</span>
+<span class="nc bnc" id="L173" title="All 2 branches missed.">            if (!target.exists()) {</span>
+<span class="nc" id="L174">                System.out.println(args[argIndex] + &quot;: UNREADABLE&quot;);</span>
+<span class="nc bnc" id="L175" title="All 2 branches missed.">            } else if (target.isDirectory()) {</span>
+<span class="nc" id="L176">                System.out.println(args[argIndex] + &quot;: DIRECTORY&quot;);</span>
+            } else {
+<span class="nc" id="L178">                byte[] data = Executrix.readDataFromFile(args[argIndex]);</span>
+<span class="nc" id="L179">                System.out.println(args[argIndex] + &quot;: &quot; + unixfile.evaluateByMagicNumber(data));</span>
+            }
+<span class="nc" id="L181">            argIndex++;</span>
+<span class="nc" id="L182">        }</span>
+
+<span class="nc" id="L184">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

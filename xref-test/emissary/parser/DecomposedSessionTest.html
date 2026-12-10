@@ -150,7 +150,7 @@
 <a class="jxr_linenumber" name="L142" href="#L142">142</a>         assertFalse(d.hasMetaData(), <span class="jxr_string">"Null keyed metadata must not be added"</span>);
 <a class="jxr_linenumber" name="L143" href="#L143">143</a> 
 <a class="jxr_linenumber" name="L144" href="#L144">144</a>         Map&lt;String, List&lt;Object&gt;&gt; m = <strong class="jxr_keyword">new</strong> HashMap&lt;&gt;();
-<a class="jxr_linenumber" name="L145" href="#L145">145</a>         m.put(<span class="jxr_string">"foo"</span>, Arrays.asList(<strong class="jxr_keyword">new</strong> Object[] {<span class="jxr_string">"bar1"</span>, <span class="jxr_string">"bar2"</span>}));
+<a class="jxr_linenumber" name="L145" href="#L145">145</a>         m.put(<span class="jxr_string">"foo"</span>, Arrays.asList(<span class="jxr_string">"bar1"</span>, <span class="jxr_string">"bar2"</span>));
 <a class="jxr_linenumber" name="L146" href="#L146">146</a>         d.addMetaData(m);
 <a class="jxr_linenumber" name="L147" href="#L147">147</a>         assertTrue(d.hasMetaData(), <span class="jxr_string">"Mapped metadata must be present"</span>);
 <a class="jxr_linenumber" name="L148" href="#L148">148</a>         assertEquals(2, d.getMetaDataItem(<span class="jxr_string">"foo"</span>).size(), <span class="jxr_string">"Mapped metadata values must be present"</span>);
@@ -172,13 +172,13 @@
 <a class="jxr_linenumber" name="L164" href="#L164">164</a>         d.addInitialForm(<span class="jxr_string">"foo"</span>);
 <a class="jxr_linenumber" name="L165" href="#L165">165</a>         assertNotNull(d.getInitialForms(), <span class="jxr_string">"Initial forms set"</span>);
 <a class="jxr_linenumber" name="L166" href="#L166">166</a>         assertEquals(1, d.getInitialForms().size(), <span class="jxr_string">"Proper number of initial forms"</span>);
-<a class="jxr_linenumber" name="L167" href="#L167">167</a>         assertEquals(<span class="jxr_string">"foo"</span>, d.getInitialForms().get(0), <span class="jxr_string">"Proper initial form set"</span>);
+<a class="jxr_linenumber" name="L167" href="#L167">167</a>         assertEquals(<span class="jxr_string">"foo"</span>, d.getInitialForms().getFirst(), <span class="jxr_string">"Proper initial form set"</span>);
 <a class="jxr_linenumber" name="L168" href="#L168">168</a>         List&lt;String&gt; newForms = <strong class="jxr_keyword">new</strong> ArrayList&lt;&gt;();
 <a class="jxr_linenumber" name="L169" href="#L169">169</a>         newForms.add(<span class="jxr_string">"bar"</span>);
 <a class="jxr_linenumber" name="L170" href="#L170">170</a>         newForms.add(<span class="jxr_string">"baz"</span>);
 <a class="jxr_linenumber" name="L171" href="#L171">171</a>         d.setInitialForms(newForms);
 <a class="jxr_linenumber" name="L172" href="#L172">172</a>         assertEquals(2, d.getInitialForms().size(), <span class="jxr_string">"Proper number of initial forms in list"</span>);
-<a class="jxr_linenumber" name="L173" href="#L173">173</a>         assertEquals(<span class="jxr_string">"bar"</span>, d.getInitialForms().get(0), <span class="jxr_string">"Propert initial form set"</span>);
+<a class="jxr_linenumber" name="L173" href="#L173">173</a>         assertEquals(<span class="jxr_string">"bar"</span>, d.getInitialForms().getFirst(), <span class="jxr_string">"Propert initial form set"</span>);
 <a class="jxr_linenumber" name="L174" href="#L174">174</a> 
 <a class="jxr_linenumber" name="L175" href="#L175">175</a>         d.addInitialForm(<strong class="jxr_keyword">null</strong>);
 <a class="jxr_linenumber" name="L176" href="#L176">176</a>         assertEquals(2, d.getInitialForms().size(), <span class="jxr_string">"Null form does not get added to list"</span>);

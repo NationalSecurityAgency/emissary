@@ -39,22 +39,29 @@
 <a class="jxr_linenumber" name="L31" href="#L31">31</a>              <strong class="jxr_keyword">try</strong> {
 <a class="jxr_linenumber" name="L32" href="#L32">32</a>                  <strong class="jxr_keyword">final</strong> <a name="IMobileAgent" href="../../../../../emissary/core/IMobileAgent.html#IMobileAgent">IMobileAgent</a> mobileAgent = (<a name="IMobileAgent" href="../../../../../emissary/core/IMobileAgent.html#IMobileAgent">IMobileAgent</a>) Namespace.lookup(agent.getAgentName());
 <a class="jxr_linenumber" name="L33" href="#L33">33</a>                  <strong class="jxr_keyword">final</strong> ThreadInfo info = bean.getThreadInfo(mobileAgent.getThreadId(), Integer.MAX_VALUE);
-<a class="jxr_linenumber" name="L34" href="#L34">34</a>                  MDC.put(MDCConstants.SHORT_NAME, mobileAgent.getShortName());
-<a class="jxr_linenumber" name="L35" href="#L35">35</a>                  MDC.put(MDCConstants.SERVICE_LOCATION, agent.getDirectoryEntryKey());
-<a class="jxr_linenumber" name="L36" href="#L36">36</a>                  <em class="jxr_comment">/*</em>
-<a class="jxr_linenumber" name="L37" href="#L37">37</a>  <em class="jxr_comment">                 * mobileAgent.currentForm() is not necessarily the form at the time the payload arrived at this place, since some</em>
-<a class="jxr_linenumber" name="L38" href="#L38">38</a>  <em class="jxr_comment">                 * places change the form even before processing, but it's the best we have to identify the payload being processed</em>
-<a class="jxr_linenumber" name="L39" href="#L39">39</a>  <em class="jxr_comment">                 */</em>
-<a class="jxr_linenumber" name="L40" href="#L40">40</a>                  SENTINEL_LOG.info(<span class="jxr_string">"In agent {} with currentForm {} for {} minute(s)\n\t{}"</span>, agent.getAgentName(), mobileAgent.getPayloadCurrentForm(),
-<a class="jxr_linenumber" name="L41" href="#L41">41</a>                          agent.getTimer(), info);
-<a class="jxr_linenumber" name="L42" href="#L42">42</a>                  MDC.remove(MDCConstants.SHORT_NAME);
-<a class="jxr_linenumber" name="L43" href="#L43">43</a>                  MDC.remove(MDCConstants.SERVICE_LOCATION);
-<a class="jxr_linenumber" name="L44" href="#L44">44</a>              } <strong class="jxr_keyword">catch</strong> (<a name="NamespaceException" href="../../../../../emissary/core/NamespaceException.html#NamespaceException">NamespaceException</a> e) {
-<a class="jxr_linenumber" name="L45" href="#L45">45</a>                  logger.error(<span class="jxr_string">"Could not fetch agent {}"</span>, agent, e);
-<a class="jxr_linenumber" name="L46" href="#L46">46</a>              }
-<a class="jxr_linenumber" name="L47" href="#L47">47</a>          }
-<a class="jxr_linenumber" name="L48" href="#L48">48</a>      }
-<a class="jxr_linenumber" name="L49" href="#L49">49</a>  }
+<a class="jxr_linenumber" name="L34" href="#L34">34</a>                  <strong class="jxr_keyword">if</strong> (info == <strong class="jxr_keyword">null</strong>) {
+<a class="jxr_linenumber" name="L35" href="#L35">35</a>                      logger.warn(<span class="jxr_string">"Could not find thread for agent {}, it may have completed"</span>, agent);
+<a class="jxr_linenumber" name="L36" href="#L36">36</a>                      <strong class="jxr_keyword">continue</strong>;
+<a class="jxr_linenumber" name="L37" href="#L37">37</a>                  }
+<a class="jxr_linenumber" name="L38" href="#L38">38</a>                  MDC.put(MDCConstants.SHORT_NAME, mobileAgent.getShortName());
+<a class="jxr_linenumber" name="L39" href="#L39">39</a>                  MDC.put(MDCConstants.SERVICE_LOCATION, agent.getDirectoryEntryKey());
+<a class="jxr_linenumber" name="L40" href="#L40">40</a>                  <strong class="jxr_keyword">try</strong> {
+<a class="jxr_linenumber" name="L41" href="#L41">41</a>                      <em class="jxr_comment">/*</em>
+<a class="jxr_linenumber" name="L42" href="#L42">42</a>  <em class="jxr_comment">                     * mobileAgent.currentForm() is not necessarily the form at the time the payload arrived at this place, since some</em>
+<a class="jxr_linenumber" name="L43" href="#L43">43</a>  <em class="jxr_comment">                     * places change the form even before processing, but it's the best we have to identify the payload being processed</em>
+<a class="jxr_linenumber" name="L44" href="#L44">44</a>  <em class="jxr_comment">                     */</em>
+<a class="jxr_linenumber" name="L45" href="#L45">45</a>                      SENTINEL_LOG.info(<span class="jxr_string">"In agent {} with currentForm {} for {} minute(s)\n\t{}"</span>, agent.getAgentName(),
+<a class="jxr_linenumber" name="L46" href="#L46">46</a>                              mobileAgent.getPayloadCurrentForm(), agent.getTimer(), info);
+<a class="jxr_linenumber" name="L47" href="#L47">47</a>                  } <strong class="jxr_keyword">finally</strong> {
+<a class="jxr_linenumber" name="L48" href="#L48">48</a>                      MDC.remove(MDCConstants.SHORT_NAME);
+<a class="jxr_linenumber" name="L49" href="#L49">49</a>                      MDC.remove(MDCConstants.SERVICE_LOCATION);
+<a class="jxr_linenumber" name="L50" href="#L50">50</a>                  }
+<a class="jxr_linenumber" name="L51" href="#L51">51</a>              } <strong class="jxr_keyword">catch</strong> (<a name="NamespaceException" href="../../../../../emissary/core/NamespaceException.html#NamespaceException">NamespaceException</a> e) {
+<a class="jxr_linenumber" name="L52" href="#L52">52</a>                  logger.error(<span class="jxr_string">"Could not fetch agent {}"</span>, agent, e);
+<a class="jxr_linenumber" name="L53" href="#L53">53</a>              }
+<a class="jxr_linenumber" name="L54" href="#L54">54</a>          }
+<a class="jxr_linenumber" name="L55" href="#L55">55</a>      }
+<a class="jxr_linenumber" name="L56" href="#L56">56</a>  }
 </pre>
 <hr/>
 <div id="footer">© 2026 <a href="https://code.nsa.gov">National Security Agency</a></div>

@@ -1,0 +1,344 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MagicMath.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Emissary</a> &gt; <a href="index.source.html" class="el_package">emissary.util.magic</a> &gt; <span class="el_source">MagicMath.java</span></div><h1>MagicMath.java</h1><pre class="source lang-java linenums">package emissary.util.magic;
+
+import jakarta.annotation.Nullable;
+
+import java.io.ByteArrayOutputStream;
+import java.math.BigInteger;
+import java.util.Locale;
+import java.util.NoSuchElementException;
+
+/**
+ * Utility for the magic number parser. Handles things like decoding escape characters, converting text into fixed-size
+ * byte arrays, formatting bytes into readable text, and flipping endianness.
+ */
+public class MagicMath {
+
+    /** Prefix used to identify hexadecimal numbers in config entries. */
+    public static final String HEX_PREFIX = &quot;0x&quot;;
+
+    private static final String ZERO = &quot;0&quot;;
+    private static final String PRE_OCT = &quot;0&quot;;
+    private static final char ESCAPE = '\\';
+
+    /**
+     * Error message used when trying to resize a byte array to be smaller than the actual number inside it.
+     */
+    public static final String BYTEARRAY_PRECISION_ERROR_RULE =
+            &quot;The new byte array length must fit the existing value.&quot;;
+
+    /**
+     * Turns each byte into a properly formatted hexadecimal string, starting with {@code 0x}. Each byte is written as two
+     * lowercase hex digits.
+     *
+     * @param b the bytes to convert
+     * @return the formatted string representation
+     */
+    public static String byteArrayToHexString(byte[] b) {
+<span class="fc" id="L37">        StringBuilder sb = new StringBuilder();</span>
+<span class="fc bfc" id="L38" title="All 2 branches covered.">        for (int i = 0; i &lt; b.length; i++) {</span>
+<span class="fc bfc" id="L39" title="All 2 branches covered.">            if (i == 0) {</span>
+<span class="fc" id="L40">                sb.append(HEX_PREFIX);</span>
+            }
+<span class="fc" id="L42">            sb.append(String.format(Locale.ROOT, &quot;%02x&quot;, b[i] &amp; 0xFF));</span>
+        }
+<span class="fc" id="L44">        return sb.toString();</span>
+    }
+
+    /**
+     * Decodes slash-escape sequences inside a magic entry string into raw bytes. How it works:
+     *
+     * &lt;ul&gt;
+     * &lt;li&gt;A slash followed by nothing: treats it as a space and stops.&lt;/li&gt;
+     * &lt;li&gt;A slash followed by a special character (like newline): maps it to its intended byte value.&lt;/li&gt;
+     * &lt;li&gt;A slash followed by up to three numbers: treats them as octal (e.g., \101 becomes 'A').&lt;/li&gt;
+     * &lt;li&gt;\x followed by two characters: treats them as hex (e.g., \xCA).&lt;/li&gt;
+     * &lt;/ul&gt;
+     *
+     * Note that unlike standard programming languages, letters like \a, \b, \f, and \t just turn into the literal letters
+     * themselves rather than special control codes. Unknown escapes (like \q) just drop the slash and keep the letter.
+     * Running out of data mid-sequence will throw an error.
+     *
+     * @param s the text containing escape sequences
+     * @return the decoded raw bytes
+     */
+    public static byte[] parseEscapedString(String s) {
+<span class="fc" id="L65">        ByteArrayOutputStream out = new ByteArrayOutputStream();</span>
+<span class="fc" id="L66">        int i = 0;</span>
+<span class="fc bfc" id="L67" title="All 2 branches covered.">        while (i &lt; s.length()) {</span>
+<span class="fc" id="L68">            char c = s.charAt(i++);</span>
+<span class="fc bfc" id="L69" title="All 2 branches covered.">            if (c != ESCAPE) {</span>
+<span class="fc" id="L70">                out.write(c);</span>
+<span class="fc" id="L71">                continue;</span>
+            }
+<span class="fc bfc" id="L73" title="All 2 branches covered.">            if (i &gt;= s.length()) {</span>
+<span class="fc" id="L74">                out.write(' ');</span>
+<span class="fc" id="L75">                break;</span>
+            }
+<span class="fc" id="L77">            char next = s.charAt(i);</span>
+<span class="fc" id="L78">            int literal = escapeLiteralValue(next);</span>
+<span class="fc bfc" id="L79" title="All 2 branches covered.">            if (literal &gt; 0) {</span>
+<span class="fc" id="L80">                out.write(literal);</span>
+<span class="fc" id="L81">                i++;</span>
+<span class="fc bfc" id="L82" title="All 2 branches covered.">            } else if (Character.isDigit(next)) {</span>
+<span class="fc" id="L83">                int start = i;</span>
+<span class="fc" id="L84">                int end = Math.min(s.length(), start + 3);</span>
+<span class="fc bfc" id="L85" title="All 4 branches covered.">                while (i &lt; end &amp;&amp; Character.isDigit(s.charAt(i))) {</span>
+<span class="fc" id="L86">                    i++;</span>
+                }
+<span class="fc" id="L88">                out.write(new BigInteger(s.substring(start, i), 8).byteValue());</span>
+<span class="fc bfc" id="L89" title="All 2 branches covered.">            } else if (next == 'x') {</span>
+<span class="fc bfc" id="L90" title="All 2 branches covered.">                if ((s.length() - (i + 1)) &lt; 2) {</span>
+<span class="fc" id="L91">                    throw new NoSuchElementException();</span>
+                }
+<span class="fc" id="L93">                out.write(new BigInteger(s.substring(i + 1, i + 3), 16).byteValue());</span>
+<span class="fc" id="L94">                i += 3;</span>
+            } else {
+                // Unknown escape: drop the backslash only, keeping the character as-is
+            }
+<span class="fc" id="L98">        }</span>
+<span class="fc" id="L99">        return out.toByteArray();</span>
+    }
+
+    /**
+     * Checks if a character right after a backslash matches a known literal escape value. Returns -1 if it's not a
+     * recognized special code.
+     */
+    private static int escapeLiteralValue(char c) {
+<span class="fc bfc" id="L107" title="All 4 branches covered.">        return switch (c) {</span>
+<span class="fc" id="L108">            case ' ', '!', '&amp;', '&lt;', '=', '&gt;', '\\', '^', 'a', 'b', 'f', 't', 'v' -&gt; c;</span>
+<span class="fc" id="L109">            case 'n' -&gt; '\n';</span>
+<span class="fc" id="L110">            case 'r' -&gt; '\r';</span>
+<span class="fc" id="L111">            default -&gt; -1;</span>
+        };
+    }
+
+    /**
+     * Converts a text number (written in hex starting with 0x, octal starting with 0, or regular decimal) into a compact
+     * byte array.
+     *
+     * @param s the numeric text
+     * @return the value packed into a minimal byte array
+     */
+    public static byte[] stringToByteArray(String s) {
+<span class="fc bfc" id="L123" title="All 2 branches covered.">        if (s.startsWith(HEX_PREFIX)) {</span>
+<span class="fc" id="L124">            return hexStringToByteArray(s);</span>
+<span class="fc bfc" id="L125" title="All 4 branches covered.">        } else if (!s.equals(ZERO) &amp;&amp; s.startsWith(PRE_OCT)) {</span>
+<span class="fc" id="L126">            return octalStringToByteArray(s.substring(1));</span>
+        } else {
+<span class="fc" id="L128">            return decimalStringToByteArray(s);</span>
+        }
+    }
+
+    /**
+     * Converts a number into a strict, fixed-size byte array (big-endian). Hex values need the 0x prefix; others are read
+     * as octal if they start with zero, or decimal otherwise.
+     *
+     * @param arraySize the exact output size needed
+     * @param stringValue the numeric text (can be null)
+     * @return the fixed-size byte array, or null if no text was provided
+     */
+    @Nullable
+    public static byte[] stringToByteArray(int arraySize, @Nullable String stringValue) {
+<span class="fc bfc" id="L142" title="All 4 branches covered.">        if (stringValue == null || stringValue.length() == 0) {</span>
+<span class="fc" id="L143">            return null;</span>
+        }
+<span class="fc bfc" id="L145" title="All 4 branches covered.">        if (stringValue.length() &gt; 2 &amp;&amp; HEX_PREFIX.equals(stringValue.substring(0, 2))) {</span>
+<span class="fc" id="L146">            return setLength(hexStringToByteArray(stringValue), arraySize);</span>
+        } else {
+<span class="fc" id="L148">            return integerToByteArray(arraySize, stringToLong(stringValue));</span>
+        }
+    }
+
+    /**
+     * Converts octal text into a byte array. Large values automatically add an extra leading zero byte to handle
+     * positive/negative signs correctly.
+     *
+     * @param s the octal string
+     * @return the resulting byte array
+     */
+    public static byte[] octalStringToByteArray(String s) {
+<span class="fc bfc" id="L160" title="All 2 branches covered.">        String sub = s.startsWith(PRE_OCT) ? s.substring(1) : s;</span>
+<span class="fc" id="L161">        BigInteger integer = new BigInteger(sub, 8);</span>
+<span class="fc" id="L162">        return integer.toByteArray();</span>
+    }
+
+    /**
+     * Converts regular decimal text into a byte array, ensuring proper sign handling.
+     *
+     * @param s the decimal string
+     * @return the resulting byte array
+     */
+    public static byte[] decimalStringToByteArray(String s) {
+<span class="fc" id="L172">        return new BigInteger(s).toByteArray();</span>
+    }
+
+    /**
+     * Parses a text number (hex, octal, or decimal) into a standard integer.
+     *
+     * @param s the numeric text
+     * @return the parsed integer value
+     */
+    public static int stringToInt(String s) {
+<span class="fc bfc" id="L182" title="All 2 branches covered.">        if (s.startsWith(HEX_PREFIX)) {</span>
+<span class="fc" id="L183">            return new BigInteger(s.substring(2), 16).intValue();</span>
+<span class="fc bfc" id="L184" title="All 4 branches covered.">        } else if (!s.equals(&quot;0&quot;) &amp;&amp; s.startsWith(PRE_OCT)) {</span>
+<span class="fc" id="L185">            return new BigInteger(s.substring(1), 8).intValue();</span>
+        } else {
+<span class="fc" id="L187">            return new BigInteger(s, 10).intValue();</span>
+        }
+    }
+
+    /**
+     * Parses a text number (hex, octal, or decimal) into a long integer.
+     *
+     * @param stringValue the numeric text
+     * @return the parsed long value
+     */
+    public static long stringToLong(String stringValue) {
+<span class="fc bfc" id="L198" title="All 4 branches covered.">        if (stringValue.length() &gt; 2 &amp;&amp; HEX_PREFIX.equals(stringValue.substring(0, 2))) {</span>
+<span class="fc" id="L199">            return Long.parseLong(stringValue.substring(2), 16);</span>
+<span class="pc bpc" id="L200" title="1 of 4 branches missed.">        } else if (stringValue.length() &gt; 1 &amp;&amp; stringValue.charAt(0) == '0') {</span>
+<span class="fc" id="L201">            return Long.parseLong(stringValue.substring(1), 8);</span>
+        } else {
+<span class="fc" id="L203">            return Long.parseLong(stringValue, 10);</span>
+        }
+    }
+
+    /**
+     * Packs a long integer into a fixed-size big-endian byte array, cutting off extra bytes if it's too big to fit.
+     *
+     * @param arraySize the exact output size
+     * @param integerValue the number to pack
+     * @return the resulting byte array
+     */
+    public static byte[] integerToByteArray(int arraySize, long integerValue) {
+<span class="fc" id="L215">        byte[] valueBytes = new byte[arraySize];</span>
+<span class="fc bfc" id="L216" title="All 2 branches covered.">        for (int i = 0; i &lt; arraySize; i++) {</span>
+<span class="fc" id="L217">            valueBytes[arraySize - i - 1] = (byte) (integerValue &gt;&gt;&gt; (i * 8) &amp; 0xff);</span>
+        }
+<span class="fc" id="L219">        return valueBytes;</span>
+    }
+
+    /**
+     * Converts hex text into raw bytes. Odd lengths get a leading zero added automatically.
+     *
+     * @param s the hex text
+     * @return the decoded bytes
+     */
+    public static byte[] hexStringToByteArray(String s) {
+<span class="fc" id="L229">        String subject = s;</span>
+<span class="fc bfc" id="L230" title="All 2 branches covered.">        if (subject.startsWith(HEX_PREFIX)) {</span>
+<span class="fc" id="L231">            subject = subject.substring(2);</span>
+        }
+<span class="fc bfc" id="L233" title="All 2 branches covered.">        if (subject.length() % 2 != 0) {</span>
+<span class="fc" id="L234">            subject = ZERO + subject;</span>
+        }
+<span class="fc" id="L236">        byte[] array = new byte[subject.length() / 2];</span>
+<span class="fc bfc" id="L237" title="All 2 branches covered.">        for (int i = 0; i &lt; array.length; i++) {</span>
+<span class="fc" id="L238">            int b = Integer.parseInt(subject.substring(i * 2, i * 2 + 2), 16);</span>
+<span class="fc" id="L239">            array[i] = (byte) (0xff &amp; b);</span>
+        }
+<span class="fc" id="L241">        return array;</span>
+    }
+
+    /**
+     * Formats a byte array into a decimal number string using a specific number base (radix). Trims leading empty bytes
+     * first; if everything is zero, it just returns &quot;0&quot;.
+     *
+     * @param data the byte array
+     * @param radix the number base (e.g., 10 for decimal, 16 for hex)
+     * @return the string representation
+     */
+    public static String byteArrayToString(byte[] data, int radix) {
+<span class="fc" id="L253">        int actualSize = data.length;</span>
+<span class="fc bfc" id="L254" title="All 2 branches covered.">        for (int i = 0; i &lt; data.length; i++) {</span>
+<span class="fc bfc" id="L255" title="All 2 branches covered.">            if (data[i] == 0) {</span>
+<span class="fc" id="L256">                actualSize--;</span>
+            } else {
+                break;
+            }
+        }
+<span class="fc bfc" id="L261" title="All 2 branches covered.">        if (actualSize == 0) {</span>
+<span class="fc" id="L262">            return ZERO;</span>
+        }
+<span class="fc" id="L264">        byte[] adjustedData = setLength(data, actualSize);</span>
+<span class="fc" id="L265">        BigInteger value = new BigInteger(1, adjustedData);</span>
+<span class="fc" id="L266">        return value.toString(radix);</span>
+    }
+
+    /**
+     * Resizes a byte array to a new length while keeping the data right-aligned (so the smallest part stays at the end).
+     * Throws an error if you try to shrink it smaller than what the number actually requires.
+     *
+     * @param data the original byte array
+     * @param length the target size
+     * @return the resized array
+     */
+    public static byte[] setLength(byte[] data, int length) {
+<span class="fc" id="L278">        int actualSize = data.length;</span>
+<span class="fc bfc" id="L279" title="All 2 branches covered.">        for (int i = 0; i &lt; data.length; i++) {</span>
+<span class="fc bfc" id="L280" title="All 2 branches covered.">            if (data[i] == 0) {</span>
+<span class="fc" id="L281">                actualSize--;</span>
+            } else {
+                break;
+            }
+        }
+<span class="fc bfc" id="L286" title="All 2 branches covered.">        if (data.length == length) {</span>
+<span class="fc" id="L287">            return data;</span>
+<span class="fc bfc" id="L288" title="All 2 branches covered.">        } else if (actualSize &gt; length) {</span>
+<span class="fc" id="L289">            throw new ByteArrayPrecisionException(BYTEARRAY_PRECISION_ERROR_RULE);</span>
+        }
+
+<span class="fc bfc" id="L292" title="All 2 branches covered.">        if (length == 0) {</span>
+<span class="fc" id="L293">            return new byte[0];</span>
+        }
+
+<span class="fc" id="L296">        byte[] newValues = new byte[length];</span>
+<span class="fc" id="L297">        int ix = data.length - 1;</span>
+<span class="fc bfc" id="L298" title="All 2 branches covered.">        for (int i = length - 1; i &gt;= 0; i--) {</span>
+<span class="fc bfc" id="L299" title="All 2 branches covered.">            if (ix &lt; 0) {</span>
+<span class="fc" id="L300">                newValues[i] = (byte) 0;</span>
+            } else {
+<span class="fc" id="L302">                newValues[i] = data[ix--];</span>
+            }
+        }
+<span class="fc" id="L305">        return newValues;</span>
+    }
+
+    /**
+     * Swaps 4 bytes right at the given position to flip a number from big-endian to little-endian (done in-place).
+     *
+     * @param array the byte array to modify
+     * @param offset the starting position of the 4-byte chunk
+     */
+    public static void longEndianSwap(byte[] array, int offset) {
+<span class="fc bfc" id="L315" title="All 2 branches covered.">        if (array.length &lt; (offset + 4)) {</span>
+<span class="fc" id="L316">            throw new ArrayIndexOutOfBoundsException(array.length + 1);</span>
+        }
+<span class="fc" id="L318">        byte t = array[offset];</span>
+<span class="fc" id="L319">        array[offset] = array[offset + 3];</span>
+<span class="fc" id="L320">        array[offset + 3] = t;</span>
+<span class="fc" id="L321">        t = array[offset + 1];</span>
+<span class="fc" id="L322">        array[offset + 1] = array[offset + 2];</span>
+<span class="fc" id="L323">        array[offset + 2] = t;</span>
+<span class="fc" id="L324">    }</span>
+
+    /**
+     * Swaps 2 bytes right at the given position to flip a short number's endianness (done in-place).
+     *
+     * @param array the byte array to modify
+     * @param offset the starting position of the 2-byte chunk
+     */
+    public static void shortEndianSwap(byte[] array, int offset) {
+<span class="fc bfc" id="L333" title="All 2 branches covered.">        if (array.length &lt; (offset + 2)) {</span>
+<span class="fc" id="L334">            throw new ArrayIndexOutOfBoundsException(array.length + 1);</span>
+        }
+<span class="fc" id="L336">        byte t = array[offset];</span>
+<span class="fc" id="L337">        array[offset] = array[offset + 1];</span>
+<span class="fc" id="L338">        array[offset + 1] = t;</span>
+<span class="fc" id="L339">    }</span>
+
+    /** Utility class; prevent direct instantiation. */
+    private MagicMath() {}
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

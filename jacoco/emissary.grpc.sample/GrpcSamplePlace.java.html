@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GrpcSamplePlace.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Emissary</a> &gt; <a href="index.source.html" class="el_package">emissary.grpc.sample</a> &gt; <span class="el_source">GrpcSamplePlace.java</span></div><h1>GrpcSamplePlace.java</h1><pre class="source lang-java linenums">package emissary.grpc.sample;
+
+import emissary.config.Configurator;
+import emissary.core.IBaseDataObject;
+import emissary.grpc.GrpcRoutingPlace;
+import emissary.grpc.future.CompletableFutureFinalizers;
+import emissary.grpc.sample.v1.SampleRequest;
+import emissary.grpc.sample.v1.SampleResponse;
+import emissary.grpc.sample.v1.SampleServiceGrpc;
+import emissary.grpc.sample.v1.SampleServiceGrpc.SampleServiceBlockingStub;
+import emissary.grpc.sample.v1.SampleServiceGrpc.SampleServiceFutureStub;
+
+import com.google.protobuf.ByteString;
+import jakarta.annotation.Nullable;
+
+import java.io.IOException;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import static java.nio.charset.StandardCharsets.UTF_8;
+
+/**
+ * Connects to an arbitrary external service that implements {@link emissary.grpc.sample.v1.SampleServiceGrpc}.
+ */
+public class GrpcSamplePlace extends GrpcRoutingPlace {
+    public GrpcSamplePlace(Configurator configs) throws IOException {
+<span class="fc" id="L31">        super(configs);</span>
+<span class="fc" id="L32">    }</span>
+
+    @Override
+    protected boolean retryOnResult(Object response) {
+<span class="pc bpc" id="L36" title="1 of 2 branches missed.">        if (response instanceof SampleResponse sampleResponse) {</span>
+<span class="fc" id="L37">            ByteString result = sampleResponse.getResult();</span>
+<span class="fc" id="L38">            return new String(result.toByteArray(), UTF_8).equals(&quot;retry&quot;);</span>
+        }
+<span class="nc" id="L40">        return false;</span>
+    }
+
+    protected SampleRequest generateRequest(IBaseDataObject o) {
+<span class="fc" id="L44">        return SampleRequest.newBuilder()</span>
+<span class="fc" id="L45">                .setQuery(ByteString.copyFrom(o.data()))</span>
+<span class="fc" id="L46">                .build();</span>
+    }
+
+    @Override
+    public void process(IBaseDataObject o) {
+<span class="nc" id="L51">        throw new UnsupportedOperationException(&quot;Do not use: This method is only overridden to reduce error noise&quot;);</span>
+    }
+
+    public void processEndpoint(IBaseDataObject o, String endpoint) {
+<span class="fc" id="L55">        SampleResponse response = invokeGrpc(</span>
+<span class="fc" id="L56">                endpoint, SampleServiceGrpc::newBlockingStub, SampleServiceBlockingStub::callSampleService, generateRequest(o));</span>
+
+<span class="fc" id="L58">        o.addAlternateView(endpoint, response.getResult().toByteArray());</span>
+<span class="fc" id="L59">    }</span>
+
+    public void processEndpointsSequentially(IBaseDataObject o) {
+<span class="fc" id="L62">        invokerTable.keySet().stream()</span>
+<span class="fc" id="L63">                .sorted(Comparator.naturalOrder())</span>
+<span class="fc" id="L64">                .forEach(endpoint -&gt; processEndpoint(o, endpoint));</span>
+<span class="fc" id="L65">    }</span>
+
+    public void processEndpointsInParallel(IBaseDataObject o, @Nullable Function&lt;Throwable, SampleResponse&gt; exceptionally) {
+<span class="fc" id="L68">        Map&lt;String, CompletableFuture&lt;SampleResponse&gt;&gt; futureMap = invokerTable.keySet().stream()</span>
+<span class="fc" id="L69">                .collect(Collectors.toMap(k -&gt; k, k -&gt; invokeGrpcAsync(</span>
+<span class="fc" id="L70">                        k, SampleServiceGrpc::newFutureStub, SampleServiceFutureStub::callSampleService, generateRequest(o))));</span>
+<span class="fc" id="L71">        Map&lt;String, SampleResponse&gt; responseMap = CompletableFutureFinalizers.awaitAllAndGet(futureMap, HashMap::new, exceptionally);</span>
+<span class="fc" id="L72">        responseMap.forEach((k, v) -&gt; o.addAlternateView(k, v.getResult().toByteArray()));</span>
+<span class="fc" id="L73">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,213 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SeekableByteChannelHelper.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Emissary</a> &gt; <a href="index.source.html" class="el_package">emissary.core.channels</a> &gt; <span class="el_source">SeekableByteChannelHelper.java</span></div><h1>SeekableByteChannelHelper.java</h1><pre class="source lang-java linenums">package emissary.core.channels;
+
+import emissary.core.IBaseDataObject;
+
+import org.apache.commons.io.IOUtils;
+import org.apache.commons.lang3.Validate;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.channels.SeekableByteChannel;
+import java.nio.file.Path;
+
+/**
+ * Helper methods to handle {@link java.nio.channels.SeekableByteChannel} objects
+ */
+public final class SeekableByteChannelHelper {
+<span class="fc" id="L20">    private static final Logger logger = LoggerFactory.getLogger(SeekableByteChannelHelper.class);</span>
+
+    // buffer size for skipping in an input stream
+    private static final int BUFFER_SIZE = 8192;
+
+    /** Channel factory backed by an empty byte array. Used for situations when a BDO should have its payload discarded. */
+<span class="fc" id="L26">    public static final SeekableByteChannelFactory EMPTY_CHANNEL_FACTORY = memory(new byte[0]);</span>
+
+    private SeekableByteChannelHelper() {}
+
+    /**
+     * Make an existing factory immutable.
+     * 
+     * @param sbcf to make immutable
+     * @return the wrapped factory
+     */
+    public static SeekableByteChannelFactory immutable(final SeekableByteChannelFactory sbcf) {
+<span class="fc" id="L37">        return ImmutableChannelFactory.create(sbcf);</span>
+    }
+
+    /**
+     * Create an in memory SBC factory which can be used to create any number of channels based on the provided bytes
+     * without storing them multiple times.
+     * 
+     * @param bytes to use with the channel
+     * @return the factory
+     */
+    public static SeekableByteChannelFactory memory(final byte[] bytes) {
+<span class="fc" id="L48">        return InMemoryChannelFactory.create(bytes);</span>
+    }
+
+    /**
+     * Create a file SBC factory.
+     * 
+     * @param path to the file.
+     * @return the factory
+     */
+    public static SeekableByteChannelFactory file(final Path path) {
+<span class="fc" id="L58">        return FileChannelFactory.create(path);</span>
+    }
+
+    /**
+     * Create a fill SBC factory.
+     * 
+     * @param size of the SeekableByteChannel
+     * @param value of each element in the SeekableByteChannel.
+     * @return the factory
+     */
+    public static SeekableByteChannelFactory fill(final long size, final byte value) {
+<span class="fc" id="L69">        return FillChannelFactory.create(size, value);</span>
+    }
+
+    /**
+     * Create an InputStream SBC factory.
+     * 
+     * @param size of the SeekableByteChannel
+     * @param inputStreamFactory creates the needed InputStreams.
+     * @return the factory
+     */
+    public static SeekableByteChannelFactory inputStream(final long size, final InputStreamFactory inputStreamFactory) {
+<span class="fc" id="L80">        return InputStreamChannelFactory.create(size, inputStreamFactory);</span>
+    }
+
+    /**
+     * Given a BDO, create a byte array with as much data as possible.
+     * 
+     * @param ibdo to get the data from
+     * @param maxSize to limit the byte array to
+     * @return a byte array of the data from the BDO sized up to maxSize (so could truncate data)
+     */
+    public static byte[] getByteArrayFromBdo(final IBaseDataObject ibdo, final int maxSize) {
+<span class="fc" id="L91">        try (SeekableByteChannel sbc = ibdo.getChannelFactory().create()) {</span>
+<span class="fc" id="L92">            final long truncatedBy = sbc.size() - maxSize;</span>
+<span class="fc bfc" id="L93" title="All 4 branches covered.">            if (truncatedBy &gt; 0 &amp;&amp; logger.isWarnEnabled()) {</span>
+<span class="fc" id="L94">                logger.warn(&quot;Returned data for [{}] will be truncated by {} bytes due to size constraints of byte arrays&quot;, ibdo.shortName(),</span>
+<span class="fc" id="L95">                        truncatedBy);</span>
+            }
+<span class="fc" id="L97">            return getByteArrayFromChannel(ibdo.getChannelFactory(), maxSize);</span>
+<span class="fc" id="L98">        } catch (final IOException ioe) {</span>
+<span class="fc" id="L99">            logger.error(&quot;Error when fetching from byte channel factory on object {}&quot;, ibdo.shortName(), ioe);</span>
+<span class="fc" id="L100">            ibdo.setData(new byte[0]);</span>
+<span class="fc" id="L101">            return new byte[0];</span>
+        }
+    }
+
+    /**
+     * Given a channel factory, create a byte array with as much data as possible.
+     * 
+     * @param sbcf to get the data from
+     * @param maxSize to limit the byte array to
+     * @return a byte array of the data from the factory sized up to maxSize (so could truncate data)
+     * @throws IOException if we couldn't read all the data
+     */
+    public static byte[] getByteArrayFromChannel(final SeekableByteChannelFactory sbcf, final int maxSize) throws IOException {
+<span class="fc" id="L114">        try (SeekableByteChannel sbc = sbcf.create()) {</span>
+<span class="fc" id="L115">            final int byteArraySize = (int) Math.min(sbc.size(), maxSize);</span>
+<span class="fc" id="L116">            final ByteBuffer buff = ByteBuffer.allocate(byteArraySize);</span>
+
+<span class="fc" id="L118">            IOUtils.readFully(sbc, buff);</span>
+<span class="fc" id="L119">            return buff.array();</span>
+        }
+    }
+
+    /**
+     * Provided with an existing input stream, check how far we can read into it.
+     * 
+     * Note that the inputStream is read as-is, so if the stream is not at the start, this method won't take that into
+     * account. If we can successfully read the stream, the position of the provided stream will of course change.
+     * 
+     * Don't wrap the provided stream with anything such as BufferedInputStream as this will cause read errors prematurely,
+     * unless this is acceptable.
+     * 
+     * @param inputStream to read - caller must handle closing this object
+     * @return position of last successful read (which could be the size of the stream)
+     */
+    public static long available(final InputStream inputStream) {
+<span class="fc" id="L136">        long totalBytesRead = 0;</span>
+        try {
+<span class="fc bfc" id="L138" title="All 2 branches covered.">            for (; inputStream.read() != -1; totalBytesRead++) {</span>
+                // Do nothing.
+            }
+<span class="fc" id="L141">        } catch (final IOException ignored) {</span>
+            // Do nothing.
+<span class="fc" id="L143">        }</span>
+
+<span class="fc" id="L145">        return totalBytesRead;</span>
+    }
+
+    /**
+     * Reads data from an input stream into a buffer
+     * 
+     * @param inputStream to read from
+     * @param byteBuffer to read into
+     * @param bytesToSkip within the {@code is} to get to the next read location
+     * @throws IOException if an error occurs
+     */
+    public static int getFromInputStream(final InputStream inputStream, final ByteBuffer byteBuffer, final long bytesToSkip) throws IOException {
+<span class="fc" id="L157">        Validate.notNull(inputStream, &quot;Required: inputStream&quot;);</span>
+<span class="fc" id="L158">        Validate.notNull(byteBuffer, &quot;Required: byteBuffer&quot;);</span>
+<span class="fc bfc" id="L159" title="All 2 branches covered.">        Validate.isTrue(bytesToSkip &gt; -1, &quot;Required: bytesToSkip &gt; -1&quot;);</span>
+
+        // Skip to position if we're not already there
+<span class="fc" id="L162">        skipFully(inputStream, bytesToSkip);</span>
+
+        // Read direct into buffer's array if possible, otherwise copy through an internal buffer
+<span class="fc" id="L165">        final int bytesToRead = byteBuffer.remaining();</span>
+<span class="fc bfc" id="L166" title="All 2 branches covered.">        if (byteBuffer.hasArray()) {</span>
+<span class="fc" id="L167">            final int bytesRead = inputStream.read(byteBuffer.array(), byteBuffer.arrayOffset() + byteBuffer.position(), bytesToRead);</span>
+<span class="fc bfc" id="L168" title="All 2 branches covered.">            if (bytesRead &gt; 0) {</span>
+<span class="fc" id="L169">                byteBuffer.position(byteBuffer.position() + bytesRead);</span>
+            }
+<span class="fc" id="L171">            return bytesRead;</span>
+        } else {
+<span class="fc" id="L173">            final byte[] internalBuff = new byte[bytesToRead];</span>
+<span class="fc" id="L174">            final int bytesRead = inputStream.read(internalBuff);</span>
+<span class="fc bfc" id="L175" title="All 2 branches covered.">            if (bytesRead &gt; 0) {</span>
+<span class="fc" id="L176">                byteBuffer.put(internalBuff, 0, bytesRead);</span>
+            }
+<span class="fc" id="L178">            return bytesRead;</span>
+        }
+    }
+
+    /**
+     * Skips the specified number of bytes in an input stream
+     * &lt;p&gt;
+     * This method can be more efficient than {@link IOUtils#skipFully(InputStream, long)} because it uses a buffer to read
+     * and discard data in larger chunks, reducing the number of IO operations required to skip the desired number of bytes.
+     *
+     * @param inputStream the input stream to skip bytes from
+     * @param bytesToSkip the number of bytes to skip
+     * @throws IOException if an IO error occurs or if the end of stream is reached before the specified number of bytes are
+     *         skipped.
+     */
+    private static void skipFully(final InputStream inputStream, final long bytesToSkip) throws IOException {
+<span class="fc" id="L194">        long remaining = bytesToSkip;</span>
+<span class="fc" id="L195">        byte[] skipBuffer = new byte[BUFFER_SIZE];</span>
+
+<span class="fc bfc" id="L197" title="All 2 branches covered.">        while (remaining &gt; 0) {</span>
+<span class="fc" id="L198">            long toSkip = Math.min(remaining, BUFFER_SIZE);</span>
+<span class="fc" id="L199">            long skipped = inputStream.skip(toSkip);</span>
+<span class="fc bfc" id="L200" title="All 2 branches covered.">            if (skipped == 0) {</span>
+<span class="fc" id="L201">                logger.debug(&quot;Skipped 0 bytes, reading into the buffer to force the stream to advance&quot;);</span>
+<span class="fc" id="L202">                int read = inputStream.read(skipBuffer, 0, (int) toSkip);</span>
+<span class="pc bpc" id="L203" title="1 of 2 branches missed.">                if (read &lt; 0) {</span>
+<span class="fc" id="L204">                    throw new IOException(&quot;Unexpected end of stream&quot;);</span>
+                }
+<span class="nc" id="L206">                skipped = read;</span>
+            }
+<span class="fc" id="L208">            remaining -= skipped;</span>
+<span class="fc" id="L209">        }</span>
+
+<span class="fc" id="L211">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,246 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PooledChannelManager.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Emissary</a> &gt; <a href="index.source.html" class="el_package">emissary.grpc.channel.impl</a> &gt; <span class="el_source">PooledChannelManager.java</span></div><h1>PooledChannelManager.java</h1><pre class="source lang-java linenums">package emissary.grpc.channel.impl;
+
+import emissary.config.Configurator;
+import emissary.grpc.channel.ChannelManager;
+import emissary.grpc.channel.spi.ChannelManagerProvider;
+
+import io.grpc.ManagedChannel;
+import org.apache.commons.pool2.ObjectPool;
+import org.apache.commons.pool2.PoolUtils;
+import org.apache.commons.pool2.PooledObject;
+import org.apache.commons.pool2.PooledObjectFactory;
+import org.apache.commons.pool2.impl.BaseObjectPoolConfig;
+import org.apache.commons.pool2.impl.DefaultPooledObject;
+import org.apache.commons.pool2.impl.GenericObjectPool;
+import org.apache.commons.pool2.impl.GenericObjectPoolConfig;
+
+import java.time.Duration;
+import java.util.Objects;
+import java.util.function.Supplier;
+
+/**
+ * Manages a pool of gRPC {@link ManagedChannel} connections.
+ * &lt;p&gt;
+ * Configuration Keys:
+ * &lt;ul&gt;
+ * &lt;li&gt;{@code GRPC_POOL_BLOCK_EXHAUSTED} - If {@code true}, threads block when pool is empty, otherwise throws an
+ * Exception, default={@code true}&lt;/li&gt;
+ * &lt;li&gt;{@code GRPC_POOL_ERODING_FACTOR} - Optional shrink rate for idle connections, default={@code -1.0f}&lt;/li&gt;
+ * &lt;li&gt;{@code GRPC_POOL_MAX_BORROW_WAIT_MILLIS} - Time to wait before failing a borrow attempt,
+ * default={@code 10000L}&lt;/li&gt;
+ * &lt;li&gt;{@code GRPC_POOL_MAX_IDLE_CONNECTIONS} - Maximum idle connections in the pool, default={@code 8}&lt;/li&gt;
+ * &lt;li&gt;{@code GRPC_POOL_MAX_SIZE} - Maximum total connections allowed, default={@code 8}&lt;/li&gt;
+ * &lt;li&gt;{@code GRPC_POOL_MIN_IDLE_CONNECTIONS} - Minimum idle connections in the pool, default={@code 0}&lt;/li&gt;
+ * &lt;li&gt;{@code GRPC_POOL_RETRIEVAL_ORDER} - Whether pool behaves LIFO or FIFO, default={@code &quot;LIFO&quot;}&lt;/li&gt;
+ * &lt;li&gt;{@code GRPC_POOL_TEST_BEFORE_BORROW} - If {@code true}, validates pooled connections before use with
+ * {@link #validateObject(PooledObject)}, default={@code false}&lt;/li&gt;
+ * &lt;/ul&gt;
+ */
+public class PooledChannelManager extends ChannelManager implements PooledObjectFactory&lt;ManagedChannel&gt; {
+    public static final String GRPC_CHANNEL_POOL_PREFIX = ChannelManager.GRPC_CHANNEL_PREFIX + &quot;POOL_&quot;;
+    public static final String BLOCK_EXHAUSTED = GRPC_CHANNEL_POOL_PREFIX + &quot;BLOCK_EXHAUSTED&quot;;
+    public static final String ERODING_FACTOR = GRPC_CHANNEL_POOL_PREFIX + &quot;ERODING_FACTOR&quot;;
+    public static final String MAX_BORROW_WAIT_MILLIS = GRPC_CHANNEL_POOL_PREFIX + &quot;MAX_BORROW_WAIT_MILLIS&quot;;
+    public static final String MAX_IDLE_CONNECTIONS = GRPC_CHANNEL_POOL_PREFIX + &quot;MAX_IDLE_CONNECTIONS&quot;;
+    public static final String MAX_SIZE = GRPC_CHANNEL_POOL_PREFIX + &quot;MAX_SIZE&quot;;
+    public static final String MIN_IDLE_CONNECTIONS = GRPC_CHANNEL_POOL_PREFIX + &quot;MIN_IDLE_CONNECTIONS&quot;;
+    public static final String RETRIEVAL_ORDER = GRPC_CHANNEL_POOL_PREFIX + &quot;RETRIEVAL_ORDER&quot;;
+    public static final String TEST_BEFORE_BORROW = GRPC_CHANNEL_POOL_PREFIX + &quot;TEST_BEFORE_BORROW&quot;;
+
+    private final ObjectPool&lt;ManagedChannel&gt; channelPool;
+
+    /**
+     * Constructs a new gRPC connection manager using the provided host, port, and configuration. Initializes pool settings
+     * and gRPC channel properties from the given configuration source.
+     *
+     * @param host gRPC service hostname or DNS target
+     * @param port gRPC service port
+     * @param configG configuration provider for channel and pool parameters
+     * @see ChannelManager
+     * @see PooledChannelManager
+     */
+    public PooledChannelManager(String host, int port, Configurator configG) {
+<span class="fc" id="L63">        super(host, port, configG);</span>
+
+<span class="fc" id="L65">        GenericObjectPoolConfig&lt;ManagedChannel&gt; poolConfig = new GenericObjectPoolConfig&lt;&gt;();</span>
+
+        // Enable thread blocking when borrowing from exhausted pool
+<span class="fc" id="L68">        poolConfig.setBlockWhenExhausted(configG.findBooleanEntry(BLOCK_EXHAUSTED,</span>
+                BaseObjectPoolConfig.DEFAULT_BLOCK_WHEN_EXHAUSTED));
+
+        // Max duration to wait until block is released from exhausted pool
+<span class="fc" id="L72">        poolConfig.setMaxWait(Duration.ofMillis(configG.findLongEntry(MAX_BORROW_WAIT_MILLIS, 10000L)));</span>
+
+        // Min/max number of idle connections in pool
+<span class="fc" id="L75">        poolConfig.setMinIdle(configG.findIntEntry(MIN_IDLE_CONNECTIONS, 0));</span>
+<span class="fc" id="L76">        poolConfig.setMaxIdle(configG.findIntEntry(MAX_IDLE_CONNECTIONS, 8));</span>
+
+        // Max number of total connections in pool
+<span class="fc" id="L79">        poolConfig.setMaxTotal(configG.findIntEntry(MAX_SIZE, 8));</span>
+
+        // Order for pool to borrow connections
+<span class="fc" id="L82">        PoolRetrievalOrdering retrievalOrdering = configG.findObjectEntry(</span>
+                RETRIEVAL_ORDER, PoolRetrievalOrdering::valueOf, PoolRetrievalOrdering.LIFO);
+<span class="fc" id="L84">        poolConfig.setLifo(retrievalOrdering.equals(PoolRetrievalOrdering.LIFO));</span>
+
+        // Whether to validate channels when borrowing from the pool
+<span class="fc" id="L87">        poolConfig.setTestOnBorrow(configG.findBooleanEntry(TEST_BEFORE_BORROW, false));</span>
+
+        // Controls how aggressively idle connections are phased out over time
+        // Set to a float between 0.0 and 1.0 to enable erosion (e.g. 0.2 = mild erosion)
+        // Set to -1.0 to disable automatic pool shrinking entirely
+<span class="fc" id="L92">        float erodingPoolFactor = (float) configG.findDoubleEntry(ERODING_FACTOR, -1.0f);</span>
+<span class="fc bfc" id="L93" title="All 2 branches covered.">        if (erodingPoolFactor &gt; 0) {</span>
+<span class="fc" id="L94">            channelPool = PoolUtils.erodingPool(new GenericObjectPool&lt;&gt;(this, poolConfig), erodingPoolFactor);</span>
+        } else {
+<span class="fc" id="L96">            channelPool = new GenericObjectPool&lt;&gt;(this, poolConfig);</span>
+        }
+<span class="fc" id="L98">    }</span>
+
+    /**
+     * Borrows a {@link ManagedChannel} from the connection pool.
+     *
+     * @return a managed gRPC channel
+     */
+    @Override
+    public ManagedChannel acquire() {
+        try {
+<span class="fc" id="L108">            return channelPool.borrowObject();</span>
+<span class="fc" id="L109">        } catch (Exception e) {</span>
+<span class="fc" id="L110">            throw new PoolException(&quot;Unable to borrow channel from pool: &quot; + e.getMessage(), e);</span>
+        }
+    }
+
+    /**
+     * Returns a previously acquired {@link ManagedChannel} to the connection pool. If the return fails, attempts to
+     * invalidate the channel to avoid pool corruption.
+     *
+     * @param channel the channel to return
+     */
+    @Override
+    public void release(ManagedChannel channel) {
+        try {
+<span class="fc" id="L123">            channelPool.returnObject(channel);</span>
+<span class="fc" id="L124">        } catch (Exception e) {</span>
+<span class="fc" id="L125">            logger.error(&quot;Unable to cleanly return gRPC connection channel to the pool: {}&quot;, e.getMessage(), e);</span>
+<span class="fc" id="L126">            shutdown(channel);</span>
+<span class="fc" id="L127">        }</span>
+<span class="fc" id="L128">    }</span>
+
+    /**
+     * Invalidates a {@link ManagedChannel}, removing it from the pool and shutting it down. Used when a channel is
+     * considered unhealthy or no longer usable.
+     *
+     * @param channel the channel to invalidate
+     */
+    @Override
+    public void shutdown(ManagedChannel channel) {
+        try {
+<span class="fc" id="L139">            channelPool.invalidateObject(channel);</span>
+<span class="fc" id="L140">        } catch (Exception e) {</span>
+<span class="fc" id="L141">            logger.error(&quot;Unable to invalidate existing gRPC connection: {}&quot;, e.getMessage(), e);</span>
+<span class="fc" id="L142">        }</span>
+<span class="fc" id="L143">    }</span>
+
+    /**
+     * Closes the connection pool.
+     */
+    @Override
+    public void close() {
+<span class="fc" id="L150">        channelPool.close();</span>
+<span class="fc" id="L151">    }</span>
+
+    /**
+     * Reinitialize an instance to be returned by the pool. No-op by default.
+     *
+     * @param pooledObject a {@code PooledObject} wrapping the instance to be activated
+     */
+    @Override
+    public void activateObject(PooledObject&lt;ManagedChannel&gt; pooledObject) {
+        /* No op */
+<span class="fc" id="L161">    }</span>
+
+    /**
+     * Cleans up a pooled {@link ManagedChannel} when it is removed from the pool. Immediately shuts down the channel to
+     * release resources.
+     *
+     * @param pooledObject the pooled gRPC channel to destroy
+     */
+    @Override
+    public void destroyObject(PooledObject&lt;ManagedChannel&gt; pooledObject) {
+<span class="fc" id="L171">        pooledObject.getObject().shutdownNow();</span>
+<span class="fc" id="L172">    }</span>
+
+    /**
+     * Creates an instance that can be served by the pool and wrap it in a PooledObject to be managed by the pool.
+     *
+     * @return {#link PooledObject} wrapping an instance that can be served by the pool, not null.
+     */
+    @Override
+    public PooledObject&lt;ManagedChannel&gt; makeObject() {
+<span class="pc" id="L181">        Supplier&lt;String&gt; messageSupplier = () -&gt; String.format(&quot;BasePooledObjectFactory(%s).create() = null&quot;, this.getClass().getName());</span>
+<span class="fc" id="L182">        return new DefaultPooledObject&lt;&gt;(Objects.requireNonNull(create(), messageSupplier));</span>
+    }
+
+    /**
+     * Called when a {@link ManagedChannel} is returned to the pool. Since gRPC channels are designed to remain ready for
+     * reuse without needing to be reset or cleared, a no-op passivator is fine.
+     *
+     * @param pooledObject the pooled channel being passivated
+     */
+    @Override
+    public void passivateObject(PooledObject&lt;ManagedChannel&gt; pooledObject) {
+        /* No op */
+<span class="fc" id="L194">    }</span>
+
+    /**
+     * Validates whether the {@link ManagedChannel} is healthy and can be reused. Called by the pool before returning a
+     * channel to a caller. Implementations should check connection state or channel health as needed. For example, you
+     * might verify that the channel is not shutdown or terminated.
+     *
+     * @param pooledObject the pooled gRPC channel to validate
+     * @return true if the channel is valid and safe to reuse, false otherwise
+     */
+    @Override
+    public boolean validateObject(PooledObject&lt;ManagedChannel&gt; pooledObject) {
+<span class="nc" id="L206">        return true;</span>
+    }
+
+    /**
+     * Defines the eviction and access policies for the channel pool.
+     */
+<span class="fc" id="L212">    public enum PoolRetrievalOrdering {</span>
+        /**
+         * Last-In, First-Out (LIFO) order.
+         */
+<span class="fc" id="L216">        LIFO,</span>
+        /**
+         * First-In, First-Out (FIFO) order.
+         */
+<span class="fc" id="L220">        FIFO</span>
+    }
+
+    /**
+     * Exception type for failures with handling the gRPC connection pool, such as failed borrows.
+     */
+    public static class PoolException extends ChannelException {
+        private static final long serialVersionUID = 1495483102825486040L;
+
+        public PoolException(String errorMessage, Throwable err) {
+<span class="fc" id="L230">            super(errorMessage, err);</span>
+<span class="fc" id="L231">        }</span>
+    }
+
+<span class="fc" id="L234">    public static final class Provider implements ChannelManagerProvider {</span>
+        @Override
+        public Class&lt;? extends ChannelManager&gt; type() {
+<span class="fc" id="L237">            return PooledChannelManager.class;</span>
+        }
+
+        @Override
+        public ChannelManager build(String host, int port, Configurator configG) {
+<span class="nc" id="L242">            return new PooledChannelManager(host, port, configG);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

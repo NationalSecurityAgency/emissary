@@ -110,10 +110,10 @@
 <a class="jxr_linenumber" name="L102" href="#L102">102</a>         assertEquals(0, DisposeHelper.get(bdo).size());
 <a class="jxr_linenumber" name="L103" href="#L103">103</a>         DisposeHelper.set(bdo, FIRST);
 <a class="jxr_linenumber" name="L104" href="#L104">104</a>         assertEquals(1, DisposeHelper.get(bdo).size());
-<a class="jxr_linenumber" name="L105" href="#L105">105</a>         assertEquals(FIRST, DisposeHelper.get(bdo).get(0));
+<a class="jxr_linenumber" name="L105" href="#L105">105</a>         assertEquals(FIRST, DisposeHelper.get(bdo).getFirst());
 <a class="jxr_linenumber" name="L106" href="#L106">106</a>         DisposeHelper.set(bdo, SECOND);
 <a class="jxr_linenumber" name="L107" href="#L107">107</a>         assertEquals(1, DisposeHelper.get(bdo).size());
-<a class="jxr_linenumber" name="L108" href="#L108">108</a>         assertEquals(SECOND, DisposeHelper.get(bdo).get(0));
+<a class="jxr_linenumber" name="L108" href="#L108">108</a>         assertEquals(SECOND, DisposeHelper.get(bdo).getFirst());
 <a class="jxr_linenumber" name="L109" href="#L109">109</a>     }
 <a class="jxr_linenumber" name="L110" href="#L110">110</a> 
 <a class="jxr_linenumber" name="L111" href="#L111">111</a>     @Test
@@ -121,7 +121,7 @@
 <a class="jxr_linenumber" name="L113" href="#L113">113</a>         DisposeHelper.add(bdo, FIRST);
 <a class="jxr_linenumber" name="L114" href="#L114">114</a>         List&lt;Runnable&gt; lr = DisposeHelper.get(bdo);
 <a class="jxr_linenumber" name="L115" href="#L115">115</a>         assertEquals(1, lr.size());
-<a class="jxr_linenumber" name="L116" href="#L116">116</a>         assertEquals(FIRST, lr.get(0));
+<a class="jxr_linenumber" name="L116" href="#L116">116</a>         assertEquals(FIRST, lr.getFirst());
 <a class="jxr_linenumber" name="L117" href="#L117">117</a> 
 <a class="jxr_linenumber" name="L118" href="#L118">118</a>         DisposeHelper.add(bdo, SECOND);
 <a class="jxr_linenumber" name="L119" href="#L119">119</a>         lr = DisposeHelper.get(bdo);
@@ -137,7 +137,7 @@
 <a class="jxr_linenumber" name="L129" href="#L129">129</a>         DisposeHelper.add(bdo, runnableList);
 <a class="jxr_linenumber" name="L130" href="#L130">130</a>         <strong class="jxr_keyword">final</strong> List&lt;Runnable&gt; lr = DisposeHelper.get(bdo);
 <a class="jxr_linenumber" name="L131" href="#L131">131</a>         assertEquals(2, lr.size());
-<a class="jxr_linenumber" name="L132" href="#L132">132</a>         assertEquals(FIRST, lr.get(0));
+<a class="jxr_linenumber" name="L132" href="#L132">132</a>         assertEquals(FIRST, lr.getFirst());
 <a class="jxr_linenumber" name="L133" href="#L133">133</a>         assertEquals(SECOND, lr.get(1));
 <a class="jxr_linenumber" name="L134" href="#L134">134</a>     }
 <a class="jxr_linenumber" name="L135" href="#L135">135</a> 
@@ -149,13 +149,13 @@
 <a class="jxr_linenumber" name="L141" href="#L141">141</a>         DisposeHelper.add(bdo, runnableList);
 <a class="jxr_linenumber" name="L142" href="#L142">142</a>         List&lt;Runnable&gt; lr = DisposeHelper.get(bdo);
 <a class="jxr_linenumber" name="L143" href="#L143">143</a>         assertEquals(2, lr.size());
-<a class="jxr_linenumber" name="L144" href="#L144">144</a>         assertEquals(FIRST, lr.get(0));
+<a class="jxr_linenumber" name="L144" href="#L144">144</a>         assertEquals(FIRST, lr.getFirst());
 <a class="jxr_linenumber" name="L145" href="#L145">145</a>         assertEquals(SECOND, lr.get(1));
 <a class="jxr_linenumber" name="L146" href="#L146">146</a> 
 <a class="jxr_linenumber" name="L147" href="#L147">147</a>         DisposeHelper.add(bdo, THIRD);
 <a class="jxr_linenumber" name="L148" href="#L148">148</a>         lr = DisposeHelper.get(bdo);
 <a class="jxr_linenumber" name="L149" href="#L149">149</a>         assertEquals(3, DisposeHelper.get(bdo).size());
-<a class="jxr_linenumber" name="L150" href="#L150">150</a>         assertEquals(FIRST, lr.get(0));
+<a class="jxr_linenumber" name="L150" href="#L150">150</a>         assertEquals(FIRST, lr.getFirst());
 <a class="jxr_linenumber" name="L151" href="#L151">151</a>         assertEquals(SECOND, lr.get(1));
 <a class="jxr_linenumber" name="L152" href="#L152">152</a>         assertEquals(THIRD, lr.get(2));
 <a class="jxr_linenumber" name="L153" href="#L153">153</a>     }
@@ -168,13 +168,13 @@
 <a class="jxr_linenumber" name="L160" href="#L160">160</a>         DisposeHelper.add(bdo, runnableList);
 <a class="jxr_linenumber" name="L161" href="#L161">161</a>         List&lt;Runnable&gt; lr = DisposeHelper.get(bdo);
 <a class="jxr_linenumber" name="L162" href="#L162">162</a>         assertEquals(2, lr.size());
-<a class="jxr_linenumber" name="L163" href="#L163">163</a>         assertEquals(FIRST, lr.get(0));
+<a class="jxr_linenumber" name="L163" href="#L163">163</a>         assertEquals(FIRST, lr.getFirst());
 <a class="jxr_linenumber" name="L164" href="#L164">164</a>         assertEquals(SECOND, lr.get(1));
 <a class="jxr_linenumber" name="L165" href="#L165">165</a> 
 <a class="jxr_linenumber" name="L166" href="#L166">166</a>         DisposeHelper.add(bdo, Collections.singletonList(THIRD));
 <a class="jxr_linenumber" name="L167" href="#L167">167</a>         lr = DisposeHelper.get(bdo);
 <a class="jxr_linenumber" name="L168" href="#L168">168</a>         assertEquals(3, lr.size());
-<a class="jxr_linenumber" name="L169" href="#L169">169</a>         assertEquals(FIRST, lr.get(0));
+<a class="jxr_linenumber" name="L169" href="#L169">169</a>         assertEquals(FIRST, lr.getFirst());
 <a class="jxr_linenumber" name="L170" href="#L170">170</a>         assertEquals(SECOND, lr.get(1));
 <a class="jxr_linenumber" name="L171" href="#L171">171</a>         assertEquals(THIRD, lr.get(2));
 <a class="jxr_linenumber" name="L172" href="#L172">172</a>     }

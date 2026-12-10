@@ -114,7 +114,7 @@
 <a class="jxr_linenumber" name="L106" href="#L106">106</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">void</strong> check(<strong class="jxr_keyword">final</strong> String message, <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">boolean</strong> testStackTrace) {
 <a class="jxr_linenumber" name="L107" href="#L107">107</a>         assertEquals(1, appender.list.size());
 <a class="jxr_linenumber" name="L108" href="#L108">108</a> 
-<a class="jxr_linenumber" name="L109" href="#L109">109</a>         <strong class="jxr_keyword">final</strong> ILoggingEvent loggingEvent = appender.list.get(0);
+<a class="jxr_linenumber" name="L109" href="#L109">109</a>         <strong class="jxr_keyword">final</strong> ILoggingEvent loggingEvent = appender.list.getFirst();
 <a class="jxr_linenumber" name="L110" href="#L110">110</a> 
 <a class="jxr_linenumber" name="L111" href="#L111">111</a>         assertEquals(message, loggingEvent.getFormattedMessage());
 <a class="jxr_linenumber" name="L112" href="#L112">112</a> 

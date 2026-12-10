@@ -53,7 +53,7 @@
 <a class="jxr_linenumber" name="L45" href="#L45">45</a>      <strong class="jxr_keyword">public</strong> <a name="DateStampFilenameGenerator" href="../../../emissary/output/io/DateStampFilenameGenerator.html#DateStampFilenameGenerator">DateStampFilenameGenerator</a>(String fileSuffix, String identifier, String datePattern) {
 <a class="jxr_linenumber" name="L46" href="#L46">46</a>          <strong class="jxr_keyword">this</strong>.fileSuffix = fileSuffix;
 <a class="jxr_linenumber" name="L47" href="#L47">47</a>          <strong class="jxr_keyword">this</strong>.identifier = identifier;
-<a class="jxr_linenumber" name="L48" href="#L48">48</a>          <strong class="jxr_keyword">this</strong>.formatter = DateTimeFormatter.ofPattern(datePattern, Locale.getDefault()).withZone(TimeUtil.getTimezone());
+<a class="jxr_linenumber" name="L48" href="#L48">48</a>          <strong class="jxr_keyword">this</strong>.formatter = DateTimeFormatter.ofPattern(datePattern, Locale.ROOT).withZone(TimeUtil.getTimezone());
 <a class="jxr_linenumber" name="L49" href="#L49">49</a>      }
 <a class="jxr_linenumber" name="L50" href="#L50">50</a>  
 <a class="jxr_linenumber" name="L51" href="#L51">51</a>      @Override
@@ -61,7 +61,7 @@
 <a class="jxr_linenumber" name="L53" href="#L53">53</a>          String dateFileName = formatter.format(Instant.now());
 <a class="jxr_linenumber" name="L54" href="#L54">54</a>          seq = Strings.CS.startsWith(lastFileName, dateFileName) ? seq + 1 : 0;
 <a class="jxr_linenumber" name="L55" href="#L55">55</a>          lastFileName = dateFileName;
-<a class="jxr_linenumber" name="L56" href="#L56">56</a>          <strong class="jxr_keyword">return</strong> dateFileName + String.format(Locale.getDefault(), <span class="jxr_string">"%03d"</span>, seq) + identifier + fileSuffix;
+<a class="jxr_linenumber" name="L56" href="#L56">56</a>          <strong class="jxr_keyword">return</strong> dateFileName + String.format(Locale.ROOT, <span class="jxr_string">"%03d"</span>, seq) + identifier + fileSuffix;
 <a class="jxr_linenumber" name="L57" href="#L57">57</a>      }
 <a class="jxr_linenumber" name="L58" href="#L58">58</a>  }
 </pre>

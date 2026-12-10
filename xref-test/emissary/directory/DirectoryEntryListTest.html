@@ -63,7 +63,7 @@
 <a class="jxr_linenumber" name="L55" href="#L55">55</a>      <strong class="jxr_keyword">void</strong> testInsert() {
 <a class="jxr_linenumber" name="L56" href="#L56">56</a>          assertTrue(<strong class="jxr_keyword">this</strong>.dl.add(<strong class="jxr_keyword">this</strong>.d), <span class="jxr_string">"Add good item"</span>);
 <a class="jxr_linenumber" name="L57" href="#L57">57</a>          assertEquals(1, <strong class="jxr_keyword">this</strong>.dl.size(), <span class="jxr_string">"Insert successful"</span>);
-<a class="jxr_linenumber" name="L58" href="#L58">58</a>          <strong class="jxr_keyword">final</strong> DirectoryEntry o = <strong class="jxr_keyword">this</strong>.dl.get(0);
+<a class="jxr_linenumber" name="L58" href="#L58">58</a>          <strong class="jxr_keyword">final</strong> DirectoryEntry o = <strong class="jxr_keyword">this</strong>.dl.getFirst();
 <a class="jxr_linenumber" name="L59" href="#L59">59</a>          assertNotNull(o, <span class="jxr_string">"Object retrieved"</span>);
 <a class="jxr_linenumber" name="L60" href="#L60">60</a>      }
 <a class="jxr_linenumber" name="L61" href="#L61">61</a>  
@@ -72,7 +72,7 @@
 <a class="jxr_linenumber" name="L64" href="#L64">64</a>          assertTrue(<strong class="jxr_keyword">this</strong>.dl.add(<strong class="jxr_keyword">this</strong>.d), <span class="jxr_string">"Add good item"</span>);
 <a class="jxr_linenumber" name="L65" href="#L65">65</a>          assertTrue(<strong class="jxr_keyword">this</strong>.dl.add(<strong class="jxr_keyword">this</strong>.d), <span class="jxr_string">"Add another good item"</span>);
 <a class="jxr_linenumber" name="L66" href="#L66">66</a>          assertEquals(1, <strong class="jxr_keyword">this</strong>.dl.size(), <span class="jxr_string">"Inserts successful"</span>);
-<a class="jxr_linenumber" name="L67" href="#L67">67</a>          <strong class="jxr_keyword">final</strong> DirectoryEntry o = <strong class="jxr_keyword">this</strong>.dl.get(0);
+<a class="jxr_linenumber" name="L67" href="#L67">67</a>          <strong class="jxr_keyword">final</strong> DirectoryEntry o = <strong class="jxr_keyword">this</strong>.dl.getFirst();
 <a class="jxr_linenumber" name="L68" href="#L68">68</a>          assertNotNull(o, <span class="jxr_string">"Object retrieved"</span>);
 <a class="jxr_linenumber" name="L69" href="#L69">69</a>      }
 <a class="jxr_linenumber" name="L70" href="#L70">70</a>  
@@ -91,7 +91,7 @@
 <a class="jxr_linenumber" name="L83" href="#L83">83</a>          assertTrue(<strong class="jxr_keyword">this</strong>.dl.add(<strong class="jxr_keyword">this</strong>.d), <span class="jxr_string">"Add good item"</span>);
 <a class="jxr_linenumber" name="L84" href="#L84">84</a>          assertTrue(<strong class="jxr_keyword">this</strong>.dl.add(<strong class="jxr_keyword">this</strong>.d2), <span class="jxr_string">"Add another good item"</span>);
 <a class="jxr_linenumber" name="L85" href="#L85">85</a>          assertEquals(2, <strong class="jxr_keyword">this</strong>.dl.size(), <span class="jxr_string">"Inserts successful"</span>);
-<a class="jxr_linenumber" name="L86" href="#L86">86</a>          <strong class="jxr_keyword">final</strong> DirectoryEntry o = <strong class="jxr_keyword">this</strong>.dl.get(0);
+<a class="jxr_linenumber" name="L86" href="#L86">86</a>          <strong class="jxr_keyword">final</strong> DirectoryEntry o = <strong class="jxr_keyword">this</strong>.dl.getFirst();
 <a class="jxr_linenumber" name="L87" href="#L87">87</a>          assertNotNull(o, <span class="jxr_string">"Object retrieved"</span>);
 <a class="jxr_linenumber" name="L88" href="#L88">88</a>          <strong class="jxr_keyword">final</strong> DirectoryEntry o2 = <strong class="jxr_keyword">this</strong>.dl.get(1);
 <a class="jxr_linenumber" name="L89" href="#L89">89</a>          assertNotNull(o2, <span class="jxr_string">"Object retrieved"</span>);
@@ -103,7 +103,7 @@
 <a class="jxr_linenumber" name="L95" href="#L95">95</a>          assertTrue(dl.add(d2), <span class="jxr_string">"Add another good item"</span>); <em class="jxr_comment">// add FOOPLACE first</em>
 <a class="jxr_linenumber" name="L96" href="#L96">96</a>          assertTrue(dl.add(d3), <span class="jxr_string">"Add another good item"</span>); <em class="jxr_comment">// then add BARPLACE</em>
 <a class="jxr_linenumber" name="L97" href="#L97">97</a>          assertEquals(3, dl.size(), <span class="jxr_string">"Inserts successful"</span>);
-<a class="jxr_linenumber" name="L98" href="#L98">98</a>          DirectoryEntry o = dl.get(0);
+<a class="jxr_linenumber" name="L98" href="#L98">98</a>          DirectoryEntry o = dl.getFirst();
 <a class="jxr_linenumber" name="L99" href="#L99">99</a>          assertNotNull(o, <span class="jxr_string">"Object was null"</span>);
 <a class="jxr_linenumber" name="L100" href="#L100">100</a>         DirectoryEntry o2 = dl.get(1);
 <a class="jxr_linenumber" name="L101" href="#L101">101</a>         assertNotNull(o2, <span class="jxr_string">"Object was null"</span>);
@@ -178,9 +178,9 @@
 <a class="jxr_linenumber" name="L170" href="#L170">170</a>         assertEquals(<strong class="jxr_keyword">this</strong>.dl.size(), dl3.size(), <span class="jxr_string">"Copy ctor size"</span>);
 <a class="jxr_linenumber" name="L171" href="#L171">171</a> 
 <a class="jxr_linenumber" name="L172" href="#L172">172</a>         <em class="jxr_comment">// Assure that the copy is deep</em>
-<a class="jxr_linenumber" name="L173" href="#L173">173</a>         <strong class="jxr_keyword">final</strong> DirectoryEntry e1 = dl3.get(0);
+<a class="jxr_linenumber" name="L173" href="#L173">173</a>         <strong class="jxr_keyword">final</strong> DirectoryEntry e1 = dl3.getFirst();
 <a class="jxr_linenumber" name="L174" href="#L174">174</a>         e1.setCost(cost * 4);
-<a class="jxr_linenumber" name="L175" href="#L175">175</a>         assertEquals(cost, <strong class="jxr_keyword">this</strong>.dl.get(0).getCost(), <span class="jxr_string">"Cost of original entry unchanged"</span>);
+<a class="jxr_linenumber" name="L175" href="#L175">175</a>         assertEquals(cost, <strong class="jxr_keyword">this</strong>.dl.getFirst().getCost(), <span class="jxr_string">"Cost of original entry unchanged"</span>);
 <a class="jxr_linenumber" name="L176" href="#L176">176</a> 
 <a class="jxr_linenumber" name="L177" href="#L177">177</a>         <em class="jxr_comment">// Test possible NPE path</em>
 <a class="jxr_linenumber" name="L178" href="#L178">178</a>         <strong class="jxr_keyword">final</strong> DirectoryEntryList dl4 = <strong class="jxr_keyword">new</strong> DirectoryEntryList(<strong class="jxr_keyword">null</strong>);

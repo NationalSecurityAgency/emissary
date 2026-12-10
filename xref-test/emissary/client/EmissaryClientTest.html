@@ -22,11 +22,11 @@
 <a class="jxr_linenumber" name="L14" href="#L14">14</a>  <strong class="jxr_keyword">import</strong> java.io.OutputStream;
 <a class="jxr_linenumber" name="L15" href="#L15">15</a>  <strong class="jxr_keyword">import</strong> java.nio.file.Files;
 <a class="jxr_linenumber" name="L16" href="#L16">16</a>  <strong class="jxr_keyword">import</strong> java.nio.file.Path;
-<a class="jxr_linenumber" name="L17" href="#L17">17</a>  <strong class="jxr_keyword">import</strong> java.nio.file.Paths;
-<a class="jxr_linenumber" name="L18" href="#L18">18</a>  <strong class="jxr_keyword">import</strong> java.nio.file.StandardCopyOption;
-<a class="jxr_linenumber" name="L19" href="#L19">19</a>  <strong class="jxr_keyword">import</strong> java.nio.file.StandardOpenOption;
-<a class="jxr_linenumber" name="L20" href="#L20">20</a>  <strong class="jxr_keyword">import</strong> java.util.concurrent.TimeUnit;
-<a class="jxr_linenumber" name="L21" href="#L21">21</a>  
+<a class="jxr_linenumber" name="L17" href="#L17">17</a>  <strong class="jxr_keyword">import</strong> java.nio.file.StandardCopyOption;
+<a class="jxr_linenumber" name="L18" href="#L18">18</a>  <strong class="jxr_keyword">import</strong> java.nio.file.StandardOpenOption;
+<a class="jxr_linenumber" name="L19" href="#L19">19</a>  <strong class="jxr_keyword">import</strong> java.util.concurrent.TimeUnit;
+<a class="jxr_linenumber" name="L20" href="#L20">20</a>  
+<a class="jxr_linenumber" name="L21" href="#L21">21</a>  <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> java.nio.charset.StandardCharsets.UTF_8;
 <a class="jxr_linenumber" name="L22" href="#L22">22</a>  <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> org.junit.jupiter.api.Assertions.assertEquals;
 <a class="jxr_linenumber" name="L23" href="#L23">23</a>  
 <a class="jxr_linenumber" name="L24" href="#L24">24</a>  <strong class="jxr_keyword">class</strong> <a name="EmissaryClientTest" href="../../emissary/client/EmissaryClientTest.html#EmissaryClientTest">EmissaryClientTest</a> <strong class="jxr_keyword">extends</strong> <a name="UnitTest" href="../../emissary/test/core/junit5/UnitTest.html#UnitTest">UnitTest</a> {
@@ -36,8 +36,8 @@
 <a class="jxr_linenumber" name="L28" href="#L28">28</a>      @Test
 <a class="jxr_linenumber" name="L29" href="#L29">29</a>      <strong class="jxr_keyword">void</strong> testDefaultRequestConfig() {
 <a class="jxr_linenumber" name="L30" href="#L30">30</a>          logger.debug(<span class="jxr_string">"Starting testDefaultRequestConfig"</span>);
-<a class="jxr_linenumber" name="L31" href="#L31">31</a>          Path origCfg = Paths.get(ConfigUtil.getProjectBase() + <span class="jxr_string">"/classes/emissary/client/EmissaryClient.cfg"</span>);
-<a class="jxr_linenumber" name="L32" href="#L32">32</a>          Path hiddenCfg = Paths.get(ConfigUtil.getProjectBase() + <span class="jxr_string">"/classes/emissary/client/EmissaryClient.cfg.hideme"</span>);
+<a class="jxr_linenumber" name="L31" href="#L31">31</a>          Path origCfg = Path.of(ConfigUtil.getProjectBase() + <span class="jxr_string">"/classes/emissary/client/EmissaryClient.cfg"</span>);
+<a class="jxr_linenumber" name="L32" href="#L32">32</a>          Path hiddenCfg = Path.of(ConfigUtil.getProjectBase() + <span class="jxr_string">"/classes/emissary/client/EmissaryClient.cfg.hideme"</span>);
 <a class="jxr_linenumber" name="L33" href="#L33">33</a>          <strong class="jxr_keyword">try</strong> {
 <a class="jxr_linenumber" name="L34" href="#L34">34</a>              <em class="jxr_comment">// remove EmissaryClient.cfg from classpath</em>
 <a class="jxr_linenumber" name="L35" href="#L35">35</a>              Files.move(origCfg, hiddenCfg, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
@@ -80,7 +80,7 @@
 <a class="jxr_linenumber" name="L72" href="#L72">72</a>      @Test
 <a class="jxr_linenumber" name="L73" href="#L73">73</a>      <strong class="jxr_keyword">void</strong> testRequestConfigFromConfigDir() <strong class="jxr_keyword">throws</strong> IOException {
 <a class="jxr_linenumber" name="L74" href="#L74">74</a>          logger.debug(<span class="jxr_string">"Starting testRequestConfigFromConfigDir"</span>);
-<a class="jxr_linenumber" name="L75" href="#L75">75</a>          Path cfgFile = Paths.get(ConfigUtil.getConfigDirs().get(0) + <span class="jxr_string">"/emissary.client.EmissaryClient.cfg"</span>);
+<a class="jxr_linenumber" name="L75" href="#L75">75</a>          Path cfgFile = Path.of(ConfigUtil.getConfigDirs().getFirst() + <span class="jxr_string">"/emissary.client.EmissaryClient.cfg"</span>);
 <a class="jxr_linenumber" name="L76" href="#L76">76</a>          <strong class="jxr_keyword">try</strong> (OutputStream out = Files.newOutputStream(cfgFile, StandardOpenOption.CREATE, StandardOpenOption.APPEND)) {
 <a class="jxr_linenumber" name="L77" href="#L77">77</a>              <strong class="jxr_keyword">int</strong> newConnectionTimeout = 5000;
 <a class="jxr_linenumber" name="L78" href="#L78">78</a>              <strong class="jxr_keyword">int</strong> newConnectionManagerTimeout = 4000;
@@ -88,7 +88,7 @@
 <a class="jxr_linenumber" name="L80" href="#L80">80</a>              String cfg =
 <a class="jxr_linenumber" name="L81" href="#L81">81</a>                      <span class="jxr_string">"connectionTimeout = "</span> + newConnectionTimeout + <span class="jxr_string">"\n"</span> + <span class="jxr_string">"connectionManagerTimeout = "</span> + newConnectionManagerTimeout + <span class="jxr_string">"\n"</span>
 <a class="jxr_linenumber" name="L82" href="#L82">82</a>                              + <span class="jxr_string">"socketTimeout = "</span> + newSocketTimeout;
-<a class="jxr_linenumber" name="L83" href="#L83">83</a>              byte[] data = cfg.getBytes();
+<a class="jxr_linenumber" name="L83" href="#L83">83</a>              byte[] data = cfg.getBytes(UTF_8);
 <a class="jxr_linenumber" name="L84" href="#L84">84</a>              out.write(data, 0, data.length);
 <a class="jxr_linenumber" name="L85" href="#L85">85</a>              EmissaryClient.configure();
 <a class="jxr_linenumber" name="L86" href="#L86">86</a>              EmissaryClient client = <strong class="jxr_keyword">new</strong> EmissaryClient();

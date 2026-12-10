@@ -1,0 +1,412 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DirectoryEntryMap.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Emissary</a> &gt; <a href="index.source.html" class="el_package">emissary.directory</a> &gt; <span class="el_source">DirectoryEntryMap.java</span></div><h1>DirectoryEntryMap.java</h1><pre class="source lang-java linenums">package emissary.directory;
+
+import jakarta.annotation.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.Serial;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Keep a map of DataID to DirectoryEntryList for the Directory Extensible to use other things for the key if desired,
+ * just override the methods that figure out the key automatically from the DirectoryEntry or DirectoryEntryList.
+ */
+public class DirectoryEntryMap extends ConcurrentHashMap&lt;String, DirectoryEntryList&gt; {
+
+    // Serializable
+    @Serial
+    static final long serialVersionUID = 9097156614421373808L;
+
+<span class="fc" id="L23">    private static final Logger logger = LoggerFactory.getLogger(DirectoryEntryMap.class);</span>
+
+    /** Value of DEEP_COPY flag */
+    public static final boolean DEEP_COPY = true;
+
+    /** Value of SHALLOW_COPY flag */
+    public static final boolean SHALLOW_COPY = false;
+
+    /**
+     * No arg ctor supplies our tuned defaults to the super ctor
+     */
+    public DirectoryEntryMap() {
+<span class="fc" id="L35">        super(1024, 0.8f, 3);</span>
+<span class="fc" id="L36">    }</span>
+
+    /**
+     * Capacity ctor
+     * 
+     * @param initialCapacity initial capacity for map
+     */
+    public DirectoryEntryMap(final int initialCapacity) {
+<span class="nc" id="L44">        super(initialCapacity, 0.8f, 3);</span>
+<span class="nc" id="L45">    }</span>
+
+    /**
+     * Full ctor
+     * 
+     * @param initialCapacity initial capacity for map
+     * @param loadFactor how loaded before rehash required
+     * @param concurrencyLevel how many threads can update at once
+     */
+    public DirectoryEntryMap(final int initialCapacity, final float loadFactor, final int concurrencyLevel) {
+<span class="nc" id="L55">        super(initialCapacity, loadFactor, concurrencyLevel);</span>
+<span class="nc" id="L56">    }</span>
+
+    /**
+     * Create a new map from an old one. Makes a shallow copy
+     * 
+     * @param map the map to copy
+     */
+    public DirectoryEntryMap(final DirectoryEntryMap map) {
+<span class="fc" id="L64">        this(map, SHALLOW_COPY);</span>
+<span class="fc" id="L65">    }</span>
+
+    /**
+     * Create a new map from an old one.
+     * 
+     * @param map the map to copy
+     * @param deepCopy true if should be a deep copy
+     */
+    public DirectoryEntryMap(@Nullable final DirectoryEntryMap map, final boolean deepCopy) {
+<span class="fc" id="L74">        this();</span>
+<span class="pc bpc" id="L75" title="1 of 2 branches missed.">        if (map != null) {</span>
+<span class="fc bfc" id="L76" title="All 2 branches covered.">            for (final Map.Entry&lt;String, DirectoryEntryList&gt; entry : map.entrySet()) {</span>
+<span class="fc bfc" id="L77" title="All 2 branches covered.">                if (deepCopy) {</span>
+<span class="fc" id="L78">                    final DirectoryEntryList dl = new DirectoryEntryList(entry.getValue(), DirectoryEntryList.DEEP_COPY);</span>
+<span class="fc" id="L79">                    this.put(entry.getKey(), dl);</span>
+<span class="fc" id="L80">                } else {</span>
+<span class="fc" id="L81">                    this.put(entry.getKey(), entry.getValue());</span>
+                }
+<span class="fc" id="L83">            }</span>
+        }
+<span class="fc" id="L85">    }</span>
+
+    /**
+     * Add a directory entry to the appropriate DirectoryEntryList If it is a duplicate entry in all parts except cost, only
+     * the lowest cost entry is kept. Either this entry or the one already in the list will be discarded.
+     *
+     * @param d the entry to add
+     */
+    public void addEntry(final DirectoryEntry d) {
+<span class="fc" id="L94">        final String dataId = KeyManipulator.getDataId(d.getKey());</span>
+<span class="fc" id="L95">        addEntry(dataId, d);</span>
+<span class="fc" id="L96">    }</span>
+
+    /**
+     * Add the directory entry to the specified list
+     * 
+     * @param key the key to this map
+     * @param d the entry to add
+     */
+    protected void addEntry(final String key, final DirectoryEntry d) {
+<span class="fc" id="L105">        DirectoryEntryList list = get(key);</span>
+
+<span class="fc bfc" id="L107" title="All 2 branches covered.">        if (list == null) {</span>
+<span class="fc" id="L108">            list = new DirectoryEntryList();</span>
+<span class="fc" id="L109">            put(key, list);</span>
+        }
+<span class="fc" id="L111">        final int beforeSize = list.size();</span>
+<span class="fc" id="L112">        list.add(d);</span>
+<span class="fc" id="L113">        final int afterSize = list.size();</span>
+
+<span class="pc bpc" id="L115" title="1 of 2 branches missed.">        if (logger.isDebugEnabled()) {</span>
+            // This check could be wrong since nothing is synchronized.
+            // Its understood and ok since it's just debug stuff
+<span class="nc bnc" id="L118" title="All 2 branches missed.">            if (afterSize &gt; beforeSize) {</span>
+<span class="nc" id="L119">                logger.debug(&quot;Appears to have added entry {} list is now size {}&quot;, d.getKey(), afterSize);</span>
+            } else {
+<span class="nc" id="L121">                logger.debug(&quot;Appear to have dropped or replaced entry {} list is still size {}&quot;, d.getKey(), afterSize);</span>
+            }
+        }
+<span class="fc" id="L124">    }</span>
+
+    /**
+     * Builds a super list of all the entries currently in all buckets of the map
+     * 
+     * @return list of all directory entries
+     */
+    public List&lt;DirectoryEntry&gt; allEntries() {
+<span class="fc" id="L132">        final List&lt;DirectoryEntry&gt; list = new ArrayList&lt;&gt;();</span>
+
+<span class="fc bfc" id="L134" title="All 2 branches covered.">        for (final DirectoryEntryList d : values()) {</span>
+<span class="fc" id="L135">            list.addAll(d);</span>
+<span class="fc" id="L136">        }</span>
+<span class="fc" id="L137">        return list;</span>
+    }
+
+    /**
+     * Builds a super list of all the entry keys currently in all buckets of the map
+     * 
+     * @return list of all directory entry keys
+     */
+    public List&lt;String&gt; allEntryKeys() {
+<span class="nc" id="L146">        final List&lt;String&gt; list = new ArrayList&lt;&gt;();</span>
+
+<span class="nc bnc" id="L148" title="All 2 branches missed.">        for (final DirectoryEntryList d : values()) {</span>
+<span class="nc bnc" id="L149" title="All 2 branches missed.">            for (final DirectoryEntry e : d) {</span>
+<span class="nc" id="L150">                list.add(e.getFullKey());</span>
+<span class="nc" id="L151">            }</span>
+<span class="nc" id="L152">        }</span>
+<span class="nc" id="L153">        return list;</span>
+    }
+
+    /**
+     * Perform a super count of all the DirectoryEntry objects on all of the lists
+     * 
+     * @return count of all DirectoryEntry contained in map
+     */
+    public int entryCount() {
+<span class="fc" id="L162">        int count = 0;</span>
+<span class="fc bfc" id="L163" title="All 2 branches covered.">        for (final DirectoryEntryList d : values()) {</span>
+<span class="fc" id="L164">            count += d.size();</span>
+<span class="fc" id="L165">        }</span>
+<span class="fc" id="L166">        return count;</span>
+    }
+
+    /**
+     * Remove a directory entry from the map
+     * 
+     * @param entryKey for the entry to remove, not wildcarded
+     * @return the removed entry or null if not found
+     */
+    public DirectoryEntry removeEntry(final String entryKey) {
+<span class="fc" id="L176">        final String dataId = KeyManipulator.getDataId(entryKey);</span>
+<span class="fc" id="L177">        return removeEntry(dataId, entryKey);</span>
+    }
+
+    /**
+     * Remove the directory entry specified by entry key from the list specified by key
+     * 
+     * @param key the key to this map
+     * @param entryKey the key of the DirectoryEntry to remove
+     * @return the removed object
+     */
+    protected DirectoryEntry removeEntry(final String key, final String entryKey) {
+<span class="fc" id="L188">        DirectoryEntry removed = null;</span>
+<span class="fc" id="L189">        final DirectoryEntryList list = get(key);</span>
+<span class="fc bfc" id="L190" title="All 2 branches covered.">        if (list != null) {</span>
+            // NB: cannot remove from DirectoryEntryList through iterator
+<span class="pc bpc" id="L192" title="1 of 2 branches missed.">            for (int i = 0; i &lt; list.size(); i++) {</span>
+<span class="fc" id="L193">                final DirectoryEntry entry = list.get(i);</span>
+<span class="fc bfc" id="L194" title="All 2 branches covered.">                if (entry.getKey().equals(entryKey)) {</span>
+<span class="fc" id="L195">                    removed = entry;</span>
+<span class="fc" id="L196">                    list.remove(i);</span>
+<span class="fc" id="L197">                    break;</span>
+                }
+            }
+
+            // Remove the mapping if it is empty
+<span class="fc bfc" id="L202" title="All 2 branches covered.">            if (list.isEmpty()) {</span>
+<span class="fc" id="L203">                this.remove(key);</span>
+            }
+        }
+
+<span class="fc" id="L207">        return removed;</span>
+    }
+
+    /**
+     * Remove all entries that match the key returning them as a list
+     * 
+     * @param key the key that must be matched (can be wildcarded)
+     * @return list of entries that were removed from the map
+     */
+    public List&lt;DirectoryEntry&gt; removeAllMatching(final String key) {
+<span class="fc" id="L217">        return removeAllMatching(key, Long.MAX_VALUE);</span>
+    }
+
+    /**
+     * Remove all entries that match the key returning them as a list
+     * 
+     * @param key the key that must be matched (can be wildcarded)
+     * @param checkpoint only remove entries older than this value, use Long.MAX_VALUE to have all matching entries removed
+     *        without regard to their age
+     * @return list of entries that were removed from the map
+     */
+    public List&lt;DirectoryEntry&gt; removeAllMatching(final String key, final long checkpoint) {
+<span class="fc" id="L229">        final List&lt;DirectoryEntry&gt; removed = new ArrayList&lt;&gt;();</span>
+
+<span class="fc bfc" id="L231" title="All 2 branches covered.">        for (final DirectoryEntryList list : values()) {</span>
+            // NB: cannot remove from DirectoryEntryList through iterator
+            // Need to mark and sweep
+<span class="fc bfc" id="L234" title="All 2 branches covered.">            for (int i = 0; i &lt; list.size(); i++) {</span>
+<span class="fc" id="L235">                final DirectoryEntry entry = list.get(i);</span>
+<span class="fc bfc" id="L236" title="All 4 branches covered.">                if (KeyManipulator.gmatch(entry.getKey(), key) &amp;&amp; entry.getAge() &lt; checkpoint) {</span>
+<span class="fc" id="L237">                    removed.add(entry);</span>
+                }
+            }
+<span class="fc" id="L240">        }</span>
+
+<span class="fc bfc" id="L242" title="All 2 branches covered.">        for (final DirectoryEntry d : removed) {</span>
+<span class="fc" id="L243">            removeEntry(d.getKey());</span>
+<span class="fc" id="L244">        }</span>
+
+<span class="fc" id="L246">        return removed;</span>
+    }
+
+    /**
+     * Find and remove all entries on a directory
+     * 
+     * @param key the key of the directory
+     * @return list of all entries removed
+     */
+    public List&lt;DirectoryEntry&gt; removeAllOnDirectory(final String key) {
+        // Wildcard the key so we can just use gmatch
+<span class="fc" id="L257">        final String wckey = KeyManipulator.getHostMatchKey(key);</span>
+<span class="fc" id="L258">        return removeAllMatching(wckey);</span>
+    }
+
+    /**
+     * Find and remove all entries on a directory
+     * 
+     * @param key the key of the directory
+     * @param checkpoint only remove entries older than this
+     * @return list of all entries removed
+     */
+    public List&lt;DirectoryEntry&gt; removeAllOnDirectory(final String key, final long checkpoint) {
+        // Wildcard the key so we can just use gmatch
+<span class="nc" id="L270">        final String wckey = KeyManipulator.getHostMatchKey(key);</span>
+<span class="nc" id="L271">        return removeAllMatching(wckey, checkpoint);</span>
+    }
+
+    /**
+     * Collect all entries that match the key returning them as a list
+     * 
+     * @param key the key that must be matched (can be wildcarded)
+     * @return list of entries that were matches, still live in the directory map
+     */
+    public List&lt;DirectoryEntry&gt; collectAllMatching(final String key) {
+<span class="fc" id="L281">        final List&lt;DirectoryEntry&gt; match = new ArrayList&lt;&gt;();</span>
+
+<span class="fc" id="L283">        final String dataId = KeyManipulator.getDataId(key);</span>
+<span class="pc bpc" id="L284" title="1 of 4 branches missed.">        if (dataId.contains(&quot;*&quot;) || dataId.contains(&quot;?&quot;)) {</span>
+<span class="fc bfc" id="L285" title="All 2 branches covered.">            for (final DirectoryEntryList list : values()) {</span>
+<span class="fc bfc" id="L286" title="All 2 branches covered.">                for (final DirectoryEntry entry : list) {</span>
+<span class="fc bfc" id="L287" title="All 2 branches covered.">                    if (KeyManipulator.gmatch(entry.getKey(), key)) {</span>
+<span class="fc" id="L288">                        match.add(entry);</span>
+                    }
+<span class="fc" id="L290">                }</span>
+<span class="fc" id="L291">            }</span>
+        } else {
+<span class="fc" id="L293">            final DirectoryEntryList list = this.get(dataId);</span>
+<span class="fc bfc" id="L294" title="All 2 branches covered.">            if (list != null) {</span>
+<span class="fc bfc" id="L295" title="All 2 branches covered.">                for (final DirectoryEntry entry : list) {</span>
+<span class="pc bpc" id="L296" title="1 of 2 branches missed.">                    if (KeyManipulator.gmatch(entry.getKey(), key)) {</span>
+<span class="fc" id="L297">                        match.add(entry);</span>
+                    }
+<span class="fc" id="L299">                }</span>
+            }
+        }
+<span class="fc" id="L302">        return match;</span>
+    }
+
+    /**
+     * Find all entries on a directory
+     * 
+     * @param key the key of the directory
+     * @return list of all entries matched, still live in directory map
+     */
+    public List&lt;DirectoryEntry&gt; collectAllOnDirectory(final String key) {
+        // Wildcard the key so we can just use gmatch
+<span class="fc" id="L313">        final String wckey = KeyManipulator.getHostMatchKey(key);</span>
+<span class="fc" id="L314">        return collectAllMatching(wckey);</span>
+    }
+
+    /**
+     * Count all entries that match the key
+     * 
+     * @param key the key that must be matched (can be wildcarded)
+     * @return count of entries that were matches
+     */
+    public int countAllMatching(final String key) {
+<span class="fc" id="L324">        int count = 0;</span>
+
+<span class="fc bfc" id="L326" title="All 2 branches covered.">        for (final DirectoryEntryList list : values()) {</span>
+<span class="fc bfc" id="L327" title="All 2 branches covered.">            for (DirectoryEntry entry : list) {</span>
+<span class="fc bfc" id="L328" title="All 2 branches covered.">                if (KeyManipulator.gmatch(entry.getKey(), key)) {</span>
+<span class="fc" id="L329">                    count++;</span>
+                }
+<span class="fc" id="L331">            }</span>
+<span class="fc" id="L332">        }</span>
+<span class="fc" id="L333">        return count;</span>
+    }
+
+    /**
+     * Count all entries on a directory
+     * 
+     * @param key the key of the directory
+     * @return count of all entries matched
+     */
+    public int countAllOnDirectory(final String key) {
+        // Wildcard the key so we can just use gmatch
+<span class="fc" id="L344">        final String wckey = KeyManipulator.getHostMatchKey(key);</span>
+<span class="fc" id="L345">        return countAllMatching(wckey);</span>
+    }
+
+    /**
+     * Merge new entries in our local entry map
+     *
+     * @param entryList the list of entries to merge
+     */
+    public void addEntries(@Nullable final List&lt;DirectoryEntry&gt; entryList) {
+<span class="pc bpc" id="L354" title="1 of 2 branches missed.">        if (entryList != null) {</span>
+<span class="fc bfc" id="L355" title="All 2 branches covered.">            for (final DirectoryEntry d : entryList) {</span>
+<span class="fc" id="L356">                addEntry(d);</span>
+<span class="fc" id="L357">            }</span>
+        }
+<span class="fc" id="L359">    }</span>
+
+    /**
+     * Merge new non-local peer entries into our local entry map.
+     * 
+     * @param that the new entries
+     */
+    public void addEntries(@Nullable final DirectoryEntryMap that) {
+<span class="pc bpc" id="L367" title="1 of 2 branches missed.">        if (that != null) {</span>
+<span class="fc bfc" id="L368" title="All 2 branches covered.">            for (final Map.Entry&lt;String, DirectoryEntryList&gt; entry : that.entrySet()) {</span>
+                // Optimized add since already grouped by same key
+<span class="fc" id="L370">                DirectoryEntryList list = this.get(entry.getKey());</span>
+<span class="fc bfc" id="L371" title="All 2 branches covered.">                if (list == null) {</span>
+<span class="fc" id="L372">                    list = new DirectoryEntryList();</span>
+<span class="fc" id="L373">                    put(entry.getKey(), list);</span>
+                }
+<span class="fc" id="L375">                list.addAll(entry.getValue());</span>
+<span class="fc" id="L376">            }</span>
+        }
+<span class="fc" id="L378">    }</span>
+
+    /**
+     * Change cost on matching entries
+     * 
+     * @param key the key to match
+     * @param increment cost increment
+     * @return List of string entry keys changed
+     */
+    public List&lt;String&gt; addCostToMatching(final String key, final int increment) {
+<span class="fc" id="L388">        final List&lt;DirectoryEntry&gt; list = collectAllMatching(key);</span>
+<span class="fc" id="L389">        final List&lt;String&gt; ret = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L390" title="All 2 branches covered.">        for (final DirectoryEntry e : list) {</span>
+<span class="fc" id="L391">            e.addCost(increment);</span>
+<span class="fc" id="L392">            ret.add(e.getFullKey());</span>
+<span class="fc" id="L393">        }</span>
+
+        // Put them back in order if something changed
+<span class="pc bpc" id="L396" title="1 of 2 branches missed.">        if (!ret.isEmpty()) {</span>
+<span class="fc" id="L397">            sort();</span>
+        }
+
+<span class="fc" id="L400">        return ret;</span>
+    }
+
+    /**
+     * Force a sort on all the directory entry lists due to some external factors
+     */
+    public void sort() {
+<span class="fc bfc" id="L407" title="All 2 branches covered.">        for (final DirectoryEntryList list : values()) {</span>
+<span class="fc" id="L408">            list.sort();</span>
+<span class="fc" id="L409">        }</span>
+<span class="fc" id="L410">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

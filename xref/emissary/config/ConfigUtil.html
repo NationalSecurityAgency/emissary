@@ -20,7 +20,7 @@
 <a class="jxr_linenumber" name="L12" href="#L12">12</a>  <strong class="jxr_keyword">import</strong> java.io.InputStream;
 <a class="jxr_linenumber" name="L13" href="#L13">13</a>  <strong class="jxr_keyword">import</strong> java.net.URL;
 <a class="jxr_linenumber" name="L14" href="#L14">14</a>  <strong class="jxr_keyword">import</strong> java.nio.file.Files;
-<a class="jxr_linenumber" name="L15" href="#L15">15</a>  <strong class="jxr_keyword">import</strong> java.nio.file.Paths;
+<a class="jxr_linenumber" name="L15" href="#L15">15</a>  <strong class="jxr_keyword">import</strong> java.nio.file.Path;
 <a class="jxr_linenumber" name="L16" href="#L16">16</a>  <strong class="jxr_keyword">import</strong> java.util.ArrayList;
 <a class="jxr_linenumber" name="L17" href="#L17">17</a>  <strong class="jxr_keyword">import</strong> java.util.Arrays;
 <a class="jxr_linenumber" name="L18" href="#L18">18</a>  <strong class="jxr_keyword">import</strong> java.util.Collections;
@@ -172,7 +172,7 @@
 <a class="jxr_linenumber" name="L164" href="#L164">164</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">final</strong> String dir : dirs) {
 <a class="jxr_linenumber" name="L165" href="#L165">165</a>             <strong class="jxr_keyword">final</strong> String dirNoTrailingSlash = removeTrailingSlash(dir);
 <a class="jxr_linenumber" name="L166" href="#L166">166</a>             <em class="jxr_comment">// only add directories that exist</em>
-<a class="jxr_linenumber" name="L167" href="#L167">167</a>             <strong class="jxr_keyword">if</strong> (Files.exists(Paths.get(dirNoTrailingSlash))) {
+<a class="jxr_linenumber" name="L167" href="#L167">167</a>             <strong class="jxr_keyword">if</strong> (Files.exists(Path.of(dirNoTrailingSlash))) {
 <a class="jxr_linenumber" name="L168" href="#L168">168</a>                 configDirs.add(dirNoTrailingSlash);
 <a class="jxr_linenumber" name="L169" href="#L169">169</a>             } <strong class="jxr_keyword">else</strong> {
 <a class="jxr_linenumber" name="L170" href="#L170">170</a>                 logger.warn(<span class="jxr_string">"Directory configured but didn't exist: {}"</span>, dirNoTrailingSlash);
@@ -224,7 +224,7 @@
 <a class="jxr_linenumber" name="L216" href="#L216">216</a> <em class="jxr_javadoccomment">     * If there is only one config dir, it just returned</em>
 <a class="jxr_linenumber" name="L217" href="#L217">217</a> <em class="jxr_javadoccomment">     */</em>
 <a class="jxr_linenumber" name="L218" href="#L218">218</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> String getFirstConfigDir() {
-<a class="jxr_linenumber" name="L219" href="#L219">219</a>         <strong class="jxr_keyword">return</strong> getConfigDirs().get(0);
+<a class="jxr_linenumber" name="L219" href="#L219">219</a>         <strong class="jxr_keyword">return</strong> getConfigDirs().getFirst();
 <a class="jxr_linenumber" name="L220" href="#L220">220</a>     }
 <a class="jxr_linenumber" name="L221" href="#L221">221</a> 
 <a class="jxr_linenumber" name="L222" href="#L222">222</a>     <em class="jxr_javadoccomment">/**</em>
@@ -242,7 +242,7 @@
 <a class="jxr_linenumber" name="L234" href="#L234">234</a>             <strong class="jxr_keyword">final</strong> List&lt;String&gt; candidates = <strong class="jxr_keyword">new</strong> ArrayList&lt;&gt;();
 <a class="jxr_linenumber" name="L235" href="#L235">235</a>             <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">final</strong> String dir : getConfigDirs()) {
 <a class="jxr_linenumber" name="L236" href="#L236">236</a>                 <strong class="jxr_keyword">final</strong> String fname = dir + <span class="jxr_string">"/"</span> + file;
-<a class="jxr_linenumber" name="L237" href="#L237">237</a>                 <strong class="jxr_keyword">if</strong> (Files.exists(Paths.get(fname))) {
+<a class="jxr_linenumber" name="L237" href="#L237">237</a>                 <strong class="jxr_keyword">if</strong> (Files.exists(Path.of(fname))) {
 <a class="jxr_linenumber" name="L238" href="#L238">238</a>                     candidates.add(fname);
 <a class="jxr_linenumber" name="L239" href="#L239">239</a>                 }
 <a class="jxr_linenumber" name="L240" href="#L240">240</a>             }
@@ -252,8 +252,8 @@
 <a class="jxr_linenumber" name="L244" href="#L244">244</a>             } <strong class="jxr_keyword">else</strong> <strong class="jxr_keyword">if</strong> (candidates.size() &gt; 1) {
 <a class="jxr_linenumber" name="L245" href="#L245">245</a>                 logger.error(<span class="jxr_string">"Multiple files found in the configured directories: {}, returning the first."</span>, file);
 <a class="jxr_linenumber" name="L246" href="#L246">246</a>             }
-<a class="jxr_linenumber" name="L247" href="#L247">247</a>             logger.trace(<span class="jxr_string">"Returning {}"</span>, candidates.get(0));
-<a class="jxr_linenumber" name="L248" href="#L248">248</a>             <strong class="jxr_keyword">return</strong> candidates.get(0);
+<a class="jxr_linenumber" name="L247" href="#L247">247</a>             logger.trace(<span class="jxr_string">"Returning {}"</span>, candidates.getFirst());
+<a class="jxr_linenumber" name="L248" href="#L248">248</a>             <strong class="jxr_keyword">return</strong> candidates.getFirst();
 <a class="jxr_linenumber" name="L249" href="#L249">249</a>         } <strong class="jxr_keyword">else</strong> { <em class="jxr_comment">// much more efficient to do this, no file check each time</em>
 <a class="jxr_linenumber" name="L250" href="#L250">250</a>             <strong class="jxr_keyword">final</strong> String cfgFile = getFirstConfigDir() + <span class="jxr_string">"/"</span> + file;
 <a class="jxr_linenumber" name="L251" href="#L251">251</a>             logger.trace(<span class="jxr_string">"Returning {}"</span>, cfgFile);
@@ -315,7 +315,7 @@
 <a class="jxr_linenumber" name="L307" href="#L307">307</a>     @Deprecated
 <a class="jxr_linenumber" name="L308" href="#L308">308</a>     @SuppressWarnings(<span class="jxr_string">"AvoidObjectArrays"</span>)
 <a class="jxr_linenumber" name="L309" href="#L309">309</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <a name="Configurator" href="../../emissary/config/Configurator.html#Configurator">Configurator</a> getConfigInfo(<strong class="jxr_keyword">final</strong> String[] preferences) <strong class="jxr_keyword">throws</strong> IOException {
-<a class="jxr_linenumber" name="L310" href="#L310">310</a>         <strong class="jxr_keyword">return</strong> getConfigInfo(Arrays.asList(preferences));
+<a class="jxr_linenumber" name="L310" href="#L310">310</a>         <strong class="jxr_keyword">return</strong> getConfigInfo(List.of(preferences));
 <a class="jxr_linenumber" name="L311" href="#L311">311</a>     }
 <a class="jxr_linenumber" name="L312" href="#L312">312</a> 
 <a class="jxr_linenumber" name="L313" href="#L313">313</a>     <em class="jxr_javadoccomment">/**</em>
@@ -460,13 +460,13 @@
 <a class="jxr_linenumber" name="L452" href="#L452">452</a> <em class="jxr_javadoccomment">     */</em>
 <a class="jxr_linenumber" name="L453" href="#L453">453</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> List&lt;String&gt; toResourceName(<strong class="jxr_keyword">final</strong> String name) {
 <a class="jxr_linenumber" name="L454" href="#L454">454</a>         String r = name.replace('.', '/');
-<a class="jxr_linenumber" name="L455" href="#L455">455</a>         <strong class="jxr_keyword">if</strong> (r.toUpperCase(Locale.getDefault()).endsWith(<span class="jxr_string">"/CFG"</span>)) {
+<a class="jxr_linenumber" name="L455" href="#L455">455</a>         <strong class="jxr_keyword">if</strong> (r.toUpperCase(Locale.ROOT).endsWith(<span class="jxr_string">"/CFG"</span>)) {
 <a class="jxr_linenumber" name="L456" href="#L456">456</a>             r = r.substring(0, r.length() - CONFIG_FILE_ENDING.length()) + CONFIG_FILE_ENDING;
-<a class="jxr_linenumber" name="L457" href="#L457">457</a>         } <strong class="jxr_keyword">else</strong> <strong class="jxr_keyword">if</strong> (r.toUpperCase(Locale.getDefault()).endsWith(<span class="jxr_string">"/XML"</span>)) {
+<a class="jxr_linenumber" name="L457" href="#L457">457</a>         } <strong class="jxr_keyword">else</strong> <strong class="jxr_keyword">if</strong> (r.toUpperCase(Locale.ROOT).endsWith(<span class="jxr_string">"/XML"</span>)) {
 <a class="jxr_linenumber" name="L458" href="#L458">458</a>             r = r.substring(0, r.length() - XML_FILE_ENDING.length()) + XML_FILE_ENDING;
-<a class="jxr_linenumber" name="L459" href="#L459">459</a>         } <strong class="jxr_keyword">else</strong> <strong class="jxr_keyword">if</strong> (r.toUpperCase(Locale.getDefault()).endsWith(<span class="jxr_string">"/PROPERTIES"</span>)) {
+<a class="jxr_linenumber" name="L459" href="#L459">459</a>         } <strong class="jxr_keyword">else</strong> <strong class="jxr_keyword">if</strong> (r.toUpperCase(Locale.ROOT).endsWith(<span class="jxr_string">"/PROPERTIES"</span>)) {
 <a class="jxr_linenumber" name="L460" href="#L460">460</a>             r = r.substring(0, r.length() - PROP_FILE_ENDING.length()) + PROP_FILE_ENDING;
-<a class="jxr_linenumber" name="L461" href="#L461">461</a>         } <strong class="jxr_keyword">else</strong> <strong class="jxr_keyword">if</strong> (r.toUpperCase(Locale.getDefault()).endsWith(<span class="jxr_string">"/JS"</span>)) {
+<a class="jxr_linenumber" name="L461" href="#L461">461</a>         } <strong class="jxr_keyword">else</strong> <strong class="jxr_keyword">if</strong> (r.toUpperCase(Locale.ROOT).endsWith(<span class="jxr_string">"/JS"</span>)) {
 <a class="jxr_linenumber" name="L462" href="#L462">462</a>             r = r.substring(0, r.length() - JS_FILE_ENDING.length()) + JS_FILE_ENDING;
 <a class="jxr_linenumber" name="L463" href="#L463">463</a>         }
 <a class="jxr_linenumber" name="L464" href="#L464">464</a>         <strong class="jxr_keyword">final</strong> List&lt;String&gt; prefs = <strong class="jxr_keyword">new</strong> ArrayList&lt;&gt;();
@@ -553,7 +553,7 @@
 <a class="jxr_linenumber" name="L545" href="#L545">545</a>         <em class="jxr_comment">// Add config.dir part if not already absolute</em>
 <a class="jxr_linenumber" name="L546" href="#L546">546</a>         <strong class="jxr_keyword">final</strong> String filename = f.startsWith(<span class="jxr_string">"/"</span>) ? f : getConfigFile(f);
 <a class="jxr_linenumber" name="L547" href="#L547">547</a> 
-<a class="jxr_linenumber" name="L548" href="#L548">548</a>         <strong class="jxr_keyword">return</strong> Files.newInputStream(Paths.get(filename));
+<a class="jxr_linenumber" name="L548" href="#L548">548</a>         <strong class="jxr_keyword">return</strong> Files.newInputStream(Path.of(filename));
 <a class="jxr_linenumber" name="L549" href="#L549">549</a>     }
 <a class="jxr_linenumber" name="L550" href="#L550">550</a> 
 <a class="jxr_linenumber" name="L551" href="#L551">551</a>     <em class="jxr_javadoccomment">/**</em>
@@ -576,7 +576,7 @@
 <a class="jxr_linenumber" name="L568" href="#L568">568</a>             <em class="jxr_comment">// sort the files, to put emissary.admin.ClassNameInventory.cfg before emissary.admin.ClassNameInventory-blah.cfg</em>
 <a class="jxr_linenumber" name="L569" href="#L569">569</a>             <strong class="jxr_keyword">if</strong> (files != <strong class="jxr_keyword">null</strong>) {
 <a class="jxr_linenumber" name="L570" href="#L570">570</a>                 Arrays.sort(files);
-<a class="jxr_linenumber" name="L571" href="#L571">571</a>                 classNameInventory.addAll(Arrays.asList(files));
+<a class="jxr_linenumber" name="L571" href="#L571">571</a>                 classNameInventory.addAll(List.of(files));
 <a class="jxr_linenumber" name="L572" href="#L572">572</a>             }
 <a class="jxr_linenumber" name="L573" href="#L573">573</a>         }
 <a class="jxr_linenumber" name="L574" href="#L574">574</a>         <em class="jxr_comment">// check to make sure we have at least one</em>
@@ -593,7 +593,7 @@
 <a class="jxr_linenumber" name="L585" href="#L585">585</a>             }
 <a class="jxr_linenumber" name="L586" href="#L586">586</a>             <strong class="jxr_keyword">if</strong> (<strong class="jxr_keyword">null</strong> != configFlavors) {
 <a class="jxr_linenumber" name="L587" href="#L587">587</a>                 <strong class="jxr_keyword">final</strong> String cfgFlavor = getFlavorsFromCfgFile(f);
-<a class="jxr_linenumber" name="L588" href="#L588">588</a>                 <strong class="jxr_keyword">if</strong> (configFlavors.equals(cfgFlavor) || Arrays.asList(configFlavors.split(<span class="jxr_string">","</span>)).contains(cfgFlavor)) {
+<a class="jxr_linenumber" name="L588" href="#L588">588</a>                 <strong class="jxr_keyword">if</strong> (configFlavors.equals(cfgFlavor) || List.of(configFlavors.split(<span class="jxr_string">","</span>)).contains(cfgFlavor)) {
 <a class="jxr_linenumber" name="L589" href="#L589">589</a>                     logger.warn(<span class="jxr_string">"Config file {} appeared to be flavored with {}."</span>, f.getName(), cfgFlavor);
 <a class="jxr_linenumber" name="L590" href="#L590">590</a>                 }
 <a class="jxr_linenumber" name="L591" href="#L591">591</a>             }
@@ -602,16 +602,16 @@
 <a class="jxr_linenumber" name="L594" href="#L594">594</a>             } <strong class="jxr_keyword">else</strong> {
 <a class="jxr_linenumber" name="L595" href="#L595">595</a>                 <strong class="jxr_keyword">final</strong> Set&lt;String&gt; existingKeys = scg.entryKeys();
 <a class="jxr_linenumber" name="L596" href="#L596">596</a>                 <strong class="jxr_keyword">final</strong> <a name="Configurator" href="../../emissary/config/Configurator.html#Configurator">Configurator</a> scgToMerge = <strong class="jxr_keyword">new</strong> <a name="ServiceConfigGuide" href="../../emissary/config/ServiceConfigGuide.html#ServiceConfigGuide">ServiceConfigGuide</a>(Files.newInputStream(f.toPath()), <span class="jxr_string">"ClassNameInventory"</span>);
-<a class="jxr_linenumber" name="L597" href="#L597">597</a>                 <strong class="jxr_keyword">boolean</strong> noErrorsForFile = <strong class="jxr_keyword">true</strong>;
+<a class="jxr_linenumber" name="L597" href="#L597">597</a>                 <strong class="jxr_keyword">boolean</strong> hasErrorsForFile = false;
 <a class="jxr_linenumber" name="L598" href="#L598">598</a>                 <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">final</strong> String key : scgToMerge.entryKeys()) {
 <a class="jxr_linenumber" name="L599" href="#L599">599</a>                     <strong class="jxr_keyword">if</strong> (existingKeys.contains(key)) {
 <a class="jxr_linenumber" name="L600" href="#L600">600</a>                         logger.error(<span class="jxr_string">"Tried to overwrite existing key from ClassNameInventory:{} in {}"</span>, key, f.getAbsolutePath());
-<a class="jxr_linenumber" name="L601" href="#L601">601</a>                         noErrorsForFile = false;
+<a class="jxr_linenumber" name="L601" href="#L601">601</a>                         hasErrorsForFile = <strong class="jxr_keyword">true</strong>;
 <a class="jxr_linenumber" name="L602" href="#L602">602</a>                         <em class="jxr_comment">// System.exit(43); // this is swallowed in JettyServer in jetty 6</em>
 <a class="jxr_linenumber" name="L603" href="#L603">603</a>                     }
 <a class="jxr_linenumber" name="L604" href="#L604">604</a>                 }
 <a class="jxr_linenumber" name="L605" href="#L605">605</a>                 <em class="jxr_comment">// only merge if there are no errors</em>
-<a class="jxr_linenumber" name="L606" href="#L606">606</a>                 <strong class="jxr_keyword">if</strong> (noErrorsForFile) {
+<a class="jxr_linenumber" name="L606" href="#L606">606</a>                 <strong class="jxr_keyword">if</strong> (!hasErrorsForFile) {
 <a class="jxr_linenumber" name="L607" href="#L607">607</a>                     scg.merge(scgToMerge);
 <a class="jxr_linenumber" name="L608" href="#L608">608</a>                 }
 <a class="jxr_linenumber" name="L609" href="#L609">609</a>             }

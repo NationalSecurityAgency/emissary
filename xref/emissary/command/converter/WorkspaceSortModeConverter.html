@@ -25,30 +25,30 @@
 <a class="jxr_linenumber" name="L17" href="#L17">17</a>  
 <a class="jxr_linenumber" name="L18" href="#L18">18</a>      @Override
 <a class="jxr_linenumber" name="L19" href="#L19">19</a>      <strong class="jxr_keyword">public</strong> Comparator&lt;WorkBundle&gt; convert(String value) {
-<a class="jxr_linenumber" name="L20" href="#L20">20</a>          Comparator&lt;WorkBundle&gt; outbound = <strong class="jxr_keyword">null</strong>;
-<a class="jxr_linenumber" name="L21" href="#L21">21</a>          <strong class="jxr_keyword">switch</strong> (value) {
-<a class="jxr_linenumber" name="L22" href="#L22">22</a>              <strong class="jxr_keyword">case</strong> YOUNGEST_FIRST:
-<a class="jxr_linenumber" name="L23" href="#L23">23</a>                  <em class="jxr_comment">// The 11 is just the default initial capacity copied over in this case</em>
-<a class="jxr_linenumber" name="L24" href="#L24">24</a>                  <em class="jxr_comment">// where the caller askes for a particular sort order in the queue</em>
-<a class="jxr_linenumber" name="L25" href="#L25">25</a>                  outbound = <strong class="jxr_keyword">new</strong> YoungestFirstComparator();
-<a class="jxr_linenumber" name="L26" href="#L26">26</a>                  LOG.info(<span class="jxr_string">"Using youngest first feeder queue"</span>);
-<a class="jxr_linenumber" name="L27" href="#L27">27</a>                  <strong class="jxr_keyword">break</strong>;
-<a class="jxr_linenumber" name="L28" href="#L28">28</a>              <strong class="jxr_keyword">case</strong> OLDEST_FIRST:
-<a class="jxr_linenumber" name="L29" href="#L29">29</a>                  outbound = <strong class="jxr_keyword">new</strong> OldestFirstComparator();
-<a class="jxr_linenumber" name="L30" href="#L30">30</a>                  LOG.info(<span class="jxr_string">"Using oldest first feeder queue"</span>);
-<a class="jxr_linenumber" name="L31" href="#L31">31</a>                  <strong class="jxr_keyword">break</strong>;
-<a class="jxr_linenumber" name="L32" href="#L32">32</a>              <strong class="jxr_keyword">case</strong> SMALLEST_FIRST:
-<a class="jxr_linenumber" name="L33" href="#L33">33</a>                  outbound = <strong class="jxr_keyword">new</strong> SmallestFirstComparator();
-<a class="jxr_linenumber" name="L34" href="#L34">34</a>                  LOG.info(<span class="jxr_string">"Using smallest first feeder queue"</span>);
-<a class="jxr_linenumber" name="L35" href="#L35">35</a>                  <strong class="jxr_keyword">break</strong>;
-<a class="jxr_linenumber" name="L36" href="#L36">36</a>              <strong class="jxr_keyword">case</strong> LARGEST_FIRST:
-<a class="jxr_linenumber" name="L37" href="#L37">37</a>                  outbound = <strong class="jxr_keyword">new</strong> LargestFirstComparator();
-<a class="jxr_linenumber" name="L38" href="#L38">38</a>                  LOG.info(<span class="jxr_string">"Using largest first feeder queue"</span>);
-<a class="jxr_linenumber" name="L39" href="#L39">39</a>                  <strong class="jxr_keyword">break</strong>;
-<a class="jxr_linenumber" name="L40" href="#L40">40</a>              <strong class="jxr_keyword">default</strong>:
-<a class="jxr_linenumber" name="L41" href="#L41">41</a>                  LOG.warn(<span class="jxr_string">"Unknown sort order. Using priority-based sort (if priorities are specified in the directory names)"</span>);
-<a class="jxr_linenumber" name="L42" href="#L42">42</a>                  <strong class="jxr_keyword">break</strong>;
-<a class="jxr_linenumber" name="L43" href="#L43">43</a>          }
+<a class="jxr_linenumber" name="L20" href="#L20">20</a>          <strong class="jxr_keyword">final</strong> Comparator&lt;WorkBundle&gt; outbound = <strong class="jxr_keyword">switch</strong> (value) {
+<a class="jxr_linenumber" name="L21" href="#L21">21</a>              <strong class="jxr_keyword">case</strong> YOUNGEST_FIRST -&gt; {
+<a class="jxr_linenumber" name="L22" href="#L22">22</a>                  <em class="jxr_comment">// The 11 is just the default initial capacity copied over in this case</em>
+<a class="jxr_linenumber" name="L23" href="#L23">23</a>                  <em class="jxr_comment">// where the caller askes for a particular sort order in the queue</em>
+<a class="jxr_linenumber" name="L24" href="#L24">24</a>                  LOG.info(<span class="jxr_string">"Using youngest first feeder queue"</span>);
+<a class="jxr_linenumber" name="L25" href="#L25">25</a>                  yield <strong class="jxr_keyword">new</strong> YoungestFirstComparator();
+<a class="jxr_linenumber" name="L26" href="#L26">26</a>              }
+<a class="jxr_linenumber" name="L27" href="#L27">27</a>              <strong class="jxr_keyword">case</strong> OLDEST_FIRST -&gt; {
+<a class="jxr_linenumber" name="L28" href="#L28">28</a>                  LOG.info(<span class="jxr_string">"Using oldest first feeder queue"</span>);
+<a class="jxr_linenumber" name="L29" href="#L29">29</a>                  yield <strong class="jxr_keyword">new</strong> OldestFirstComparator();
+<a class="jxr_linenumber" name="L30" href="#L30">30</a>              }
+<a class="jxr_linenumber" name="L31" href="#L31">31</a>              <strong class="jxr_keyword">case</strong> SMALLEST_FIRST -&gt; {
+<a class="jxr_linenumber" name="L32" href="#L32">32</a>                  LOG.info(<span class="jxr_string">"Using smallest first feeder queue"</span>);
+<a class="jxr_linenumber" name="L33" href="#L33">33</a>                  yield <strong class="jxr_keyword">new</strong> SmallestFirstComparator();
+<a class="jxr_linenumber" name="L34" href="#L34">34</a>              }
+<a class="jxr_linenumber" name="L35" href="#L35">35</a>              <strong class="jxr_keyword">case</strong> LARGEST_FIRST -&gt; {
+<a class="jxr_linenumber" name="L36" href="#L36">36</a>                  LOG.info(<span class="jxr_string">"Using largest first feeder queue"</span>);
+<a class="jxr_linenumber" name="L37" href="#L37">37</a>                  yield <strong class="jxr_keyword">new</strong> LargestFirstComparator();
+<a class="jxr_linenumber" name="L38" href="#L38">38</a>              }
+<a class="jxr_linenumber" name="L39" href="#L39">39</a>              <strong class="jxr_keyword">default</strong> -&gt; {
+<a class="jxr_linenumber" name="L40" href="#L40">40</a>                  LOG.warn(<span class="jxr_string">"Unknown sort order. Using priority-based sort (if priorities are specified in the directory names)"</span>);
+<a class="jxr_linenumber" name="L41" href="#L41">41</a>                  yield <strong class="jxr_keyword">null</strong>;
+<a class="jxr_linenumber" name="L42" href="#L42">42</a>              }
+<a class="jxr_linenumber" name="L43" href="#L43">43</a>          };
 <a class="jxr_linenumber" name="L44" href="#L44">44</a>          <strong class="jxr_keyword">return</strong> outbound;
 <a class="jxr_linenumber" name="L45" href="#L45">45</a>      }
 <a class="jxr_linenumber" name="L46" href="#L46">46</a>  

@@ -1,0 +1,654 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>HDMobileAgent.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Emissary</a> &gt; <a href="index.source.html" class="el_package">emissary.core</a> &gt; <span class="el_source">HDMobileAgent.java</span></div><h1>HDMobileAgent.java</h1><pre class="source lang-java linenums">package emissary.core;
+
+import emissary.directory.DirectoryEntry;
+import emissary.directory.KeyManipulator;
+import emissary.log.MDCConstants;
+import emissary.place.EmptyFormPlace;
+import emissary.place.IServiceProviderPlace;
+
+import jakarta.annotation.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
+
+import java.io.Serial;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * This mobile agent carries around an ArrayList of payload that can be added onto instead of sprouting. The agent is
+ * responsible for getting all payloads on the list processed to completion before going idle
+ */
+public class HDMobileAgent extends MobileAgent {
+
+    // Our logger, shadow the superclass for our own name in the log
+<span class="fc" id="L29">    protected static final Logger logger = LoggerFactory.getLogger(HDMobileAgent.class);</span>
+
+    // Serializability
+    @Serial
+    static final long serialVersionUID = 786319119844306571L;
+
+    // What we carry around with us
+<span class="fc" id="L36">    protected List&lt;IBaseDataObject&gt; payloadList = Collections.synchronizedList(new ArrayList&lt;&gt;());</span>
+
+    /**
+     * Still have the uncaught exception handler but not really in a true ThreadGroup
+     */
+    public HDMobileAgent() {
+<span class="fc" id="L42">        super();</span>
+<span class="fc" id="L43">    }</span>
+
+    /**
+     * Constructor for the factory, a reusable HD Agent
+     */
+    public HDMobileAgent(final ThreadGroup threadGroup, final String threadName) {
+<span class="fc" id="L49">        super(threadGroup, threadName);</span>
+<span class="fc" id="L50">        logger.debug(&quot;Constructed HD agent {}&quot;, threadName);</span>
+<span class="fc" id="L51">    }</span>
+
+    /**
+     * Override getPayload to just return the first on list or null
+     */
+    @Override
+    public synchronized IBaseDataObject getPayload() {
+<span class="fc" id="L58">        return getPayload(0);</span>
+    }
+
+    /**
+     * New method to get a payload from the list
+     * 
+     * @param num the specified payload
+     */
+    @Nullable
+    public synchronized IBaseDataObject getPayload(final int num) {
+<span class="pc bpc" id="L68" title="2 of 4 branches missed.">        if (this.payloadList == null || this.payloadList.size() &lt;= num) {</span>
+<span class="nc" id="L69">            return null;</span>
+        }
+<span class="fc" id="L71">        return this.payloadList.get(num);</span>
+    }
+
+    /**
+     * Add payload to the list, warn if not empty
+     * 
+     * @param p the payload, clear list if null to retain previous behavior
+     */
+    @Override
+    protected synchronized void setPayload(@Nullable final IBaseDataObject p) {
+<span class="pc bpc" id="L81" title="1 of 2 branches missed.">        if (p == null) {</span>
+<span class="fc" id="L82">            this.payloadList.clear();</span>
+<span class="fc" id="L83">            super.setPayload(null);</span>
+<span class="fc" id="L84">            return;</span>
+        }
+
+<span class="nc bnc" id="L87" title="All 2 branches missed.">        if (payloadCount() != 0) {</span>
+<span class="nc" id="L88">            logger.warn(&quot;Unanticipated call to psetPayload when payloadList is not empty.&quot;);</span>
+        }
+<span class="nc" id="L90">        addPayload(p);</span>
+<span class="nc" id="L91">    }</span>
+
+    /**
+     * Add a new payload (i.e. instead of sprouting a new agent for it)
+     * 
+     * @param p the new payload
+     * @return true
+     */
+    public synchronized boolean addPayload(final IBaseDataObject p) {
+<span class="fc" id="L100">        backfillTld(Collections.singleton(p));</span>
+<span class="fc" id="L101">        return this.payloadList.add(p);</span>
+    }
+
+    /**
+     * Add a collection of new payload objects
+     * 
+     * @param c the collection to add
+     * @return true
+     */
+    public synchronized boolean addPayload(final Collection&lt;IBaseDataObject&gt; c) {
+<span class="fc" id="L111">        backfillTld(c);</span>
+<span class="fc" id="L112">        return this.payloadList.addAll(c);</span>
+    }
+
+    private void backfillTld(final Collection&lt;IBaseDataObject&gt; incoming) {
+<span class="fc" id="L116">        IBaseDataObject root = findFamilyRoot(this.payloadList);</span>
+<span class="fc bfc" id="L117" title="All 2 branches covered.">        if (root == null) {</span>
+<span class="fc" id="L118">            root = findFamilyRoot(incoming);</span>
+        }
+<span class="pc bpc" id="L120" title="1 of 2 branches missed.">        if (root == null) {</span>
+<span class="nc" id="L121">            return;</span>
+        }
+<span class="fc bfc" id="L123" title="All 2 branches covered.">        for (final IBaseDataObject member : incoming) {</span>
+<span class="pc bpc" id="L124" title="1 of 6 branches missed.">            if (member != null &amp;&amp; member.getTld() == null &amp;&amp; member.shortName().contains(Family.SEP)) {</span>
+<span class="fc" id="L125">                member.setTld(root);</span>
+            }
+<span class="fc" id="L127">        }</span>
+<span class="fc" id="L128">    }</span>
+
+    @Nullable
+    private static IBaseDataObject findFamilyRoot(final Collection&lt;IBaseDataObject&gt; family) {
+<span class="fc bfc" id="L132" title="All 2 branches covered.">        for (final IBaseDataObject member : family) {</span>
+<span class="pc bpc" id="L133" title="1 of 4 branches missed.">            if (member != null &amp;&amp; !member.shortName().contains(Family.SEP)) {</span>
+<span class="fc" id="L134">                return member;</span>
+            }
+<span class="fc" id="L136">        }</span>
+<span class="fc" id="L137">        return null;</span>
+    }
+
+    /**
+     * Get number of payload objects on list
+     */
+    @Override
+    public synchronized int payloadCount() {
+<span class="fc" id="L145">        return this.payloadList.size();</span>
+    }
+
+    /**
+     * Clear the payloadList and all other state info
+     */
+    @Override
+    protected synchronized void clear() {
+<span class="fc" id="L153">        super.clear();</span>
+<span class="fc" id="L154">        this.payloadList.clear();</span>
+<span class="fc" id="L155">    }</span>
+
+    /**
+     * The arrive method that takes in a list of payloads arriving on the new machine
+     * 
+     * @param payload the real payload, exisitng if any will be cleared
+     * @param arrivalPlace the place we start at
+     * @param moveErrorCount state transfer from sending agent
+     * @param queuedItineraryItems state transfer from sending agent
+     */
+    @Override
+    @SuppressWarnings(&quot;unchecked&quot;)
+    public synchronized void arrive(final Object payload, final IServiceProviderPlace arrivalPlace, final int moveErrorCount,
+            final List&lt;DirectoryEntry&gt; queuedItineraryItems) throws Exception {
+
+<span class="fc" id="L170">        logger.debug(&quot;Arrived at {}&quot;, arrivalPlace.toString());</span>
+
+<span class="fc" id="L172">        clear();</span>
+<span class="fc" id="L173">        moveErrorsOccurred = moveErrorCount;</span>
+<span class="fc" id="L174">        nextKeyQueue.addAll(queuedItineraryItems);</span>
+
+<span class="pc bpc" id="L176" title="1 of 2 branches missed.">        if (payload instanceof IBaseDataObject) {</span>
+<span class="nc" id="L177">            go(payload, arrivalPlace, true);</span>
+<span class="pc bpc" id="L178" title="1 of 2 branches missed.">        } else if (payload instanceof Collection) {</span>
+<span class="fc" id="L179">            addPayload((Collection&lt;IBaseDataObject&gt;) payload);</span>
+<span class="fc" id="L180">            setAgentId(getPayload().shortName());</span>
+<span class="fc" id="L181">            go(null, arrivalPlace, true);</span>
+        } else {
+<span class="nc" id="L183">            throw new Exception(&quot;Illegal payload sent to HDMobileAgent, cannot handle &quot; + payload.getClass().getName());</span>
+        }
+<span class="fc" id="L185">    }</span>
+
+    @Override
+    // The cast to Collection&lt;IBaseDataObject&gt; is safe here since the Collection branch was validated above
+    @SuppressWarnings(&quot;unchecked&quot;)
+    public synchronized void go(final Object payload, final IServiceProviderPlace arrivalPlace) {
+<span class="nc bnc" id="L191" title="All 2 branches missed.">        if (payload instanceof IBaseDataObject) {</span>
+<span class="nc" id="L192">            super.go(payload, arrivalPlace);</span>
+<span class="nc bnc" id="L193" title="All 2 branches missed.">        } else if (payload instanceof Collection) {</span>
+<span class="nc" id="L194">            addPayload((Collection&lt;IBaseDataObject&gt;) payload);</span>
+<span class="nc" id="L195">            setAgentId(getPayload().shortName());</span>
+<span class="nc" id="L196">            go(null, arrivalPlace, false);</span>
+        } else {
+<span class="nc" id="L198">            logger.error(&quot;Illegal payload sent to HDMobileAgent, cannot handle {}&quot;, payload.getClass().getName());</span>
+        }
+<span class="nc" id="L200">    }</span>
+
+    /**
+     * The main control loop to determine and go through an itinerary Since we have a list of payload object that can
+     * potentially grow at every place we visit, we need to iterate over them until we get done but we cannot use a normal
+     * iterator which will throw an exception if the underlying collection mutates while iterating. So we make the selection
+     * of the first payload that needs work, find the place for it, process all other payloads that have the same form and
+     * lastPlace, then move on.
+     */
+    @Override
+    protected void agentControl(final IServiceProviderPlace currentPlaceArg) {
+<span class="fc" id="L211">        DirectoryEntry newEntry = currentPlaceArg.getDirectoryEntry();</span>
+<span class="fc" id="L212">        logger.debug(&quot;In agentControlHD {} for {}&quot;, currentPlaceArg, agentId);</span>
+
+        // Set into the super classes payload member...
+<span class="fc" id="L215">        IBaseDataObject mypayload = getPayload();</span>
+
+        // Go until all the payloads disappear or get done
+<span class="fc" id="L218">        IServiceProviderPlace currentPlace = currentPlaceArg;</span>
+<span class="fc" id="L219">        int loopCount = 0;</span>
+<span class="fc" id="L220">        boolean nextKeyRecorded = true;</span>
+<span class="fc" id="L221">        boolean controlError = false;</span>
+
+<span class="pc bpc" id="L223" title="3 of 6 branches missed.">        while (currentPlace != null &amp;&amp; newEntry != null &amp;&amp; mypayload != null) {</span>
+            // One based loop counter
+<span class="fc" id="L225">            loopCount++;</span>
+
+            // Remember the payload's form and last place before
+            // doing the processing
+<span class="fc" id="L229">            final String primaryCurrentForm = mypayload.currentForm();</span>
+<span class="fc" id="L230">            final DirectoryEntry primaryLastEntry = mypayload.getLastPlaceVisited();</span>
+
+<span class="pc bpc" id="L232" title="1 of 2 branches missed.">            if (logger.isDebugEnabled()) {</span>
+<span class="nc" id="L233">                logger.debug(&quot;Starting control loop for {}, currentPlace={}, newEntry= {}, loopCount={}&quot;, mypayload.shortName(),</span>
+<span class="nc" id="L234">                        currentPlace.getKey(), newEntry.getFullKey(), loopCount);</span>
+            }
+
+            // First time in, we just have the pickup place where we started
+            // our mission. We dont process there, just use it to call through
+            // to the directory, so skip the processing if this is true
+<span class="pc bpc" id="L240" title="3 of 6 branches missed.">            if ((loopCount &gt; 1 || getProcessFirstPlace()) &amp;&amp; !controlError) {</span>
+                // If we are at IO phase, add them all since the deferrals
+                // below should make everyone ready to drop off at the same time
+<span class="pc bpc" id="L243" title="1 of 2 branches missed.">                if (&quot;IO&quot;.equals(currentPlace.getDirectoryEntry().getServiceType())) {</span>
+                    // Drop off doesn't sprout so ignore return value
+<span class="nc bnc" id="L245" title="All 2 branches missed.">                    if (!nextKeyRecorded) {</span>
+<span class="nc" id="L246">                        logger.debug(&quot;Recording history drop off case&quot;);</span>
+<span class="nc" id="L247">                        recordHistory(newEntry, this.payloadList);</span>
+<span class="nc" id="L248">                        nextKeyRecorded = true;</span>
+                    }
+<span class="nc" id="L250">                    atPlaceHD(currentPlace, this.payloadList);</span>
+                } else {
+                    // Add the primary payload object to a list
+<span class="fc" id="L253">                    final List&lt;IBaseDataObject&gt; toBeProcessed = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L254">                    toBeProcessed.add(mypayload);</span>
+
+                    // Add any other payload that has the same current form
+                    // and last place visited as this one while we are here...
+<span class="fc bfc" id="L258" title="All 2 branches covered.">                    for (final IBaseDataObject slug : this.payloadList) {</span>
+<span class="fc" id="L259">                        final DirectoryEntry slugLastPlaceVisited = slug.getLastPlaceVisited();</span>
+
+<span class="fc bfc" id="L261" title="All 2 branches covered.">                        if (!slug.equals(mypayload)</span>
+<span class="pc bpc" id="L262" title="9 of 10 branches missed.">                                &amp;&amp; slug.searchCurrentForm(primaryCurrentForm) &gt; -1</span>
+                                &amp;&amp; ((primaryLastEntry == null &amp;&amp; slugLastPlaceVisited == null) || (primaryLastEntry != null
+<span class="nc bnc" id="L264" title="All 2 branches missed.">                                        &amp;&amp; slugLastPlaceVisited != null &amp;&amp; slugLastPlaceVisited.getKey().equals(primaryLastEntry.getKey())))) {</span>
+                            // We don't need to call getNextKey but do
+                            // need to simulate this side effect of it...
+<span class="nc" id="L267">                            slug.pullFormToTop(primaryCurrentForm);</span>
+
+<span class="nc" id="L269">                            toBeProcessed.add(slug);</span>
+
+<span class="nc bnc" id="L271" title="All 2 branches missed.">                            if (logger.isDebugEnabled()) {</span>
+<span class="nc" id="L272">                                logger.debug(&quot;Adding slug {} with key {} to ride with {} having key {} current form {}&quot;, slug.shortName(),</span>
+<span class="nc bnc" id="L273" title="All 2 branches missed.">                                        slugLastPlaceVisited == null ? &quot;null&quot; : slugLastPlaceVisited.getKey(), mypayload.shortName(),</span>
+<span class="nc bnc" id="L274" title="All 2 branches missed.">                                        primaryLastEntry == null ? &quot;null&quot; : primaryLastEntry.getKey(), primaryCurrentForm);</span>
+                            }
+                        }
+<span class="fc" id="L277">                    }</span>
+
+                    // Process everything on the list
+<span class="pc bpc" id="L280" title="1 of 2 branches missed.">                    if (!nextKeyRecorded) {</span>
+<span class="nc bnc" id="L281" title="All 4 branches missed.">                        if (loopCount == 1 &amp;&amp; !getProcessFirstPlace()) {</span>
+                            // ArrivalPlace for MobileAgent.send()
+<span class="nc" id="L283">                            logger.debug(&quot;Recording history two normal loop-1 case&quot;);</span>
+<span class="nc" id="L284">                            recordHistory(currentPlace, toBeProcessed);</span>
+                        } else {
+<span class="nc" id="L286">                            logger.debug(&quot;Recording history two non-loop-1 case&quot;);</span>
+<span class="nc" id="L287">                            recordHistory(newEntry, toBeProcessed);</span>
+                        }
+<span class="nc" id="L289">                        nextKeyRecorded = true;</span>
+                    }
+<span class="fc" id="L291">                    final List&lt;IBaseDataObject&gt; sprouts = atPlaceHD(currentPlace, toBeProcessed);</span>
+
+                    // Add any sprouts collected from the payloads
+<span class="pc bpc" id="L294" title="1 of 2 branches missed.">                    if (!sprouts.isEmpty()) {</span>
+<span class="nc" id="L295">                        addPayload(sprouts);</span>
+                    }
+                }
+            }
+
+            // Where to go next...
+<span class="fc" id="L301">            controlError = false;</span>
+<span class="fc" id="L302">            newEntry = getNextKey(currentPlace, mypayload);</span>
+<span class="fc" id="L303">            nextKeyRecorded = false;</span>
+
+            // Defer IO phase for now if there are attachments to process
+            // and we aren't already in the io phase
+<span class="pc bpc" id="L307" title="5 of 6 branches missed.">            if ((newEntry != null) &amp;&amp; (payloadCount() &gt; 1) &amp;&amp; &quot;IO&quot;.equals(newEntry.getServiceType())</span>
+<span class="nc bnc" id="L308" title="All 2 branches missed.">                    &amp;&amp; !&quot;IO&quot;.equals(currentPlace.getDirectoryEntry().getServiceType())) {</span>
+<span class="nc" id="L309">                logger.debug(&quot;Deferring IO Phase place for {}&quot;, newEntry);</span>
+<span class="nc" id="L310">                newEntry = null;</span>
+            } else {
+<span class="pc bpc" id="L312" title="1 of 2 branches missed.">                if (newEntry != null) {</span>
+<span class="nc" id="L313">                    logger.debug(&quot;Continuing with place {}&quot;, newEntry);</span>
+                }
+            }
+
+            // Choose the first place on the list that
+            // doesn't have a null nextKey when we run out
+            // of key for the one we were working on intitially
+<span class="fc" id="L320">            DirectoryEntry dropOffEntry = null;</span>
+<span class="fc" id="L321">            int haveDropOffFor = -1;</span>
+<span class="pc bpc" id="L322" title="1 of 2 branches missed.">            if (newEntry == null) {</span>
+<span class="fc" id="L323">                logger.debug(&quot;Got null newEntry for {} looking for a better payload...&quot;, mypayload.shortName());</span>
+<span class="fc bfc" id="L324" title="All 2 branches covered.">                for (int i = 0; i &lt; payloadCount(); i++) {</span>
+<span class="fc" id="L325">                    final IBaseDataObject p = getPayload(i);</span>
+<span class="fc bfc" id="L326" title="All 2 branches covered.">                    if (p.equals(mypayload)) {</span>
+<span class="fc" id="L327">                        continue;</span>
+                    }
+<span class="fc" id="L329">                    setParallelTrackingInfoFor(p);</span>
+<span class="fc" id="L330">                    newEntry = getNextKey(currentPlace, p);</span>
+<span class="pc bpc" id="L331" title="1 of 2 branches missed.">                    if (newEntry != null) {</span>
+                        // Defer IO Phase until sure we are all done
+<span class="nc bnc" id="L333" title="All 2 branches missed.">                        if (&quot;IO&quot;.equals(newEntry.getServiceType())) {</span>
+<span class="nc" id="L334">                            logger.debug(&quot;Found IO service for part {}, {} deferring that and continuing to look&quot;, i, p.shortName());</span>
+<span class="nc bnc" id="L335" title="All 2 branches missed.">                            if (haveDropOffFor == -1) {</span>
+<span class="nc" id="L336">                                haveDropOffFor = i;</span>
+<span class="nc" id="L337">                                dropOffEntry = newEntry;</span>
+                            }
+<span class="nc" id="L339">                            newEntry = null;</span>
+<span class="nc" id="L340">                            continue;</span>
+                        }
+
+<span class="nc bnc" id="L343" title="All 2 branches missed.">                        if (logger.isDebugEnabled()) {</span>
+<span class="nc" id="L344">                            logger.debug(&quot;Found good key {} for new payload {}, serviceName={}&quot;, newEntry, p.shortName(), newEntry.getServiceName());</span>
+                        }
+
+                        // Found a new top dog to process
+                        // Pull it to the top of the list in case we have to move
+<span class="nc bnc" id="L349" title="All 2 branches missed.">                        if (i != 0) {</span>
+<span class="nc" id="L350">                            switchPrimaryPayload(i);</span>
+                        }
+                        // Remember it for processing
+<span class="nc" id="L353">                        mypayload = p;</span>
+<span class="nc" id="L354">                        break; // out of the for loop</span>
+                    }
+                }
+            }
+
+            // Reset drop off if we deferred it above and found nothing better
+<span class="pc bpc" id="L360" title="2 of 4 branches missed.">            if (newEntry == null &amp;&amp; haveDropOffFor &gt; -1) {</span>
+                // Pull entry to top
+<span class="nc bnc" id="L362" title="All 2 branches missed.">                if (haveDropOffFor != 0) {</span>
+<span class="nc" id="L363">                    switchPrimaryPayload(haveDropOffFor);</span>
+<span class="nc" id="L364">                    mypayload = getPayload(0);</span>
+<span class="nc" id="L365">                    setParallelTrackingInfoFor(mypayload);</span>
+<span class="nc" id="L366">                    logger.debug(&quot;Pulling payload {} to top before IO reinstatement&quot;, haveDropOffFor);</span>
+                }
+
+                // Set newEntry and go to drop off, deferred as long as possible
+<span class="nc" id="L370">                newEntry = dropOffEntry;</span>
+<span class="nc" id="L371">                logger.debug(&quot;Resetting newEntry to IO phase&quot;);</span>
+            }
+
+            // Null entry at this point means we are all done
+            // with all the payloads, normal processing termination
+<span class="pc bpc" id="L376" title="1 of 2 branches missed.">            if (newEntry == null) {</span>
+<span class="fc" id="L377">                break;</span>
+            }
+
+            // Local processing, go around the loop and process there
+<span class="nc bnc" id="L381" title="All 2 branches missed.">            if (newEntry.isLocal()) {</span>
+<span class="nc" id="L382">                logger.debug(&quot;Choosing local place {}&quot;, newEntry.getFullKey());</span>
+<span class="nc" id="L383">                currentPlace = newEntry.getLocalPlace();</span>
+<span class="nc" id="L384">                continue;</span>
+            }
+
+<span class="nc bnc" id="L387" title="All 2 branches missed.">            if (logger.isDebugEnabled()) {</span>
+<span class="nc" id="L388">                logger.debug(&quot;Recording history one move case loopCount={} getProcessFirstPlace={} currentPlace={} newEntry={}&quot;, loopCount,</span>
+<span class="nc" id="L389">                        getProcessFirstPlace(), currentPlace, newEntry.getFullKey());</span>
+            }
+
+            // Time to move, entry is remote, record the history and go
+<span class="nc" id="L393">            recordHistory(newEntry, mypayload);</span>
+<span class="nc" id="L394">            nextKeyRecorded = true;</span>
+
+<span class="nc" id="L396">            controlError = true;</span>
+<span class="nc bnc" id="L397" title="All 2 branches missed.">            if (!KeyManipulator.isKeyComplete(mypayload.currentForm())) {</span>
+<span class="nc" id="L398">                mypayload.replaceCurrentForm(ERROR_FORM);</span>
+            } else {
+<span class="nc" id="L400">                mypayload.popCurrentForm();</span>
+            }
+<span class="nc" id="L402">        }</span>
+
+        // If null we are completely finished, otherwise we
+        // should just be moving to another machine
+<span class="pc bpc" id="L406" title="1 of 2 branches missed.">        if (newEntry == null) {</span>
+<span class="fc" id="L407">            logAgentCompletion();</span>
+        }
+<span class="fc" id="L409">    }</span>
+
+    /**
+     * Make the payload at the specified index the new primary one and reset the logger context to the new value
+     * 
+     * @param i the index of the desired payload
+     */
+    protected void switchPrimaryPayload(final int i) {
+<span class="nc" id="L417">        synchronized (this) {</span>
+            // Pull them both
+<span class="nc" id="L419">            final IBaseDataObject oldTop = getPayload(0);</span>
+<span class="nc" id="L420">            final IBaseDataObject p = getPayload(i);</span>
+            // Swap them
+<span class="nc" id="L422">            this.payloadList.set(0, p);</span>
+<span class="nc" id="L423">            this.payloadList.set(i, oldTop);</span>
+            // switch logger context
+<span class="nc" id="L425">            MDC.put(MDCConstants.SHORT_NAME, p.shortName());</span>
+<span class="nc" id="L426">        }</span>
+<span class="nc" id="L427">    }</span>
+
+    /**
+     * Do work now that we have arrived at the specified place
+     * 
+     * @param place the place we are asking to work for us
+     * @param payloadListArg list of IBaseDataObject for the place to operate on
+     * @return list of &amp;quot;sprouted&amp;quot; payloads
+     */
+    @SuppressWarnings(&quot;MemberName&quot;)
+    protected List&lt;IBaseDataObject&gt; atPlaceHD(final IServiceProviderPlace place, final List&lt;IBaseDataObject&gt; payloadListArg) {
+<span class="fc" id="L438">        MDC.put(MDCConstants.SERVICE_LOCATION, place.toString());</span>
+<span class="fc" id="L439">        logger.debug(&quot;In atPlaceHD {} with {} payload items&quot;, place, payloadListArg.size());</span>
+
+<span class="fc" id="L441">        List&lt;IBaseDataObject&gt; ret = Collections.emptyList();</span>
+
+<span class="fc" id="L443">        try (TimedResource tr = resourceWatcherStart(place)) {</span>
+<span class="pc bpc" id="L444" title="1 of 2 branches missed.">            assert tr != null; // to silence an unused resource warning</span>
+
+            // Process and get back a list of sprouted payloads
+<span class="fc" id="L447">            lastPlaceProcessed = place.getDirectoryEntry().getKey();</span>
+
+<span class="pc bpc" id="L449" title="1 of 2 branches missed.">            if (moveErrorsOccurred &gt; 0) {</span>
+<span class="nc" id="L450">                addMoveErrorCount(payloadListArg);</span>
+            }
+
+<span class="fc" id="L453">            ret = place.agentProcessHeavyDuty(payloadListArg);</span>
+
+<span class="fc bfc" id="L455" title="All 2 branches covered.">            for (Iterator&lt;IBaseDataObject&gt; it = ret.iterator(); it.hasNext();) {</span>
+<span class="fc" id="L456">                final IBaseDataObject ibdo = it.next();</span>
+<span class="fc bfc" id="L457" title="All 2 branches covered.">                if (ibdo == null) {</span>
+<span class="fc" id="L458">                    logger.error(&quot;{} violated contract and returned null IBaseDataObject. Child counts and IDs may be inconsistent.&quot;, place);</span>
+<span class="fc" id="L459">                    it.remove();</span>
+                }
+<span class="fc" id="L461">            }</span>
+
+<span class="pc bpc" id="L463" title="1 of 2 branches missed.">            if (moveErrorsOccurred &gt; 0) {</span>
+<span class="nc" id="L464">                deleteMoveErrorCount(payloadListArg);</span>
+            }
+
+<span class="fc" id="L467">            logger.debug(&quot;done with agentProcessHD for {} with {} sprouted results along for the ride&quot;, place, ret.size());</span>
+<span class="nc" id="L468">        } catch (Throwable problem) {</span>
+<span class="nc" id="L469">            logger.warn(&quot;**{} caught {} with {} payloads&quot;, place, problem, payloadListArg.size(), problem);</span>
+            // We don't know here which one of the items on the list
+            // caused the exception so we are going to error them all
+            // If place providers don't catch their own exceptions
+            // we are conservative in what we think is safe to do here
+<span class="nc bnc" id="L474" title="All 2 branches missed.">            for (final IBaseDataObject p : payloadListArg) {</span>
+<span class="nc" id="L475">                p.addProcessingError(&quot;agentProcessHeavyDury(&quot; + place + &quot;): &quot; + problem);</span>
+<span class="nc" id="L476">                p.replaceCurrentForm(MobileAgent.ERROR_FORM);</span>
+<span class="nc" id="L477">            }</span>
+        } finally {
+<span class="pc bpc" id="L479" title="1 of 2 branches missed.">            if (!(place instanceof EmptyFormPlace)) {</span>
+<span class="fc bfc" id="L480" title="All 2 branches covered.">                for (final IBaseDataObject p : payloadListArg) {</span>
+<span class="pc bpc" id="L481" title="1 of 2 branches missed.">                    if (p.currentFormSize() == 0) {</span>
+<span class="nc" id="L482">                        logger.error(&quot;Place {} left an empty form stack, changing it to ERROR&quot;, place);</span>
+<span class="nc" id="L483">                        p.addProcessingError(place + &quot; left an empty form stack&quot;);</span>
+<span class="nc" id="L484">                        p.pushCurrentForm(ERROR_FORM);</span>
+                    }
+<span class="fc" id="L486">                }</span>
+            }
+<span class="fc" id="L488">            MDC.remove(MDCConstants.SERVICE_LOCATION);</span>
+<span class="fc" id="L489">            checkInterrupt(place);</span>
+        }
+
+<span class="fc" id="L492">        return ret;</span>
+    }
+
+    /**
+     * Add the move error count to each payload
+     */
+    protected void addMoveErrorCount(final List&lt;IBaseDataObject&gt; payloadListArg) {
+<span class="nc bnc" id="L499" title="All 2 branches missed.">        for (final IBaseDataObject payload : payloadListArg) {</span>
+<span class="nc" id="L500">            payload.setParameter(&quot;AGENT_MOVE_ERRORS&quot;, Integer.toString(moveErrorsOccurred));</span>
+<span class="nc" id="L501">        }</span>
+<span class="nc" id="L502">    }</span>
+
+    /**
+     * Delete the move error count from each payload
+     */
+    protected void deleteMoveErrorCount(final List&lt;IBaseDataObject&gt; payloadListArg) {
+<span class="nc bnc" id="L508" title="All 2 branches missed.">        for (final IBaseDataObject payload : payloadListArg) {</span>
+<span class="nc" id="L509">            payload.deleteParameter(&quot;AGENT_MOVE_ERRORS&quot;);</span>
+<span class="nc" id="L510">        }</span>
+<span class="nc" id="L511">    }</span>
+
+    /**
+     * Record history for a bunch of payload objects (IBaseDataObject)
+     */
+    protected void recordHistory(final IServiceProviderPlace place, final List&lt;IBaseDataObject&gt; payloadListArg) {
+<span class="nc" id="L517">        logger.debug(&quot;In recordHistory with {} payloads&quot;, payloadListArg.size());</span>
+<span class="nc" id="L518">        final DirectoryEntry placeEntry = place.getDirectoryEntry();</span>
+<span class="nc bnc" id="L519" title="All 2 branches missed.">        for (final IBaseDataObject d : payloadListArg) {</span>
+<span class="nc" id="L520">            recordHistory(placeEntry, d);</span>
+<span class="nc" id="L521">        }</span>
+<span class="nc" id="L522">    }</span>
+
+    /**
+     * Record history for a bunch of payload objects (IBaseDataObject)
+     */
+    protected void recordHistory(final DirectoryEntry placeEntry, final List&lt;IBaseDataObject&gt; payloadListArg) {
+<span class="nc" id="L528">        logger.debug(&quot;In recordHistory with {} payloads&quot;, payloadListArg.size());</span>
+<span class="nc bnc" id="L529" title="All 2 branches missed.">        for (final IBaseDataObject d : payloadListArg) {</span>
+<span class="nc" id="L530">            recordHistory(placeEntry, d);</span>
+<span class="nc" id="L531">        }</span>
+<span class="nc" id="L532">    }</span>
+
+    /**
+     * Make the log message for all the payloads
+     */
+    protected void logAgentCompletion() {
+<span class="fc bfc" id="L538" title="All 2 branches covered.">        for (final IBaseDataObject payload : this.payloadList) {</span>
+<span class="fc" id="L539">            logAgentCompletion(payload);</span>
+<span class="fc" id="L540">        }</span>
+<span class="fc" id="L541">    }</span>
+
+    /**
+     * Return whatever we carry as an object for serialization
+     */
+    @Override
+    public Object getPayloadForTransport() {
+<span class="fc" id="L548">        return this.payloadList;</span>
+    }
+
+    /**
+     * Setup the parallel type set tracking variable for a possible new payload
+     */
+    protected void setParallelTrackingInfoFor(final IBaseDataObject d) {
+
+        // Clear out current value
+<span class="fc" id="L557">        clearParallelTrackingInfo();</span>
+
+        // Look at history from the tail backwards in time and
+        // while looking at the same parallelType serviceType
+        // add values to the visitedPlaces tracking variable.
+        // We need to do this because this data object may have
+        // been processed through some of them as a slug and it
+        // will not have filled in the visitedPlace properly.
+<span class="fc" id="L565">        final List&lt;String&gt; history = d.transformHistory();</span>
+<span class="fc" id="L566">        int lastParallelType = -1;</span>
+<span class="pc bpc" id="L567" title="1 of 2 branches missed.">        for (int i = history.size() - 1; i &gt;= 0; i--) {</span>
+<span class="nc" id="L568">            final String key = history.get(i);</span>
+<span class="nc" id="L569">            final int typeSet = typeLookup(KeyManipulator.getServiceType(key));</span>
+<span class="nc bnc" id="L570" title="All 4 branches missed.">            if (lastParallelType == -1 &amp;&amp; isParallelServiceType(typeSet)) {</span>
+<span class="nc" id="L571">                lastParallelType = typeSet;</span>
+            }
+<span class="nc bnc" id="L573" title="All 2 branches missed.">            if (typeSet != lastParallelType) {</span>
+<span class="nc" id="L574">                break;</span>
+            }
+<span class="nc" id="L576">            addParallelTrackingInfo(KeyManipulator.getServiceName(key));</span>
+        }
+<span class="fc" id="L578">    }</span>
+
+    /**
+     * To string method useful from the Namespace when bound there
+     */
+    @Override
+    public String toString() {
+<span class="pc bpc" id="L585" title="1 of 2 branches missed.">        if (isZombie()) {</span>
+<span class="nc" id="L586">            return &quot;Closed&quot;;</span>
+<span class="pc bpc" id="L587" title="1 of 2 branches missed.">        } else if (!isInUse()) {</span>
+<span class="fc" id="L588">            return &quot;Idle&quot;;</span>
+        }
+
+<span class="nc" id="L591">        String sn = null;</span>
+<span class="nc" id="L592">        int sz = 0;</span>
+<span class="nc bnc" id="L593" title="All 4 branches missed.">        if (this.payloadList != null &amp;&amp; !this.payloadList.isEmpty()) {</span>
+            // Avoid synchronizing this [don't call getPayload()]
+            try {
+<span class="nc" id="L596">                sn = this.payloadList.getFirst().shortName();</span>
+<span class="nc" id="L597">                sz = this.payloadList.size();</span>
+<span class="nc" id="L598">            } catch (Throwable ignored) {</span>
+                // empty catch block
+<span class="nc" id="L600">            }</span>
+        }
+<span class="nc bnc" id="L602" title="All 2 branches missed.">        if (sn == null) {</span>
+<span class="nc" id="L603">            sn = &quot;Missing payload&quot;;</span>
+        }
+<span class="nc" id="L605">        return sn + &quot;(&quot; + sz + &quot;) - &quot; + lastPlaceProcessed;</span>
+    }
+
+    /**
+     * @return the lastPlaceProcessed
+     */
+    @Override
+    public String getLastPlaceProcessed() {
+<span class="nc" id="L613">        return this.lastPlaceProcessed;</span>
+    }
+
+    /**
+     * Interrupt the agent's thread Seems a little weird to be public, but there aren't a lot of choices.
+     */
+    @Override
+    @SuppressWarnings(&quot;Interruption&quot;)
+    public void interrupt() {
+<span class="fc" id="L622">        this.thread.interrupt();</span>
+<span class="fc" id="L623">    }</span>
+
+    /**
+     * Determine if this agent is walking un-dead
+     */
+    @Override
+    public boolean isZombie() {
+<span class="fc" id="L630">        return this.timeToQuit;</span>
+    }
+
+    /**
+     * Return a reference to the payload of this agent
+     */
+    @Override
+    @Nullable
+    public String getShortName() {
+<span class="fc" id="L639">        return Optional.ofNullable(this.payloadList)</span>
+<span class="fc" id="L640">                .flatMap(list -&gt; list.stream().findFirst())</span>
+<span class="fc" id="L641">                .map(IBaseDataObject::shortName)</span>
+<span class="fc" id="L642">                .orElse(null);</span>
+    }
+
+    @Override
+    @Nullable
+    public String getPayloadCurrentForm() {
+<span class="nc" id="L648">        return Optional.ofNullable(this.payloadList)</span>
+<span class="nc" id="L649">                .flatMap(list -&gt; list.stream().findFirst())</span>
+<span class="nc" id="L650">                .map(IBaseDataObject::currentForm)</span>
+<span class="nc" id="L651">                .orElse(null);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

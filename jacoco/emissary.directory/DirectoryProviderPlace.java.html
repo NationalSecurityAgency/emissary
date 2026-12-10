@@ -1,0 +1,668 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DirectoryProviderPlace.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Emissary</a> &gt; <a href="index.source.html" class="el_package">emissary.directory</a> &gt; <span class="el_source">DirectoryProviderPlace.java</span></div><h1>DirectoryProviderPlace.java</h1><pre class="source lang-java linenums">package emissary.directory;
+
+import emissary.config.Configurator;
+import emissary.core.EmissaryException;
+import emissary.core.IBaseDataObject;
+import emissary.core.Namespace;
+import emissary.place.IServiceProviderPlace;
+import emissary.server.EmissaryServer;
+import emissary.server.mvc.adapters.DirectoryAdapter;
+
+import jakarta.annotation.Nullable;
+import org.apache.commons.lang3.Strings;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+
+import static emissary.core.constants.Configurations.PLACE_NAME;
+import static emissary.core.constants.Configurations.SERVICE_COST;
+import static emissary.core.constants.Configurations.SERVICE_DESCRIPTION;
+import static emissary.core.constants.Configurations.SERVICE_KEY;
+import static emissary.core.constants.Configurations.SERVICE_NAME;
+import static emissary.core.constants.Configurations.SERVICE_PROXY;
+import static emissary.core.constants.Configurations.SERVICE_PROXY_DENY;
+import static emissary.core.constants.Configurations.SERVICE_QUALITY;
+import static emissary.core.constants.Configurations.SERVICE_TYPE;
+
+/**
+ * DirectoryProviderPlace can be extended to enable registration for service discovery and access. This incorporates key
+ * attributes such as cost, representing the data processing speed of the place, and quality, indicating how effectively
+ * the place performs its function. Together, these attributes determine the total expense of the service and can be
+ * leveraged for processing optimization.
+ */
+public abstract class DirectoryProviderPlace implements IServiceProviderPlace {
+
+    /**
+     * A &lt;i&gt;&lt;b&gt;local&lt;/b&gt;&lt;/i&gt; reference to the directory that this place resides in. Every JVM that contains 'places' must
+     * have a local directory
+     *
+     * @see DirectoryPlace
+     */
+    @Nullable
+    protected String dirPlace;
+<span class="fc" id="L50">    @Nullable</span>
+    protected IDirectoryPlace localDirPlace = null;
+
+    /**
+     * set of keys for this place read from configG. Each of the values defined by
+     * SERVICE_PROXY.SERVICE_TYPE.SERVICE_NAME.PLACE_LOCATION$EXPENSE from the config file or KEY values from the config
+     * file.
+     */
+<span class="fc" id="L58">    protected List&lt;String&gt; keys = new ArrayList&lt;&gt;();</span>
+
+    /**
+     * List of denied places in SERVICE_PROXY_DENY
+     */
+<span class="fc" id="L63">    protected List&lt;String&gt; denyList = new ArrayList&lt;&gt;();</span>
+
+    // Items that are going to be deprecated, but here now to
+    // make the transition easier, for compatibility
+<span class="fc" id="L67">    @Nullable</span>
+    protected String myKey = null;
+<span class="fc" id="L69">    protected int serviceCost = -1;</span>
+<span class="fc" id="L70">    protected int serviceQuality = -1;</span>
+<span class="fc" id="L71">    @Nullable</span>
+    protected String placeName = null;
+
+    /**
+     * Text description of what the place does, usually from config file
+     */
+    @Nullable
+    protected String serviceDescription;
+
+    /**
+     * Dynamic context logger uses run-time classname as category
+     */
+    protected Logger logger;
+
+    private static final String UNUSED_PROXY = &quot;UNUSABLE-XyZZy&quot;;
+
+    protected abstract Configurator getConfigurator();
+
+    protected DirectoryProviderPlace() {
+<span class="fc" id="L90">        super();</span>
+<span class="fc" id="L91">    }</span>
+
+    /**
+     * Help the constructor get the place running
+     *
+     * @param theDir name of our directory
+     */
+    protected void setupPlace(@Nullable String theDir, String placeLocation, boolean register) throws IOException {
+
+        // Customize the logger to the runtime class
+<span class="fc" id="L101">        logger = LoggerFactory.getLogger(this.getClass());</span>
+
+        // The order of the following initialization calls
+        // is touchy. NPE all over if you mess up here.
+
+<span class="fc bfc" id="L106" title="All 2 branches covered.">        if (register) {</span>
+            // Set ServicePlace config items
+<span class="fc" id="L108">            configureServicePlace(placeLocation);</span>
+        }
+
+        // Backwards compatibility setup items
+<span class="fc" id="L112">        DirectoryEntry firstentry = new DirectoryEntry(keys.getFirst());</span>
+<span class="fc" id="L113">        myKey = firstentry.getKey();</span>
+<span class="fc" id="L114">        serviceCost = firstentry.getCost();</span>
+<span class="fc" id="L115">        serviceQuality = firstentry.getQuality();</span>
+<span class="fc" id="L116">        placeName = firstentry.getServiceLocation();</span>
+
+
+        // configure directory references
+<span class="fc bfc" id="L120" title="All 2 branches covered.">        if (!(this instanceof DirectoryPlace)) {</span>
+<span class="fc" id="L121">            localizeDirectory(theDir);</span>
+<span class="fc" id="L122">            logger.debug(&quot;Our localizedDirectory is {}&quot;, dirPlace);</span>
+        } else {
+<span class="fc" id="L124">            logger.debug(&quot;Not localizing directory since we are a directory&quot;);</span>
+        }
+<span class="fc" id="L126">    }</span>
+
+    protected void setupPlacePostHook(boolean register) {
+
+        // Bind to the namespace before registering
+        // our keys. This allows incoming traffic to find
+        // us as soon as they see the keys
+<span class="fc bfc" id="L133" title="All 2 branches covered.">        for (String key : keys) {</span>
+<span class="fc" id="L134">            String bindKey = KeyManipulator.getServiceLocation(key);</span>
+<span class="fc" id="L135">            logger.debug(&quot;Binding myself into the namespace as {}&quot;, bindKey);</span>
+<span class="fc" id="L136">            Namespace.bind(bindKey, this);</span>
+<span class="fc" id="L137">        }</span>
+
+<span class="fc bfc" id="L139" title="All 2 branches covered.">        if (register) {</span>
+            // Register with the directory
+            // This pushes all our keys out to the directory which
+            // sends them on in turn to peers, &amp;c. in the p2p network
+<span class="fc" id="L143">            register();</span>
+        }
+<span class="fc" id="L145">    }</span>
+
+    /**
+     * Get a local reference to the directory.
+     *
+     * @param theDir key for the directory to use, if null will look up default name
+     * @return true if it worked
+     */
+    private boolean localizeDirectory(@Nullable String theDir) {
+        // Get a local (non proxy) copy of the directory if possible!
+        // Looking up both if nothing is provided
+<span class="fc bfc" id="L156" title="All 2 branches covered.">        if (theDir == null) {</span>
+            try {
+<span class="fc" id="L158">                localDirPlace = DirectoryPlace.lookup();</span>
+<span class="fc" id="L159">                dirPlace = localDirPlace.toString();</span>
+<span class="fc" id="L160">            } catch (EmissaryException ex) {</span>
+<span class="pc bpc" id="L161" title="3 of 4 branches missed.">                if (EmissaryServer.getInstance().isServerRunning() &amp;&amp; !(this instanceof DirectoryPlace)) {</span>
+<span class="nc" id="L162">                    logger.warn(&quot;Unable to find DirectoryPlace in local namespace&quot;, ex);</span>
+<span class="nc" id="L163">                    return false;</span>
+                }
+<span class="fc" id="L165">            }</span>
+        } else {
+<span class="fc" id="L167">            dirPlace = theDir;</span>
+<span class="fc" id="L168">            localDirPlace = null;</span>
+            try {
+<span class="fc" id="L170">                String myUrl = KeyManipulator.getServiceHostUrl(keys.getFirst());</span>
+<span class="fc" id="L171">                String dirUrl = KeyManipulator.getServiceHostUrl(dirPlace);</span>
+<span class="pc bpc" id="L172" title="1 of 2 branches missed.">                if (Strings.CS.equals(dirUrl, myUrl)) {</span>
+<span class="nc" id="L173">                    localDirPlace = (IDirectoryPlace) Namespace.lookup(KeyManipulator.getServiceLocation(theDir));</span>
+                } else {
+<span class="nc" id="L175">                    logger.debug(&quot;Not localizing directory since dirPlace {} is not equal to myUrl {}&quot;, dirPlace, myUrl);</span>
+                }
+<span class="fc" id="L177">            } catch (EmissaryException ex) {</span>
+<span class="fc" id="L178">                logger.error(&quot;Exception attempting to get local reference to directory&quot;, ex);</span>
+<span class="fc" id="L179">                return false;</span>
+<span class="nc" id="L180">            }</span>
+        }
+<span class="fc" id="L182">        return true;</span>
+    }
+
+    /**
+     * Set the logger to use, allows easier mocking among other things
+     *
+     * @param l the logger instance to use
+     */
+    public void setLogger(Logger l) {
+<span class="fc" id="L191">        this.logger = l;</span>
+<span class="fc" id="L192">    }</span>
+
+    /**
+     * Return an encapsulation of our key and cost structure Only good for the top key on the list
+     *
+     * @return a DirectoryEntry for this place
+     */
+    @Override
+    public DirectoryEntry getDirectoryEntry() {
+<span class="fc" id="L201">        return new DirectoryEntry(keys.getFirst(), serviceDescription, serviceCost, serviceQuality);</span>
+    }
+
+    /**
+     * Configuration items read here are:
+     *
+     * &lt;ul&gt;
+     * &lt;li&gt;PLACE_NAME: place name portion of key, required&lt;/li&gt;
+     * &lt;li&gt;SERVICE_NAME: service name portion of key, required&lt;/li&gt;
+     * &lt;li&gt;SERVICE_TYPE: service type portion of key, required&lt;/li&gt;
+     * &lt;li&gt;SERVICE_DESCRIPTION: description of place, required&lt;/li&gt;
+     * &lt;li&gt;SERVICE_COST: cost of service provided, required&lt;/li&gt;
+     * &lt;li&gt;SERVICE_QUALITY: quality of service provided, required&lt;/li&gt;
+     * &lt;li&gt;SERVICE_PROXY: list of service proxy types for key&lt;/li&gt;
+     * &lt;li&gt;SERVICE_KEY: full 4 part keys with expense&lt;/li&gt;
+     * &lt;/ul&gt;
+     *
+     * @param placeLocation the specified placeLocation or a full four part key to register with
+     */
+    protected void configureServicePlace(@Nullable String placeLocation) throws IOException {
+<span class="fc" id="L221">        Configurator configG = getConfigurator();</span>
+<span class="fc" id="L222">        serviceDescription = configG.findStringEntry(SERVICE_DESCRIPTION);</span>
+<span class="pc bpc" id="L223" title="1 of 4 branches missed.">        if (serviceDescription == null || serviceDescription.isEmpty()) {</span>
+<span class="fc" id="L224">            serviceDescription = &quot;Description not available&quot;;</span>
+        }
+
+<span class="fc bfc" id="L227" title="All 2 branches covered.">        if (placeLocation == null) {</span>
+<span class="fc" id="L228">            placeLocation = this.getClass().getSimpleName();</span>
+        }
+
+<span class="fc" id="L231">        String locationPart = placeLocation;</span>
+<span class="fc bfc" id="L232" title="All 2 branches covered.">        if (KeyManipulator.isKeyComplete(placeLocation)) {</span>
+<span class="fc" id="L233">            keys.add(placeLocation); // save as first in list</span>
+<span class="fc" id="L234">            locationPart = KeyManipulator.getServiceLocation(placeLocation);</span>
+<span class="fc bfc" id="L235" title="All 2 branches covered.">        } else if (!placeLocation.contains(&quot;://&quot;)) {</span>
+<span class="fc" id="L236">            EmissaryNode node = new EmissaryNode();</span>
+<span class="fc" id="L237">            locationPart = &quot;http://&quot; + node.getNodeName() + &quot;:&quot; + node.getNodePort() + &quot;/&quot; + placeLocation;</span>
+        }
+
+
+        // Build keys the old fashioned way from parts specified in the config
+<span class="fc" id="L242">        String placeName = configG.findStringEntry(PLACE_NAME);</span>
+<span class="fc" id="L243">        String serviceName = configG.findStringEntry(SERVICE_NAME);</span>
+<span class="fc" id="L244">        String serviceType = configG.findStringEntry(SERVICE_TYPE);</span>
+<span class="fc" id="L245">        int serviceCost = configG.findIntEntry(SERVICE_COST, -1);</span>
+<span class="fc" id="L246">        int serviceQuality = configG.findIntEntry(SERVICE_QUALITY, -1);</span>
+
+        // Bah.
+<span class="pc bpc" id="L249" title="1 of 4 branches missed.">        if (placeName != null &amp;&amp; placeName.isEmpty()) {</span>
+<span class="nc" id="L250">            placeName = null;</span>
+        }
+<span class="pc bpc" id="L252" title="1 of 4 branches missed.">        if (serviceName != null &amp;&amp; serviceName.isEmpty()) {</span>
+<span class="nc" id="L253">            serviceName = null;</span>
+        }
+<span class="pc bpc" id="L255" title="1 of 4 branches missed.">        if (serviceType != null &amp;&amp; serviceType.isEmpty()) {</span>
+<span class="nc" id="L256">            serviceType = null;</span>
+        }
+
+<span class="pc bpc" id="L259" title="2 of 10 branches missed.">        if (placeName != null &amp;&amp; serviceName != null &amp;&amp; serviceType != null &amp;&amp; serviceCost &gt; -1 &amp;&amp; serviceQuality &gt; -1) {</span>
+            // pick up the proxies(save full 4-tuple keys!)
+<span class="fc bfc" id="L261" title="All 2 branches covered.">            for (String sp : configG.findEntries(SERVICE_PROXY)) {</span>
+<span class="fc" id="L262">                DirectoryEntry de = new DirectoryEntry(sp, serviceName, serviceType, locationPart, serviceDescription, serviceCost, serviceQuality);</span>
+<span class="fc" id="L263">                keys.add(de.getFullKey());</span>
+<span class="fc" id="L264">            }</span>
+            // pick up the denied proxies(save full 4-tuple keys!)
+<span class="fc bfc" id="L266" title="All 2 branches covered.">            for (String sp : configG.findEntries(SERVICE_PROXY_DENY)) {</span>
+<span class="fc" id="L267">                DirectoryEntry de = new DirectoryEntry(sp, serviceName, serviceType, locationPart, serviceDescription, serviceCost, serviceQuality);</span>
+<span class="fc" id="L268">                denyList.add(de.getDataType());</span>
+<span class="fc" id="L269">            }</span>
+        } else {
+            // May be configured the new way, but warn if there is a mixture of
+            // null and non-null items using the old-fashioned way. Perhaps the
+            // user just missed one of them
+<span class="fc" id="L274">            int nullCount = 0;</span>
+<span class="fc bfc" id="L275" title="All 2 branches covered.">            if (placeName == null) {</span>
+<span class="fc" id="L276">                nullCount++;</span>
+            }
+<span class="fc bfc" id="L278" title="All 2 branches covered.">            if (serviceName == null) {</span>
+<span class="fc" id="L279">                nullCount++;</span>
+            }
+<span class="fc bfc" id="L281" title="All 2 branches covered.">            if (serviceType == null) {</span>
+<span class="fc" id="L282">                nullCount++;</span>
+            }
+<span class="fc bfc" id="L284" title="All 2 branches covered.">            if (serviceCost == -1) {</span>
+<span class="fc" id="L285">                nullCount++;</span>
+            }
+<span class="fc bfc" id="L287" title="All 2 branches covered.">            if (serviceQuality == -1) {</span>
+<span class="fc" id="L288">                nullCount++;</span>
+            }
+
+<span class="pc bpc" id="L291" title="1 of 4 branches missed.">            if (nullCount &gt; 0 &amp;&amp; nullCount &lt; 5) {</span>
+<span class="fc" id="L292">                throw new IOException(</span>
+                        &quot;Missing configuration items. Please check SERVICE_NAME, SERVICE_TYPE, PLACE_NAME, SERVICE_COST, SERVICE_QUALITY&quot;);
+
+            }
+        }
+
+        // Now build any keys the new way
+<span class="fc bfc" id="L299" title="All 2 branches covered.">        for (String k : configG.findEntries(SERVICE_KEY)) {</span>
+<span class="fc bfc" id="L300" title="All 2 branches covered.">            if (KeyManipulator.isKeyComplete(k)) {</span>
+<span class="fc" id="L301">                keys.add(k);</span>
+            } else {
+<span class="fc" id="L303">                logger.warn(&quot;SERVICE_KEY '{}' is missing parts and cannot be used&quot;, k);</span>
+            }
+<span class="fc" id="L305">        }</span>
+
+        // Make sure some keys were defined one way or the other
+<span class="fc bfc" id="L308" title="All 2 branches covered.">        if (keys.isEmpty()) {</span>
+<span class="fc" id="L309">            throw new IOException(&quot;NO keys were defined. Please configure at least one &quot;</span>
+                    + &quot;SERVICE_KEY or SERVICE_NAME/SERVICE_TYPE/SERVICE_PROXY group&quot;);
+        }
+<span class="fc" id="L312">    }</span>
+
+    /**
+     * Delegate nextKey to our directory
+     *
+     * @param dataId key to entryMap in directory, dataType::serviceType
+     * @param lastEntry place agent visited last, this is not stateless
+     * @return List of DirectoryEntry with next places to go
+     */
+    @Override
+    @Nullable
+    public List&lt;DirectoryEntry&gt; nextKeys(final String dataId, final IBaseDataObject payload, final DirectoryEntry lastEntry) {
+<span class="pc bpc" id="L324" title="1 of 2 branches missed.">        if (localDirPlace != null) {</span>
+<span class="nc" id="L325">            return localDirPlace.nextKeys(dataId, payload, lastEntry);</span>
+        }
+<span class="fc" id="L327">        logger.error(&quot;No local directory in place {} with dir={}&quot;, keys.getFirst(), dirPlace);</span>
+<span class="fc" id="L328">        return null;</span>
+    }
+
+    /**
+     * Convenience method a lot of places use. Removes all items from the current form stack that this place has proxies for
+     *
+     * @param d a data object whose current form will be expunged of my proxies
+     * @return count of how many items removed
+     */
+    protected int nukeMyProxies(IBaseDataObject d) {
+<span class="fc" id="L338">        List&lt;String&gt; nukem = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L339">        int sz = d.currentFormSize();</span>
+<span class="fc" id="L340">        Set&lt;String&gt; serviceProxies = getProxies();</span>
+
+<span class="fc bfc" id="L342" title="All 2 branches covered.">        if (serviceProxies.contains(&quot;*&quot;)) {</span>
+<span class="fc" id="L343">            d.replaceCurrentForm(null); // clear it out</span>
+<span class="fc" id="L344">            return sz;</span>
+        }
+
+        // listem
+<span class="fc bfc" id="L348" title="All 2 branches covered.">        for (int i = 0; i &lt; sz; i++) {</span>
+<span class="fc" id="L349">            String form = d.currentFormAt(i);</span>
+<span class="fc bfc" id="L350" title="All 2 branches covered.">            if (serviceProxies.contains(form)) {</span>
+<span class="fc" id="L351">                nukem.add(form);</span>
+            } else {
+                // cardem
+<span class="fc" id="L354">                WildcardEntry wc = new WildcardEntry(form);</span>
+<span class="fc bfc" id="L355" title="All 2 branches covered.">                if (!Collections.disjoint(wc.asSet(), serviceProxies)) {</span>
+<span class="fc" id="L356">                    nukem.add(form);</span>
+                }
+            }
+        }
+
+        // nukem
+<span class="fc bfc" id="L362" title="All 2 branches covered.">        for (String f : nukem) {</span>
+<span class="fc" id="L363">            int pos = d.searchCurrentForm(f);</span>
+<span class="pc bpc" id="L364" title="1 of 2 branches missed.">            if (pos != -1) {</span>
+<span class="fc" id="L365">                d.deleteCurrentFormAt(pos);</span>
+            }
+<span class="fc" id="L367">        }</span>
+
+<span class="fc" id="L369">        return nukem.size();</span>
+    }
+
+    /**
+     * Return a set of the service proxies
+     *
+     * @return set of string values
+     */
+    @Override
+    public Set&lt;String&gt; getProxies() {
+<span class="fc" id="L379">        Set&lt;String&gt; s = new TreeSet&lt;&gt;();</span>
+<span class="fc bfc" id="L380" title="All 2 branches covered.">        for (String k : keys) {</span>
+<span class="fc" id="L381">            s.add(KeyManipulator.getDataType(k));</span>
+<span class="fc" id="L382">        }</span>
+<span class="fc" id="L383">        s.remove(UNUSED_PROXY);</span>
+<span class="fc" id="L384">        return s;</span>
+    }
+
+    /**
+     * Get the keys that this place instance is registered with
+     */
+    @Override
+    public Set&lt;String&gt; getKeys() {
+<span class="fc" id="L392">        Set&lt;String&gt; s = new TreeSet&lt;&gt;();</span>
+<span class="fc bfc" id="L393" title="All 2 branches covered.">        for (String k : keys) {</span>
+<span class="fc bfc" id="L394" title="All 2 branches covered.">            if (!k.startsWith(UNUSED_PROXY)) {</span>
+<span class="fc" id="L395">                s.add(k);</span>
+            }
+<span class="fc" id="L397">        }</span>
+<span class="fc" id="L398">        return s;</span>
+    }
+
+    /**
+     * Return the first service proxy on the list
+     *
+     * @return SERVICE_PROXY value from first key on list
+     */
+    @Override
+    public String getPrimaryProxy() {
+<span class="fc" id="L408">        String s = KeyManipulator.getDataType(keys.getFirst());</span>
+<span class="fc bfc" id="L409" title="All 2 branches covered.">        if (s.equals(UNUSED_PROXY)) {</span>
+<span class="fc" id="L410">            s = &quot;&quot;;</span>
+        }
+<span class="fc" id="L412">        return s;</span>
+    }
+
+
+    /**
+     * Key for string form
+     */
+    @Override
+    public String toString() {
+<span class="fc" id="L421">        return keys.getFirst() + &quot;[&quot; + keys.size() + &quot;]&quot;;</span>
+    }
+
+    /**
+     * Fulfill IServiceProviderPlace
+     */
+    @Override
+    public String getKey() {
+<span class="fc" id="L429">        return KeyManipulator.removeExpense(keys.getFirst());</span>
+    }
+
+    /**
+     * Add a service proxy to a running place. Duplicates are ignored.
+     *
+     * @param serviceProxy the new proxy string to add
+     */
+    @Override
+    public void addServiceProxy(String serviceProxy) {
+        // Add new one to the top key in the list
+<span class="fc" id="L440">        DirectoryEntry de = new DirectoryEntry(keys.getFirst());</span>
+<span class="fc" id="L441">        boolean keyAdded = false;</span>
+<span class="pc bpc" id="L442" title="1 of 2 branches missed.">        if (!de.getDataType().equals(serviceProxy)) {</span>
+            // Clear out the placeholder
+<span class="fc bfc" id="L444" title="All 2 branches covered.">            if (de.getDataType().equals(UNUSED_PROXY)) {</span>
+<span class="fc" id="L445">                keys.removeFirst();</span>
+            }
+
+<span class="fc" id="L448">            de.setDataType(serviceProxy);</span>
+
+<span class="fc bfc" id="L450" title="All 2 branches covered.">            if (!keys.contains(de.getFullKey())) {</span>
+<span class="fc" id="L451">                keys.add(de.getFullKey());</span>
+
+                // Register the new proxy in the directory
+<span class="fc" id="L454">                logger.debug(&quot;Registering new key {}&quot;, de.getKey());</span>
+<span class="fc" id="L455">                register(de.getFullKey());</span>
+<span class="fc" id="L456">                keyAdded = true;</span>
+            }
+        }
+
+<span class="fc bfc" id="L460" title="All 2 branches covered.">        if (!keyAdded) {</span>
+<span class="fc" id="L461">            logger.debug(&quot;Duplicate service proxy {} ignored&quot;, serviceProxy);</span>
+        }
+<span class="fc" id="L463">    }</span>
+
+    /**
+     * Add another key to the place
+     *
+     * @param key the key to add
+     */
+    @Override
+    public void addKey(String key) {
+<span class="fc bfc" id="L472" title="All 2 branches covered.">        if (KeyManipulator.isValid(key)) {</span>
+<span class="fc" id="L473">            DirectoryEntry de = new DirectoryEntry(keys.getFirst());</span>
+<span class="pc bpc" id="L474" title="1 of 2 branches missed.">            if (de.getDataType().equals(UNUSED_PROXY)) {</span>
+<span class="nc" id="L475">                keys.removeFirst();</span>
+            }
+
+<span class="fc" id="L478">            logger.debug(&quot;Adding and registering new key {}&quot;, key);</span>
+<span class="fc" id="L479">            keys.add(key);</span>
+<span class="fc" id="L480">            register(key);</span>
+<span class="fc" id="L481">        } else {</span>
+<span class="fc" id="L482">            logger.warn(&quot;Invalid key cannot be added: {}&quot;, key);</span>
+        }
+<span class="fc" id="L484">    }</span>
+
+    /**
+     * Register a single service proxy key
+     *
+     * @param key the new key to register
+     */
+    protected void register(String key) {
+<span class="fc" id="L492">        logger.debug(&quot;Registering key {}&quot;, key);</span>
+        // Cannot register if we have no directory
+        // If we are the directory, its no problem though
+<span class="pc bpc" id="L495" title="1 of 2 branches missed.">        if (dirPlace == null) {</span>
+<span class="pc bpc" id="L496" title="1 of 2 branches missed.">            if (!(this instanceof IDirectoryPlace)) {</span>
+<span class="fc" id="L497">                logger.debug(&quot;Directory is null: cannot register anything. Illegal configuration.&quot;);</span>
+            }
+<span class="fc" id="L499">            return;</span>
+        }
+
+        // Register place and all proxies by building up a list
+        // of our interests to send to the directory
+<span class="nc" id="L504">        List&lt;String&gt; keylist = new ArrayList&lt;&gt;();</span>
+<span class="nc" id="L505">        keylist.add(key);</span>
+<span class="nc" id="L506">        registerWithDirectory(keylist);</span>
+<span class="nc" id="L507">    }</span>
+
+    /**
+     * Register our interest in all of our serviceProxies Sends only one message to the directory to cover all service
+     * proxies (a scalability issue for large systems)
+     */
+    protected void register() {
+<span class="fc" id="L514">        logger.debug(&quot;Registering: {}&quot;, this);</span>
+
+        // Cannot register if we have no directory
+        // If we are the directory, its no problem though
+<span class="fc bfc" id="L518" title="All 2 branches covered.">        if (dirPlace == null) {</span>
+<span class="fc bfc" id="L519" title="All 2 branches covered.">            if (!(this instanceof IDirectoryPlace)) {</span>
+<span class="fc" id="L520">                logger.debug(&quot;Directory is null: cannot register anything. Illegal configuration.&quot;);</span>
+            }
+<span class="fc" id="L522">            return;</span>
+        }
+
+        // Register place and all proxies by building up a list
+        // of our current interests to send to the directory
+<span class="fc" id="L527">        registerWithDirectory(new ArrayList&lt;&gt;(keys));</span>
+<span class="fc" id="L528">    }</span>
+
+    /**
+     * Register keys with the directory
+     *
+     * @param keylist the keys to register
+     */
+    protected void registerWithDirectory(List&lt;String&gt; keylist) {
+        try {
+<span class="fc bfc" id="L537" title="All 2 branches covered.">            if (localDirPlace == null) {</span>
+                // This should never happen, we require a local
+                // directory on every JVM...
+<span class="fc" id="L540">                logger.error(&quot;Key registration requires a DirectoryPlace in every Emissary Node&quot;);</span>
+            } else {
+<span class="fc" id="L542">                logger.debug(&quot;Registering my {} keys {}&quot;, keylist.size(), keylist);</span>
+<span class="fc" id="L543">                localDirPlace.addPlaces(keylist);</span>
+            }
+<span class="nc" id="L545">        } catch (RuntimeException e) {</span>
+<span class="nc" id="L546">            logger.warn(&quot;Register ERROR for keys {}&quot;, keylist, e);</span>
+<span class="fc" id="L547">        }</span>
+<span class="fc" id="L548">    }</span>
+
+
+    /**
+     * Deregister keys from the directory
+     *
+     * @param keys the keys to register
+     */
+    protected void deregisterFromDirectory(List&lt;String&gt; keys) {
+        try {
+<span class="pc bpc" id="L558" title="1 of 4 branches missed.">            if (localDirPlace == null &amp;&amp; dirPlace != null) {</span>
+                // This should never happen, we require a local
+                // directory on every JVM...
+<span class="fc" id="L561">                logger.debug(&quot;Deregistering my {} proxies {} from remote dir {}&quot;, keys.size(), keys, dirPlace);</span>
+<span class="fc" id="L562">                DirectoryAdapter da = new DirectoryAdapter();</span>
+<span class="fc" id="L563">                da.outboundRemovePlaces(dirPlace, keys, false);</span>
+<span class="pc bpc" id="L564" title="1 of 2 branches missed.">            } else if (localDirPlace != null) {</span>
+<span class="nc" id="L565">                logger.debug(&quot;Deregistering my {} proxies {}&quot;, keys.size(), keys);</span>
+<span class="nc" id="L566">                localDirPlace.removePlaces(keys);</span>
+            }
+<span class="nc" id="L568">        } catch (RuntimeException e) {</span>
+<span class="nc" id="L569">            logger.warn(&quot;Deregister ERROR keys={}&quot;, keys, e);</span>
+<span class="fc" id="L570">        }</span>
+<span class="fc" id="L571">    }</span>
+
+    /**
+     * Remove a service proxy from the running place. Proxy strings not found registered will be ignored Will remove all
+     * keys that match the supplied proxy
+     *
+     * @param serviceProxy the proxy string to remove
+     */
+    @Override
+    public void removeServiceProxy(String serviceProxy) {
+        // List of keys to deregister
+<span class="fc" id="L582">        List&lt;String&gt; keylist = new ArrayList&lt;&gt;();</span>
+
+        // nb. no enhanced for loop due to remove
+<span class="fc bfc" id="L585" title="All 2 branches covered.">        for (Iterator&lt;String&gt; i = keys.iterator(); i.hasNext();) {</span>
+<span class="fc" id="L586">            String k = i.next();</span>
+<span class="fc" id="L587">            String kproxy = KeyManipulator.getDataType(k);</span>
+<span class="fc bfc" id="L588" title="All 2 branches covered.">            if (kproxy.equals(serviceProxy)) {</span>
+<span class="fc" id="L589">                keylist.add(KeyManipulator.removeExpense(k));</span>
+<span class="fc" id="L590">                i.remove();</span>
+            }
+<span class="fc" id="L592">        }</span>
+<span class="fc bfc" id="L593" title="All 2 branches covered.">        if (!keylist.isEmpty()) {</span>
+<span class="fc" id="L594">            deregisterFromDirectory(keylist);</span>
+        } else {
+<span class="fc" id="L596">            logger.debug(&quot;Unknown service proxy {} ignored&quot;, serviceProxy);</span>
+        }
+
+        // Make sure we leave something on the keys list
+<span class="pc bpc" id="L600" title="1 of 4 branches missed.">        if (keys.isEmpty() &amp;&amp; !keylist.isEmpty()) {</span>
+<span class="fc" id="L601">            DirectoryEntry de = new DirectoryEntry(keylist.getFirst());</span>
+<span class="fc" id="L602">            de.setCost(serviceCost);</span>
+<span class="fc" id="L603">            de.setQuality(serviceQuality);</span>
+<span class="fc" id="L604">            de.setDataType(UNUSED_PROXY);</span>
+<span class="fc" id="L605">            keys.add(de.getFullKey());</span>
+        }
+<span class="fc" id="L607">    }</span>
+
+    /**
+     * Remove and deregister a key
+     *
+     * @param key the full key (with expense) to deregister
+     */
+    @Override
+    public void removeKey(String key) {
+<span class="fc" id="L616">        String keyWithOutExpense = KeyManipulator.removeExpense(key);</span>
+
+<span class="fc bfc" id="L618" title="All 2 branches covered.">        if (keys.remove(key)) {</span>
+<span class="fc" id="L619">            List&lt;String&gt; keylist = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L620">            keylist.add(keyWithOutExpense);</span>
+<span class="fc" id="L621">            deregisterFromDirectory(keylist);</span>
+
+<span class="pc bpc" id="L623" title="1 of 2 branches missed.">            if (keys.isEmpty()) {</span>
+<span class="fc" id="L624">                DirectoryEntry de = new DirectoryEntry(key);</span>
+<span class="fc" id="L625">                de.setDataType(UNUSED_PROXY);</span>
+<span class="fc" id="L626">                keys.add(de.getFullKey());</span>
+            }
+<span class="fc" id="L628">        } else {</span>
+<span class="fc" id="L629">            logger.debug(&quot;Key specified for removal not found: {}&quot;, key);</span>
+        }
+<span class="fc" id="L631">    }</span>
+
+    /**
+     * Stop all threads if any. Can be overridden by, deregister from directory, and remove from the namespace. derived
+     * classes if needed
+     */
+    @Override
+    public void shutDown() {
+<span class="fc" id="L639">        logger.debug(&quot;Called shutDown()&quot;);</span>
+
+        // Remove from directory a list of keys without expense
+<span class="fc" id="L642">        deregisterFromDirectory(keys.stream().map(KeyManipulator::removeExpense).toList());</span>
+
+        // Unbind from namespace
+<span class="fc" id="L645">        unbindFromNamespace();</span>
+<span class="fc" id="L646">    }</span>
+
+    protected void unbindFromNamespace() {
+<span class="fc" id="L649">        keys.stream().map(KeyManipulator::getServiceLocation).forEach(Namespace::unbind);</span>
+<span class="fc" id="L650">    }</span>
+
+    /**
+     * Return the place name
+     *
+     * @return string key of this place
+     */
+    @Override
+    public String getPlaceName() {
+<span class="fc" id="L659">        return KeyManipulator.getServiceClassname(keys.getFirst());</span>
+    }
+
+    @Override
+    public boolean isDenied(String s) {
+<span class="fc" id="L664">        return denyList.contains(s);</span>
+    }
+
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

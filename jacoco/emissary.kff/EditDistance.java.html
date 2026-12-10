@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EditDistance.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Emissary</a> &gt; <a href="index.source.html" class="el_package">emissary.kff</a> &gt; <span class="el_source">EditDistance.java</span></div><h1>EditDistance.java</h1><pre class="source lang-java linenums">package emissary.kff;
+
+import jakarta.annotation.Nullable;
+
+/**
+ * A Java port of the ssdeep edit-distance code for fuzzy hashing.
+ *
+ * &lt;p&gt;
+ * Originally written by Mark Maimone (CMU, November 1989), taken from trn3.6 and modified by Andrew Tridgell for
+ * spamsum. This port originated from https://opensourceprojects.eu/p/triplecheck/code/23/tree/tool/src/ssdeep/. The
+ * original authors make no claims as to fitness or correctness; use is at the user's own risk.
+ * &lt;/p&gt;
+ */
+public final class EditDistance {
+
+    private static final int MIN_DIST = 100;
+    private static final int INSERT_COST = 1;
+    private static final int DELETE_COST = 1;
+    private static final int CHANGE_COST = 3;
+    private static final int SWAP_COST = 5;
+
+    private EditDistance() {}
+
+    private static int valueAt(final int[] buffer, final int radix, final int x, final int y, final int index) {
+<span class="fc bfc" id="L25" title="All 2 branches covered.">        if (x == 0) {</span>
+<span class="fc" id="L26">            return y * DELETE_COST;</span>
+<span class="fc bfc" id="L27" title="All 2 branches covered.">        } else if (y == 0) {</span>
+<span class="fc" id="L28">            return x * INSERT_COST;</span>
+        }
+<span class="fc" id="L30">        return buffer[index % radix];</span>
+    }
+
+    /**
+     * Calculates the weighted edit distance using invocation-local working storage.
+     *
+     * &lt;p&gt;
+     * Preserves the legacy early termination: when a row minimum exceeds 100, the final cell of that row is returned, which
+     * is not necessarily the exact distance for the complete inputs. Input orientation is preserved, even for long inputs,
+     * because the original implementation's attempted swap had no effect on its actual inputs.
+     * &lt;/p&gt;
+     *
+     * @param from the source bytes, or {@code null}
+     * @param fromLen the number of source bytes to compare
+     * @param to the target bytes, or {@code null}
+     * @param toLen the number of target bytes to compare
+     * @return the distance, or the legacy partial distance after early termination
+     * @throws ArrayIndexOutOfBoundsException if a non-null input array is empty, as in the legacy implementation
+     */
+    public static int calculateEditDistance(@Nullable final byte[] from, final int fromLen, @Nullable final byte[] to, final int toLen) {
+<span class="fc bfc" id="L50" title="All 2 branches covered.">        if (from == null) {</span>
+<span class="fc bfc" id="L51" title="All 2 branches covered.">            return (to == null) ? 0 : toLen * INSERT_COST;</span>
+<span class="fc bfc" id="L52" title="All 2 branches covered.">        } else if (to == null) {</span>
+<span class="fc" id="L53">            return fromLen * DELETE_COST;</span>
+        }
+
+        // Two preceding rows and one extra cell for the transposition calculation.
+<span class="fc" id="L57">        final int radix = 2 * fromLen + 3;</span>
+<span class="fc" id="L58">        final int[] buffer = new int[radix];</span>
+<span class="fc" id="L59">        int index = 0;</span>
+
+<span class="fc bfc" id="L61" title="All 2 branches covered.">        buffer[index++] = Math.min(INSERT_COST + DELETE_COST, from[0] == to[0] ? 0 : CHANGE_COST);</span>
+
+<span class="fc" id="L63">        int low = buffer[(index + radix - 1) % radix];</span>
+<span class="fc bfc" id="L64" title="All 2 branches covered.">        for (int col = 1; col &lt; fromLen; col++) {</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">            buffer[index] = Math.min(col * DELETE_COST + (from[col] == to[0] ? 0 : CHANGE_COST),</span>
+<span class="fc" id="L66">                    Math.min((col + 1) * DELETE_COST + INSERT_COST, buffer[index - 1] + DELETE_COST));</span>
+<span class="fc bfc" id="L67" title="All 2 branches covered.">            if (buffer[index] &lt; low) {</span>
+<span class="fc" id="L68">                low = buffer[index];</span>
+            }
+<span class="fc" id="L70">            index++;</span>
+        }
+
+<span class="fc bfc" id="L73" title="All 2 branches covered.">        for (int row = 1; row &lt; toLen; row++) {</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">            for (int col = 0; col &lt; fromLen; col++) {</span>
+<span class="fc" id="L75">                final int northwest = valueAt(buffer, radix, row, col, index + fromLen + 2);</span>
+<span class="fc" id="L76">                final int north = valueAt(buffer, radix, row, col + 1, index + fromLen + 3);</span>
+<span class="fc" id="L77">                final int west = valueAt(buffer, radix, row + 1, col, index + radix - 1);</span>
+<span class="fc bfc" id="L78" title="All 2 branches covered.">                buffer[index] = Math.min(northwest + (from[col] == to[row] ? 0 : CHANGE_COST),</span>
+<span class="fc" id="L79">                        Math.min(north + INSERT_COST, west + DELETE_COST));</span>
+
+<span class="fc bfc" id="L81" title="All 6 branches covered.">                if (from[col] == to[row - 1] &amp;&amp; col &gt; 0 &amp;&amp; from[col - 1] == to[row]) {</span>
+<span class="fc" id="L82">                    buffer[index] = Math.min(buffer[index], valueAt(buffer, radix, row - 1, col - 1, index + 1) + SWAP_COST);</span>
+                }
+
+<span class="fc bfc" id="L85" title="All 4 branches covered.">                if (buffer[index] &lt; low || col == 0) {</span>
+<span class="fc" id="L86">                    low = buffer[index];</span>
+                }
+<span class="fc" id="L88">                index = (index + 1) % radix;</span>
+            }
+<span class="fc bfc" id="L90" title="All 2 branches covered.">            if (low &gt; MIN_DIST) {</span>
+<span class="fc" id="L91">                break;</span>
+            }
+        }
+
+<span class="fc" id="L95">        return buffer[(index + radix - 1) % radix];</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

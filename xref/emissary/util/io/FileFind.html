@@ -152,16 +152,16 @@
 <a class="jxr_linenumber" name="L144" href="#L144">144</a>             <em class="jxr_comment">// While the stack is not empty, and we have not found the type of file that we are looking for.</em>
 <a class="jxr_linenumber" name="L145" href="#L145">145</a>             <strong class="jxr_keyword">while</strong> (!currentPath.isEmpty() &amp;&amp; !found) {
 <a class="jxr_linenumber" name="L146" href="#L146">146</a>                 Object tmp = currentPath.peek();
-<a class="jxr_linenumber" name="L147" href="#L147">147</a>                 <strong class="jxr_keyword">if</strong> (tmp instanceof File &amp;&amp; !((File) tmp).isDirectory()) {
+<a class="jxr_linenumber" name="L147" href="#L147">147</a>                 <strong class="jxr_keyword">if</strong> (tmp instanceof File file &amp;&amp; !file.isDirectory()) {
 <a class="jxr_linenumber" name="L148" href="#L148">148</a>                     <em class="jxr_comment">// We found one. Leave it on the stack for 'next()'</em>
 <a class="jxr_linenumber" name="L149" href="#L149">149</a>                     found = <strong class="jxr_keyword">true</strong>;
-<a class="jxr_linenumber" name="L150" href="#L150">150</a>                 } <strong class="jxr_keyword">else</strong> <strong class="jxr_keyword">if</strong> (tmp instanceof File &amp;&amp; ((File) tmp).isDirectory()) {
+<a class="jxr_linenumber" name="L150" href="#L150">150</a>                 } <strong class="jxr_keyword">else</strong> <strong class="jxr_keyword">if</strong> (tmp instanceof File file &amp;&amp; file.isDirectory()) {
 <a class="jxr_linenumber" name="L151" href="#L151">151</a> 
 <a class="jxr_linenumber" name="L152" href="#L152">152</a>                     <em class="jxr_comment">// Pop the entry for the directory name if not desired</em>
 <a class="jxr_linenumber" name="L153" href="#L153">153</a>                     Object theDir = currentPath.pop();
 <a class="jxr_linenumber" name="L154" href="#L154">154</a> 
 <a class="jxr_linenumber" name="L155" href="#L155">155</a>                     <em class="jxr_comment">// Add the directory contents to the stack</em>
-<a class="jxr_linenumber" name="L156" href="#L156">156</a>                     File[] tmpContents = ((File) tmp).listFiles(filter);
+<a class="jxr_linenumber" name="L156" href="#L156">156</a>                     File[] tmpContents = file.listFiles(filter);
 <a class="jxr_linenumber" name="L157" href="#L157">157</a>                     currentPath.push(<strong class="jxr_keyword">new</strong> DirectoryList(tmpContents));
 <a class="jxr_linenumber" name="L158" href="#L158">158</a> 
 <a class="jxr_linenumber" name="L159" href="#L159">159</a>                     <em class="jxr_comment">// Put back the directory if we are supposed to return thm</em>
@@ -170,10 +170,10 @@
 <a class="jxr_linenumber" name="L162" href="#L162">162</a>                         found = <strong class="jxr_keyword">true</strong>;
 <a class="jxr_linenumber" name="L163" href="#L163">163</a>                     }
 <a class="jxr_linenumber" name="L164" href="#L164">164</a> 
-<a class="jxr_linenumber" name="L165" href="#L165">165</a>                 } <strong class="jxr_keyword">else</strong> <strong class="jxr_keyword">if</strong> (tmp instanceof DirectoryList) {
+<a class="jxr_linenumber" name="L165" href="#L165">165</a>                 } <strong class="jxr_keyword">else</strong> <strong class="jxr_keyword">if</strong> (tmp instanceof DirectoryList directoryList) {
 <a class="jxr_linenumber" name="L166" href="#L166">166</a>                     <em class="jxr_comment">// This is a directories contents. Check for the next entry.</em>
-<a class="jxr_linenumber" name="L167" href="#L167">167</a>                     <strong class="jxr_keyword">if</strong> (((DirectoryList) tmp).hasNext()) {
-<a class="jxr_linenumber" name="L168" href="#L168">168</a>                         currentPath.push(((DirectoryList) tmp).next());
+<a class="jxr_linenumber" name="L167" href="#L167">167</a>                     <strong class="jxr_keyword">if</strong> (directoryList.hasNext()) {
+<a class="jxr_linenumber" name="L168" href="#L168">168</a>                         currentPath.push(directoryList.next());
 <a class="jxr_linenumber" name="L169" href="#L169">169</a>                     } <strong class="jxr_keyword">else</strong> {
 <a class="jxr_linenumber" name="L170" href="#L170">170</a>                         currentPath.pop();
 <a class="jxr_linenumber" name="L171" href="#L171">171</a>                     }

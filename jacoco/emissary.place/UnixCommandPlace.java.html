@@ -1,0 +1,453 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>UnixCommandPlace.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Emissary</a> &gt; <a href="index.source.html" class="el_package">emissary.place</a> &gt; <span class="el_source">UnixCommandPlace.java</span></div><h1>UnixCommandPlace.java</h1><pre class="source lang-java linenums">package emissary.place;
+
+import emissary.core.Form;
+import emissary.core.IBaseDataObject;
+import emissary.core.ResourceException;
+import emissary.directory.KeyManipulator;
+import emissary.util.shell.Executrix;
+import emissary.util.shell.TempFileNames;
+
+import jakarta.annotation.Nullable;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UnsupportedEncodingException;
+import java.util.Arrays;
+
+import static emissary.core.constants.Configurations.NEW_FORM;
+import static java.nio.charset.StandardCharsets.UTF_8;
+
+/**
+ * Run a command external to the Emissary JVM to process data
+ */
+public class UnixCommandPlace extends ServiceProviderPlace {
+    protected boolean doSynchronized;
+    @Nullable
+    protected String newForm;
+    protected String newFormOnError;
+<span class="pc" id="L29">    @Nullable</span>
+    protected String metaDataTag = null;
+<span class="pc" id="L31">    @Nullable</span>
+    protected String alternateView = null;
+<span class="pc" id="L33">    protected boolean addAsMetaData = false;</span>
+<span class="pc" id="L34">    protected boolean perlChop = false;</span>
+<span class="pc" id="L35">    protected boolean nukeAllProxies = false;</span>
+<span class="pc" id="L36">    protected boolean keepFilesDebug = false;</span>
+<span class="pc" id="L37">    protected String charset = &quot;8859_1&quot;;</span>
+    protected String logfilename;
+
+    protected Executrix executrix;
+
+    /**
+     * Create the place from the specified config file or resource
+     * 
+     * @param configInfo the config file or resource to use
+     */
+    public UnixCommandPlace(String configInfo) throws IOException {
+<span class="nc" id="L48">        super(configInfo, &quot;UnixCommandPlace.foo.bar.com:8001&quot;);</span>
+<span class="nc" id="L49">        configurePlace();</span>
+<span class="nc" id="L50">    }</span>
+
+    /**
+     * Create the place from the specified config file or resource
+     * 
+     * @param configInfo the config file or resource to use
+     * @param dir the name of the controlling directory to register with
+     * @param placeLoc string name of this place
+     */
+    public UnixCommandPlace(String configInfo, String dir, String placeLoc) throws IOException {
+<span class="nc" id="L60">        super(configInfo, dir, placeLoc);</span>
+<span class="nc" id="L61">        configurePlace();</span>
+<span class="nc" id="L62">    }</span>
+
+    /**
+     * Create the place from the specified config stream data
+     * 
+     * @param configInfo the config file or resource to use
+     * @param dir the name of the controlling directory to register with
+     * @param placeLoc string name of this place
+     */
+    public UnixCommandPlace(InputStream configInfo, String dir, String placeLoc) throws IOException {
+<span class="nc" id="L72">        super(configInfo, dir, placeLoc);</span>
+<span class="nc" id="L73">        configurePlace();</span>
+<span class="nc" id="L74">    }</span>
+
+    /**
+     * Create the place from the specified config stream data
+     * 
+     * @param configInfo the config file or resource to use
+     */
+    public UnixCommandPlace(InputStream configInfo) throws IOException {
+<span class="fc" id="L82">        super(configInfo);</span>
+<span class="fc" id="L83">        configurePlace();</span>
+<span class="fc" id="L84">    }</span>
+
+    /**
+     * Configure the instance
+     * &lt;ul&gt;
+     * &lt;li&gt;SYNCHRONIZED_PROCESS: true if you want to synchronize in java, default is false&lt;/li&gt;
+     * &lt;li&gt;NEW_FORM: new current form on success, default UNKNOWN&lt;/li&gt;
+     * &lt;li&gt;NEW_FORM_ON_ERROR: new current form on error, default ERROR&lt;/li&gt;
+     * &lt;li&gt;ADD_AS_ALTERNATE_VIEW: add output as an alt view using name provided as view name&lt;/li&gt;
+     * &lt;li&gt;ADD_AS_META_DATA: add output as metadata value using name provided as key&lt;/li&gt;
+     * &lt;li&gt;PERL_CHOP: if true chomp data returned, default false&lt;/li&gt;
+     * &lt;li&gt;NUKE_ALL_PROXIES: if true remove all of this places proxies from current form stack when done, default false&lt;/li&gt;
+     * &lt;li&gt;OUTPUT_CHARSET: charset of the process output, default 8859_1&lt;/li&gt;
+     * &lt;li&gt;KEEP_FILES_DEBUG: when true don't clean up after exec is finished, default false&lt;/li&gt;
+     * &lt;li&gt;LOG_FILE_NAME: name of output file to translate into logger commands, default: [servicename].log from key&lt;/li&gt;
+     * &lt;/ul&gt;
+     * Also all of the config values read by emissary.util.shell.Executrix are needed here
+     */
+    protected void configurePlace() {
+<span class="fc" id="L103">        doSynchronized = configG.findBooleanEntry(&quot;SYNCHRONIZED_PROCESS&quot;, false);</span>
+<span class="fc" id="L104">        newForm = configG.findStringEntry(NEW_FORM, Form.UNKNOWN);</span>
+<span class="pc bpc" id="L105" title="3 of 4 branches missed.">        if (newForm == null &amp;&amp; keys.getFirst().indexOf(&quot;.ID.&quot;) &gt; -1) {</span>
+<span class="nc" id="L106">            newForm = Form.UNKNOWN;</span>
+        }
+<span class="pc bpc" id="L108" title="1 of 2 branches missed.">        if (&quot;&lt;null&gt;&quot;.equals(newForm)) {</span>
+<span class="nc" id="L109">            newForm = null;</span>
+        }
+<span class="fc" id="L111">        newFormOnError = configG.findStringEntry(&quot;NEW_FORM_ON_ERROR&quot;, Form.ERROR);</span>
+<span class="fc" id="L112">        alternateView = configG.findStringEntry(&quot;ADD_AS_ALTERNATE_VIEW&quot;, null);</span>
+<span class="fc" id="L113">        metaDataTag = configG.findStringEntry(&quot;ADD_AS_META_DATA&quot;, null);</span>
+<span class="pc bpc" id="L114" title="1 of 2 branches missed.">        if (metaDataTag != null) {</span>
+<span class="nc" id="L115">            addAsMetaData = true;</span>
+        }
+<span class="fc" id="L117">        perlChop = configG.findBooleanEntry(&quot;PERL_CHOP&quot;, false);</span>
+<span class="fc" id="L118">        nukeAllProxies = configG.findBooleanEntry(&quot;NUKE_ALL_PROXIES&quot;, false);</span>
+<span class="fc" id="L119">        keepFilesDebug = configG.findBooleanEntry(&quot;KEEP_FILES_DEBUG&quot;, false);</span>
+<span class="fc" id="L120">        charset = configG.findStringEntry(&quot;OUTPUT_CHARSET&quot;, charset);</span>
+<span class="fc" id="L121">        executrix = new Executrix(configG);</span>
+<span class="fc" id="L122">        logfilename = configG.findStringEntry(&quot;LOG_FILE_NAME&quot;, KeyManipulator.getServiceName(keys.getFirst()) + &quot;.log&quot;);</span>
+<span class="fc" id="L123">        logger.debug(&quot;Configured {} type process with charset {}&quot;, executrix.getOutput(), charset);</span>
+<span class="fc" id="L124">    }</span>
+
+    /**
+     * Set a custom executrix, allows easier mocking among other things
+     * 
+     * @param e the new executrix instance to use
+     */
+    public void setExecutrix(Executrix e) {
+<span class="fc" id="L132">        executrix = e;</span>
+<span class="fc" id="L133">    }</span>
+
+    /**
+     * Set the output type programatically
+     */
+    public void setStdOutputCommand() {
+<span class="nc" id="L139">        executrix.setOutputStd();</span>
+<span class="nc" id="L140">        logger.debug(&quot;Output type set to STD&quot;);</span>
+<span class="nc" id="L141">    }</span>
+
+    /**
+     * Set the output type programatically
+     */
+    public void setFileOutputCommand() {
+<span class="fc" id="L147">        executrix.setOutputFile();</span>
+<span class="fc" id="L148">        logger.debug(&quot;Output type set to FILE&quot;);</span>
+<span class="fc" id="L149">    }</span>
+
+    /**
+     * get the log file name
+     */
+    public String getLogFileName() {
+<span class="nc" id="L155">        return logfilename;</span>
+    }
+
+    /**
+     * Log the messages found in the log file
+     * 
+     * @param tempDir the directory where the command executed
+     */
+    protected void logMessages(String tempDir) {
+        // if there is a log file, read it and log the messages
+        try {
+<span class="fc" id="L166">            String lfn = tempDir + &quot;/&quot; + logfilename;</span>
+<span class="fc" id="L167">            byte[] logdata = Executrix.readDataFromFile(lfn, true);</span>
+<span class="fc bfc" id="L168" title="All 2 branches covered.">            if (logdata != null) {</span>
+<span class="fc bfc" id="L169" title="All 2 branches covered.">                for (String message : new String(logdata, charset).split(&quot;\n&quot;)) {</span>
+<span class="fc" id="L170">                    logger.info(message);</span>
+                }
+            }
+<span class="nc" id="L173">        } catch (Exception ignore) {</span>
+<span class="nc" id="L174">            logger.debug(&quot;Error logging messages&quot;, ignore);</span>
+<span class="fc" id="L175">        }</span>
+<span class="fc" id="L176">    }</span>
+
+    /**
+     * Run the file process
+     */
+    @Nullable
+    @SuppressWarnings(&quot;AvoidObjectArrays&quot;)
+    public byte[] fileProcess(String[] cmd, String outputFile) {
+<span class="fc" id="L184">        logger.debug(&quot;fileProcess({})&quot;, Arrays.asList(cmd));</span>
+<span class="fc" id="L185">        StringBuilder errbuf = new StringBuilder();</span>
+<span class="fc" id="L186">        int result = executrix.execute(cmd, (StringBuilder) null, errbuf);</span>
+<span class="fc bfc" id="L187" title="All 2 branches covered.">        if (result != 0) {</span>
+<span class="fc" id="L188">            logger.warn(&quot;exec error in fileProcess: {} produced STDERR {}&quot;, Arrays.asList(cmd), errbuf.toString());</span>
+<span class="fc" id="L189">            return null;</span>
+        }
+<span class="fc" id="L191">        return Executrix.readDataFromFile(outputFile);</span>
+    }
+
+    /**
+     * Run the stdout process
+     * 
+     * @param cmd command with arguments
+     * @param chop if true chomp CRLF from output
+     * @return bytes of output from command execution
+     */
+    @Nullable
+    @SuppressWarnings(&quot;AvoidObjectArrays&quot;)
+    public byte[] stdOutProcess(String[] cmd, boolean chop) {
+<span class="fc" id="L204">        logger.debug(&quot;stdOutProcess({},{}) with charset {}&quot;, Arrays.asList(cmd), chop, charset);</span>
+<span class="fc" id="L205">        StringBuilder outbuf = new StringBuilder();</span>
+<span class="fc" id="L206">        StringBuilder errbuf = new StringBuilder();</span>
+<span class="fc" id="L207">        int result = executrix.execute(cmd, outbuf, errbuf, charset);</span>
+<span class="fc bfc" id="L208" title="All 2 branches covered.">        if (result != 0) {</span>
+<span class="fc" id="L209">            logger.warn(&quot;exec error in stdOutProcess: {} produced STDERR {}&quot;, Arrays.asList(cmd), errbuf.toString());</span>
+<span class="fc" id="L210">            return null;</span>
+        }
+<span class="pc bpc" id="L212" title="1 of 2 branches missed.">        if (chop) {</span>
+<span class="nc bnc" id="L213" title="All 2 branches missed.">            while (outbuf.length() &gt; 0) {</span>
+<span class="nc" id="L214">                char c = outbuf.charAt(outbuf.length() - 1);</span>
+<span class="nc bnc" id="L215" title="All 4 branches missed.">                if (c == '\n' || c == '\r') {</span>
+<span class="nc" id="L216">                    outbuf.setLength(outbuf.length() - 1);</span>
+                } else {
+                    break;
+                }
+<span class="nc" id="L220">            }</span>
+        }
+
+        try {
+<span class="fc" id="L224">            return outbuf.toString().getBytes(charset);</span>
+<span class="nc" id="L225">        } catch (UnsupportedEncodingException e) {</span>
+<span class="nc" id="L226">            logger.error(&quot;UnixCommandPlace.stdOutProcess charset problem&quot;, e);</span>
+<span class="nc" id="L227">            return outbuf.toString().getBytes(UTF_8);</span>
+        }
+    }
+
+    /**
+     * Validate that we should process this data
+     */
+    protected boolean validDataHook(@Nullable IBaseDataObject d) {
+<span class="pc bpc" id="L235" title="1 of 2 branches missed.">        return d != null;</span>
+    }
+
+
+    /**
+     * Process the data coming from MobileAgent
+     * 
+     * @param theDataObject payload to process
+     */
+    @Override
+    public void process(IBaseDataObject theDataObject) throws ResourceException {
+<span class="pc bpc" id="L246" title="1 of 2 branches missed.">        if (validDataHook(theDataObject)) {</span>
+<span class="pc bpc" id="L247" title="1 of 2 branches missed.">            if (doSynchronized) {</span>
+<span class="nc" id="L248">                synchronizedProcess(theDataObject);</span>
+            } else {
+<span class="fc" id="L250">                unSynchronizedProcess(theDataObject);</span>
+            }
+        }
+<span class="fc" id="L253">    }</span>
+
+
+    /**
+     * Process the data in a synchronized wrapper
+     * 
+     * @param theDataObject payload to process
+     */
+    protected synchronized void synchronizedProcess(IBaseDataObject theDataObject) throws ResourceException {
+<span class="nc" id="L262">        processData(theDataObject);</span>
+<span class="nc" id="L263">    }</span>
+
+
+    /**
+     * Process the data in an un-synchronized wrapper
+     * 
+     * @param theDataObject payload to process
+     */
+    protected void unSynchronizedProcess(IBaseDataObject theDataObject) throws ResourceException {
+<span class="fc" id="L272">        processData(theDataObject);</span>
+<span class="fc" id="L273">    }</span>
+
+
+    /**
+     * Helper routine to run command on data
+     * 
+     * @param data the bytes to run the command on
+     * @return byte array of output
+     */
+    @SuppressWarnings(&quot;CatchingUnchecked&quot;)
+    protected byte[] runCommandOn(byte[] data) throws ResourceException {
+<span class="fc" id="L284">        TempFileNames names = executrix.createTempFilenames();</span>
+<span class="fc" id="L285">        String tempDirName = names.getTempDir();</span>
+<span class="fc" id="L286">        String inputFileName = names.getInputFilename();</span>
+<span class="fc" id="L287">        String outputFileName = names.getOutputFilename();</span>
+<span class="fc" id="L288">        File tempDir = new File(tempDirName);</span>
+<span class="fc" id="L289">        byte[] outputData = null;</span>
+
+        try {
+<span class="pc bpc" id="L292" title="1 of 2 branches missed.">            if (!tempDir.mkdirs()) {</span>
+<span class="nc" id="L293">                logger.warn(&quot;Could not create temp directory for process {}&quot;, tempDirName);</span>
+<span class="nc" id="L294">                return outputData;</span>
+            }
+
+<span class="fc" id="L297">            boolean written = Executrix.writeDataToFile(data, inputFileName, true);</span>
+
+<span class="pc bpc" id="L299" title="1 of 2 branches missed.">            if (written) {</span>
+<span class="fc" id="L300">                String[] cmd = executrix.getCommand(names);</span>
+
+<span class="fc bfc" id="L302" title="All 2 branches covered.">                if (executrix.getOutput().equals(&quot;FILE&quot;)) {</span>
+<span class="fc" id="L303">                    outputData = fileProcess(cmd, outputFileName);</span>
+<span class="pc bpc" id="L304" title="1 of 2 branches missed.">                } else if (executrix.getOutput().equals(&quot;STD&quot;)) {</span>
+<span class="fc" id="L305">                    outputData = stdOutProcess(cmd, perlChop);</span>
+                } else {
+<span class="nc" id="L307">                    logger.error(&quot;No output type specified&quot;);</span>
+                }
+
+<span class="fc" id="L310">                logMessages(tempDirName);</span>
+            }
+
+<span class="nc" id="L313">        } catch (Exception ex) {</span>
+<span class="nc" id="L314">            logger.warn(&quot;Bad execution of commands&quot;, ex);</span>
+<span class="nc bnc" id="L315" title="All 2 branches missed.">            if (ex instanceof InterruptedException) {</span>
+<span class="nc" id="L316">                throw new ResourceException(ex); // framework notification to stop</span>
+            }
+        } finally {
+<span class="pc bpc" id="L319" title="1 of 2 branches missed.">            if (!keepFilesDebug) {</span>
+                // delete all files here!!!
+<span class="fc" id="L321">                Executrix.cleanupDirectory(tempDir);</span>
+            }
+        }
+
+<span class="fc" id="L325">        return outputData;</span>
+
+    }
+
+    /**
+     * Hook to add command ouput as an alternate view
+     * 
+     * @param tData the data object we ran the command on
+     * @param newForm the name of the alternate view or null
+     * @param outputData the result of running the command
+     */
+    protected void asAlternateViewHook(IBaseDataObject tData, String newForm, byte[] outputData) {
+<span class="pc bpc" id="L337" title="1 of 2 branches missed.">        tData.addAlternateView(newForm != null ? newForm : tData.currentForm(), outputData);</span>
+<span class="fc" id="L338">    }</span>
+
+    /**
+     * Hook to add command output as metadata
+     * 
+     * @param tData the data object we ran the command on
+     * @param tag the configured name of the new metadata item
+     * @param outputData the result of running the command
+     */
+    protected void asMetaDataHook(IBaseDataObject tData, String tag, byte[] outputData) {
+<span class="nc" id="L348">        tData.putParameter(metaDataTag, new String(outputData, UTF_8));</span>
+<span class="nc bnc" id="L349" title="All 4 branches missed.">        if (keys.getFirst().indexOf(&quot;.TRANSFORM.&quot;) == -1 &amp;&amp; newForm != null) {</span>
+<span class="nc" id="L350">            tData.setCurrentForm(newForm);</span>
+        }
+<span class="nc" id="L352">    }</span>
+
+    /**
+     * Hook to set command output as the current form
+     * 
+     * @param tData the data object the command was run on
+     * @param outputData the results of running the command
+     */
+    protected void asCurrentFormHook(IBaseDataObject tData, byte[] outputData) {
+<span class="nc" id="L361">        tData.setCurrentForm(new String(outputData, UTF_8));</span>
+<span class="nc" id="L362">    }</span>
+
+    /**
+     * Hook to add command output as the data element
+     * 
+     * @param tData the data object the command was run on
+     * @param outputData the results of running the command
+     */
+    protected void asDataHook(IBaseDataObject tData, byte[] outputData) {
+<span class="nc" id="L371">        tData.setData(outputData);</span>
+<span class="nc" id="L372">    }</span>
+
+    /**
+     * Hook to handle error or null output from command
+     * 
+     * @param tData the data object the command was run on
+     */
+    protected void errorHook(IBaseDataObject tData) {
+<span class="pc bpc" id="L380" title="1 of 2 branches missed.">        if (newFormOnError != null) {</span>
+<span class="fc" id="L381">            tData.setCurrentForm(newFormOnError);</span>
+        }
+<span class="fc" id="L383">        tData.addProcessingError(&quot;&quot; + keys.getFirst() + &quot;: command produced null or no output&quot;);</span>
+<span class="fc" id="L384">    }</span>
+
+    /**
+     * Hook for services not coded in this implementation
+     * 
+     * @param serviceType the configured service type
+     * @param tData data object the command was run on
+     * @param outputData results of the command that was run
+     */
+    protected void serviceHook(String serviceType, IBaseDataObject tData, byte[] outputData) {
+<span class="nc" id="L394">        logger.warn(&quot;Unknown service type: {}&quot;, serviceType);</span>
+<span class="nc" id="L395">    }</span>
+
+
+    /**
+     * Run the command and process the results
+     * 
+     * @param tData the data object to process
+     */
+    protected void processData(IBaseDataObject tData) throws ResourceException {
+
+<span class="fc" id="L405">        byte[] outputData = runCommandOn(findPreferredData(tData));</span>
+<span class="fc" id="L406">        String serviceType = KeyManipulator.getServiceType(keys.getFirst());</span>
+
+<span class="pc bpc" id="L408" title="2 of 4 branches missed.">        if (serviceType.equals(&quot;ID&quot;) || serviceType.equals(&quot;ANALYZE&quot;)) {</span>
+<span class="pc bpc" id="L409" title="1 of 4 branches missed.">            if (outputData == null || outputData.length == 0) {</span>
+<span class="fc" id="L410">                errorHook(tData);</span>
+<span class="pc bpc" id="L411" title="1 of 2 branches missed.">            } else if (addAsMetaData) {</span>
+<span class="nc" id="L412">                asMetaDataHook(tData, metaDataTag, outputData);</span>
+<span class="pc bpc" id="L413" title="1 of 2 branches missed.">            } else if (alternateView != null) {</span>
+<span class="fc" id="L414">                asAlternateViewHook(tData, alternateView, outputData);</span>
+            } else {
+<span class="nc" id="L416">                asCurrentFormHook(tData, outputData);</span>
+            }
+<span class="nc bnc" id="L418" title="All 2 branches missed.">        } else if (serviceType.equals(&quot;TRANSFORM&quot;)) {</span>
+<span class="nc bnc" id="L419" title="All 4 branches missed.">            if (outputData == null || outputData.length == 0) {</span>
+<span class="nc" id="L420">                errorHook(tData);</span>
+<span class="nc bnc" id="L421" title="All 2 branches missed.">            } else if (alternateView != null) {</span>
+<span class="nc" id="L422">                asAlternateViewHook(tData, alternateView, outputData);</span>
+<span class="nc bnc" id="L423" title="All 2 branches missed.">            } else if (addAsMetaData) {</span>
+<span class="nc" id="L424">                asMetaDataHook(tData, metaDataTag, outputData);</span>
+            } else {
+<span class="nc" id="L426">                asDataHook(tData, outputData);</span>
+<span class="nc bnc" id="L427" title="All 2 branches missed.">                if (nukeAllProxies) {</span>
+<span class="nc" id="L428">                    nukeMyProxies(tData);</span>
+<span class="nc bnc" id="L429" title="All 2 branches missed.">                    if (newForm != null) {</span>
+<span class="nc" id="L430">                        tData.pushCurrentForm(newForm);</span>
+                    }
+<span class="nc bnc" id="L432" title="All 2 branches missed.">                } else if (newForm != null) {</span>
+<span class="nc" id="L433">                    tData.setCurrentForm(newForm);</span>
+                }
+            }
+        } else {
+<span class="nc" id="L437">            serviceHook(serviceType, tData, outputData);</span>
+        }
+
+<span class="fc" id="L440">    }</span>
+
+    /**
+     * Get data to process
+     *
+     * @param tData the data object
+     * @return the data to process
+     */
+    protected byte[] findPreferredData(IBaseDataObject tData) {
+<span class="fc" id="L449">        return tData.data();</span>
+    }
+
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

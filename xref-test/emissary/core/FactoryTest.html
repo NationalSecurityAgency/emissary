@@ -14,27 +14,27 @@
 <a class="jxr_linenumber" name="L6" href="#L6">6</a>   <strong class="jxr_keyword">import</strong> org.junit.jupiter.api.BeforeEach;
 <a class="jxr_linenumber" name="L7" href="#L7">7</a>   <strong class="jxr_keyword">import</strong> org.junit.jupiter.api.Test;
 <a class="jxr_linenumber" name="L8" href="#L8">8</a>   
-<a class="jxr_linenumber" name="L9" href="#L9">9</a>   <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-<a class="jxr_linenumber" name="L10" href="#L10">10</a>  <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> org.junit.jupiter.api.Assertions.assertEquals;
-<a class="jxr_linenumber" name="L11" href="#L11">11</a>  <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> org.junit.jupiter.api.Assertions.assertInstanceOf;
-<a class="jxr_linenumber" name="L12" href="#L12">12</a>  <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> org.junit.jupiter.api.Assertions.assertNotNull;
-<a class="jxr_linenumber" name="L13" href="#L13">13</a>  <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> org.junit.jupiter.api.Assertions.assertThrows;
-<a class="jxr_linenumber" name="L14" href="#L14">14</a>  <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> org.junit.jupiter.api.Assertions.fail;
-<a class="jxr_linenumber" name="L15" href="#L15">15</a>  
-<a class="jxr_linenumber" name="L16" href="#L16">16</a>  <strong class="jxr_keyword">class</strong> <a name="FactoryTest" href="../../emissary/core/FactoryTest.html#FactoryTest">FactoryTest</a> <strong class="jxr_keyword">extends</strong> <a name="UnitTest" href="../../emissary/test/core/junit5/UnitTest.html#UnitTest">UnitTest</a> {
-<a class="jxr_linenumber" name="L17" href="#L17">17</a>      @Override
-<a class="jxr_linenumber" name="L18" href="#L18">18</a>      @BeforeEach
-<a class="jxr_linenumber" name="L19" href="#L19">19</a>      <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">void</strong> setUp() <strong class="jxr_keyword">throws</strong> Exception {
-<a class="jxr_linenumber" name="L20" href="#L20">20</a>  
-<a class="jxr_linenumber" name="L21" href="#L21">21</a>      }
-<a class="jxr_linenumber" name="L22" href="#L22">22</a>  
-<a class="jxr_linenumber" name="L23" href="#L23">23</a>      @Override
-<a class="jxr_linenumber" name="L24" href="#L24">24</a>      @AfterEach
-<a class="jxr_linenumber" name="L25" href="#L25">25</a>      <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">void</strong> tearDown() <strong class="jxr_keyword">throws</strong> Exception {
-<a class="jxr_linenumber" name="L26" href="#L26">26</a>          <strong class="jxr_keyword">super</strong>.tearDown();
-<a class="jxr_linenumber" name="L27" href="#L27">27</a>          <strong class="jxr_keyword">for</strong> (String s : Namespace.keySet()) {
-<a class="jxr_linenumber" name="L28" href="#L28">28</a>              Namespace.unbind(s);
-<a class="jxr_linenumber" name="L29" href="#L29">29</a>          }
+<a class="jxr_linenumber" name="L9" href="#L9">9</a>   <strong class="jxr_keyword">import</strong> java.util.List;
+<a class="jxr_linenumber" name="L10" href="#L10">10</a>  
+<a class="jxr_linenumber" name="L11" href="#L11">11</a>  <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+<a class="jxr_linenumber" name="L12" href="#L12">12</a>  <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> org.junit.jupiter.api.Assertions.assertEquals;
+<a class="jxr_linenumber" name="L13" href="#L13">13</a>  <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> org.junit.jupiter.api.Assertions.assertInstanceOf;
+<a class="jxr_linenumber" name="L14" href="#L14">14</a>  <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> org.junit.jupiter.api.Assertions.assertNotNull;
+<a class="jxr_linenumber" name="L15" href="#L15">15</a>  <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> org.junit.jupiter.api.Assertions.assertThrows;
+<a class="jxr_linenumber" name="L16" href="#L16">16</a>  <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> org.junit.jupiter.api.Assertions.fail;
+<a class="jxr_linenumber" name="L17" href="#L17">17</a>  
+<a class="jxr_linenumber" name="L18" href="#L18">18</a>  <strong class="jxr_keyword">class</strong> <a name="FactoryTest" href="../../emissary/core/FactoryTest.html#FactoryTest">FactoryTest</a> <strong class="jxr_keyword">extends</strong> <a name="UnitTest" href="../../emissary/test/core/junit5/UnitTest.html#UnitTest">UnitTest</a> {
+<a class="jxr_linenumber" name="L19" href="#L19">19</a>      @Override
+<a class="jxr_linenumber" name="L20" href="#L20">20</a>      @BeforeEach
+<a class="jxr_linenumber" name="L21" href="#L21">21</a>      <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">void</strong> setUp() <strong class="jxr_keyword">throws</strong> Exception {
+<a class="jxr_linenumber" name="L22" href="#L22">22</a>          Namespace.clear();
+<a class="jxr_linenumber" name="L23" href="#L23">23</a>      }
+<a class="jxr_linenumber" name="L24" href="#L24">24</a>  
+<a class="jxr_linenumber" name="L25" href="#L25">25</a>      @Override
+<a class="jxr_linenumber" name="L26" href="#L26">26</a>      @AfterEach
+<a class="jxr_linenumber" name="L27" href="#L27">27</a>      <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">void</strong> tearDown() <strong class="jxr_keyword">throws</strong> Exception {
+<a class="jxr_linenumber" name="L28" href="#L28">28</a>          Namespace.clear();
+<a class="jxr_linenumber" name="L29" href="#L29">29</a>          <strong class="jxr_keyword">super</strong>.tearDown();
 <a class="jxr_linenumber" name="L30" href="#L30">30</a>      }
 <a class="jxr_linenumber" name="L31" href="#L31">31</a>  
 <a class="jxr_linenumber" name="L32" href="#L32">32</a>      @Test
@@ -100,7 +100,7 @@
 <a class="jxr_linenumber" name="L92" href="#L92">92</a>      <strong class="jxr_keyword">void</strong> testCreateAndRegister() <strong class="jxr_keyword">throws</strong> NamespaceException {
 <a class="jxr_linenumber" name="L93" href="#L93">93</a>          String key = <span class="jxr_string">"http://host.domain.com:8001/thePlace"</span>;
 <a class="jxr_linenumber" name="L94" href="#L94">94</a>          Object[] args = {5};
-<a class="jxr_linenumber" name="L95" href="#L95">95</a>          Object o = Factory.create(<span class="jxr_string">"java.lang.Integer"</span>, args, key);
+<a class="jxr_linenumber" name="L95" href="#L95">95</a>          Object o = Factory.create(<span class="jxr_string">"java.lang.Integer"</span>, List.of(args), key);
 <a class="jxr_linenumber" name="L96" href="#L96">96</a>          assertNotNull(o, <span class="jxr_string">"Factory creation"</span>);
 <a class="jxr_linenumber" name="L97" href="#L97">97</a>          assertInstanceOf(Integer.<strong class="jxr_keyword">class</strong>, o, <span class="jxr_string">"Type of object"</span>);
 <a class="jxr_linenumber" name="L98" href="#L98">98</a>          Object o2 = Namespace.lookup(key);
@@ -145,7 +145,7 @@
 <a class="jxr_linenumber" name="L137" href="#L137">137</a>     @Test
 <a class="jxr_linenumber" name="L138" href="#L138">138</a>     <strong class="jxr_keyword">void</strong> testSelfBindingInstanceWithoutVarargs() <strong class="jxr_keyword">throws</strong> NamespaceException {
 <a class="jxr_linenumber" name="L139" href="#L139">139</a>         String key = <span class="jxr_string">"http://host.domain.com:8001/SelfBindingInstance"</span>;
-<a class="jxr_linenumber" name="L140" href="#L140">140</a>         Object o = Factory.create(<span class="jxr_string">"emissary.core.FactoryTest$SelfBinder"</span>, <strong class="jxr_keyword">new</strong> Object[] {key}, key);
+<a class="jxr_linenumber" name="L140" href="#L140">140</a>         Object o = Factory.create(<span class="jxr_string">"emissary.core.FactoryTest$SelfBinder"</span>, List.of(key), key);
 <a class="jxr_linenumber" name="L141" href="#L141">141</a>         Object o2 = Namespace.lookup(key);
 <a class="jxr_linenumber" name="L142" href="#L142">142</a>         assertNotNull(o2, <span class="jxr_string">"Self registered object should be found"</span>);
 <a class="jxr_linenumber" name="L143" href="#L143">143</a>         assertInstanceOf(SelfBinder.<strong class="jxr_keyword">class</strong>, o2, <span class="jxr_string">"Type of self registered object"</span>);
@@ -181,7 +181,7 @@
 <a class="jxr_linenumber" name="L173" href="#L173">173</a>     @Test
 <a class="jxr_linenumber" name="L174" href="#L174">174</a>     <strong class="jxr_keyword">void</strong> testFactoryBindingInstanceWithoutVarargs() <strong class="jxr_keyword">throws</strong> NamespaceException {
 <a class="jxr_linenumber" name="L175" href="#L175">175</a>         String key = <span class="jxr_string">"http://host.domain.com:8001/FactoryBindingInstance"</span>;
-<a class="jxr_linenumber" name="L176" href="#L176">176</a>         Object o = Factory.create(<span class="jxr_string">"emissary.core.FactoryTest$FactoryBinder"</span>, <strong class="jxr_keyword">new</strong> Object[] {key}, key);
+<a class="jxr_linenumber" name="L176" href="#L176">176</a>         Object o = Factory.create(<span class="jxr_string">"emissary.core.FactoryTest$FactoryBinder"</span>, List.of(key), key);
 <a class="jxr_linenumber" name="L177" href="#L177">177</a>         Object o2 = Namespace.lookup(key);
 <a class="jxr_linenumber" name="L178" href="#L178">178</a>         assertNotNull(o2, <span class="jxr_string">"Factory registered object should be found"</span>);
 <a class="jxr_linenumber" name="L179" href="#L179">179</a>         assertInstanceOf(FactoryBinder.<strong class="jxr_keyword">class</strong>, o2, <span class="jxr_string">"Type of factory registered object"</span>);

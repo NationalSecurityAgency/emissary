@@ -1,0 +1,422 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DiskSpaceMonitor.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Emissary</a> &gt; <a href="index.source.html" class="el_package">emissary.util.io</a> &gt; <span class="el_source">DiskSpaceMonitor.java</span></div><h1>DiskSpaceMonitor.java</h1><pre class="source lang-java linenums">package emissary.util.io;
+
+import jakarta.annotation.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.IOException;
+import java.nio.file.FileStore;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * Monitors disk space for a specified path and notifies listeners when thresholds are crossed.
+ * &lt;p&gt;
+ * This monitor supports two types of thresholds:
+ * &lt;ul&gt;
+ * &lt;li&gt;Percentage-based: Triggers when disk usage exceeds a percentage (0-100)&lt;/li&gt;
+ * &lt;li&gt;Absolute size-based: Triggers when free space falls below a byte count&lt;/li&gt;
+ * &lt;/ul&gt;
+ * &lt;p&gt;
+ * The monitor implements hysteresis with separate pause and resume thresholds to prevent rapid cycling between states.
+ */
+public class DiskSpaceMonitor {
+<span class="fc" id="L30">    private static final Logger logger = LoggerFactory.getLogger(DiskSpaceMonitor.class);</span>
+
+    private final Path monitoredPath;
+    private final long checkIntervalSeconds;
+    private final Double pauseThresholdPercent;
+    private final Double resumeThresholdPercent;
+    private final Long pauseThresholdBytes;
+    private final Long resumeThresholdBytes;
+    private final List&lt;DiskSpaceListener&gt; listeners;
+    private final ScheduledExecutorService scheduler;
+
+<span class="fc" id="L41">    private volatile boolean isPaused = false;</span>
+<span class="fc" id="L42">    private volatile boolean isRunning = false;</span>
+
+    /**
+     * Private constructor - use Builder to create instances.
+     */
+    private DiskSpaceMonitor(Path monitoredPath,
+            long checkIntervalSeconds,
+            Double pauseThresholdPercent,
+            Double resumeThresholdPercent,
+            Long pauseThresholdBytes,
+<span class="fc" id="L52">            Long resumeThresholdBytes) {</span>
+<span class="fc" id="L53">        this.monitoredPath = monitoredPath;</span>
+<span class="fc" id="L54">        this.checkIntervalSeconds = checkIntervalSeconds;</span>
+<span class="fc" id="L55">        this.pauseThresholdPercent = pauseThresholdPercent;</span>
+<span class="fc" id="L56">        this.resumeThresholdPercent = resumeThresholdPercent;</span>
+<span class="fc" id="L57">        this.pauseThresholdBytes = pauseThresholdBytes;</span>
+<span class="fc" id="L58">        this.resumeThresholdBytes = resumeThresholdBytes;</span>
+<span class="fc" id="L59">        this.listeners = new CopyOnWriteArrayList&lt;&gt;();</span>
+<span class="fc" id="L60">        this.scheduler = Executors.newSingleThreadScheduledExecutor(r -&gt; createDaemonThread(r, monitoredPath));</span>
+<span class="fc" id="L61">    }</span>
+
+    /**
+     * Creates a daemon thread for the disk space monitor.
+     *
+     * @param runnable the runnable to execute
+     * @param path the path being monitored (used in thread name)
+     * @return a daemon thread
+     */
+    private static Thread createDaemonThread(Runnable runnable, Path path) {
+<span class="fc" id="L71">        Thread thread = new Thread(runnable, &quot;DiskSpaceMonitor-&quot; + path.getFileName());</span>
+<span class="fc" id="L72">        thread.setDaemon(true);</span>
+<span class="fc" id="L73">        return thread;</span>
+    }
+
+    /**
+     * Starts disk space monitoring. Checks will be performed at the configured interval.
+     */
+    @SuppressWarnings(&quot;FutureReturnValueIgnored&quot;) // TODO: Ok to suppress?
+    public synchronized void start() {
+<span class="fc bfc" id="L81" title="All 2 branches covered.">        if (isRunning) {</span>
+<span class="fc" id="L82">            logger.warn(&quot;DiskSpaceMonitor is already running for {}&quot;, monitoredPath);</span>
+<span class="fc" id="L83">            return;</span>
+        }
+
+<span class="fc" id="L86">        isRunning = true;</span>
+<span class="fc" id="L87">        scheduler.scheduleAtFixedRate(</span>
+                this::checkDiskSpace,
+                0, // initial delay
+                checkIntervalSeconds,
+                TimeUnit.SECONDS);
+<span class="fc" id="L92">        logger.debug(&quot;Started DiskSpaceMonitor for {} with check interval of {} seconds&quot;,</span>
+<span class="fc" id="L93">                monitoredPath, checkIntervalSeconds);</span>
+<span class="fc" id="L94">    }</span>
+
+    /**
+     * Stops disk space monitoring and shuts down the monitoring thread.
+     */
+    public synchronized void stop() {
+<span class="fc bfc" id="L100" title="All 2 branches covered.">        if (!isRunning) {</span>
+<span class="fc" id="L101">            return;</span>
+        }
+
+<span class="fc" id="L104">        isRunning = false;</span>
+<span class="fc" id="L105">        scheduler.shutdownNow();</span>
+        try {
+<span class="pc bpc" id="L107" title="1 of 2 branches missed.">            if (!scheduler.awaitTermination(5, TimeUnit.SECONDS)) {</span>
+<span class="nc" id="L108">                logger.warn(&quot;DiskSpaceMonitor scheduler did not terminate within 5 seconds for {}&quot;, monitoredPath);</span>
+            }
+<span class="nc" id="L110">        } catch (InterruptedException e) {</span>
+<span class="nc" id="L111">            Thread.currentThread().interrupt();</span>
+<span class="nc" id="L112">            logger.warn(&quot;Interrupted while waiting for DiskSpaceMonitor scheduler to terminate&quot;, e);</span>
+<span class="fc" id="L113">        }</span>
+<span class="fc" id="L114">        logger.debug(&quot;Stopped DiskSpaceMonitor for {}&quot;, monitoredPath);</span>
+<span class="fc" id="L115">    }</span>
+
+    /**
+     * Adds a listener to be notified of disk space events.
+     *
+     * @param listener the listener to add
+     */
+    public void addListener(DiskSpaceListener listener) {
+<span class="fc bfc" id="L123" title="All 2 branches covered.">        if (listener != null) {</span>
+<span class="fc" id="L124">            listeners.add(listener);</span>
+        }
+<span class="fc" id="L126">    }</span>
+
+    /**
+     * Removes a listener.
+     *
+     * @param listener the listener to remove
+     */
+    public void removeListener(DiskSpaceListener listener) {
+<span class="fc" id="L134">        listeners.remove(listener);</span>
+<span class="fc" id="L135">    }</span>
+
+    /**
+     * Checks disk space and triggers listeners if thresholds are crossed.
+     */
+    private void checkDiskSpace() {
+<span class="pc bpc" id="L141" title="1 of 2 branches missed.">        if (!isRunning) {</span>
+<span class="nc" id="L142">            return;</span>
+        }
+
+        try {
+<span class="fc" id="L146">            DiskSpaceInfo info = getDiskSpaceInfo();</span>
+
+<span class="pc bpc" id="L148" title="1 of 2 branches missed.">            if (pauseThresholdPercent != null) {</span>
+                // Percentage-based monitoring
+<span class="fc" id="L150">                checkPercentageThresholds(info);</span>
+            } else {
+                // Absolute size-based monitoring
+<span class="nc" id="L153">                checkAbsoluteSizeThresholds(info);</span>
+            }
+<span class="nc" id="L155">        } catch (IOException e) {</span>
+<span class="nc" id="L156">            logger.error(&quot;Error checking disk space for {}&quot;, monitoredPath, e);</span>
+            // Continue monitoring despite error
+<span class="nc" id="L158">        } catch (RuntimeException e) {</span>
+<span class="nc" id="L159">            logger.error(&quot;Unexpected error in disk space monitor for {}&quot;, monitoredPath, e);</span>
+            // Continue monitoring despite error
+<span class="pc" id="L161">        }</span>
+<span class="fc" id="L162">    }</span>
+
+    /**
+     * Checks percentage-based thresholds.
+     */
+    private void checkPercentageThresholds(DiskSpaceInfo info) {
+<span class="fc bfc" id="L168" title="All 4 branches covered.">        if (!isPaused &amp;&amp; info.usedPercent() &gt;= pauseThresholdPercent) {</span>
+            // Threshold exceeded - transition to paused state
+<span class="fc" id="L170">            isPaused = true;</span>
+<span class="pc bpc" id="L171" title="1 of 2 branches missed.">            if (logger.isDebugEnabled()) {</span>
+<span class="nc" id="L172">                logger.debug(&quot;Disk space threshold exceeded: {}% used (threshold: {}%)&quot;,</span>
+<span class="nc" id="L173">                        String.format(Locale.ROOT, &quot;%.2f&quot;, info.usedPercent()), pauseThresholdPercent);</span>
+            }
+<span class="fc" id="L175">            notifyListenersExceeded(info);</span>
+<span class="pc bpc" id="L176" title="1 of 4 branches missed.">        } else if (isPaused &amp;&amp; info.usedPercent() &lt; resumeThresholdPercent) {</span>
+            // Below resume threshold - transition to not paused state
+<span class="nc" id="L178">            isPaused = false;</span>
+<span class="nc bnc" id="L179" title="All 2 branches missed.">            if (logger.isDebugEnabled()) {</span>
+<span class="nc" id="L180">                logger.debug(&quot;Disk space recovered: {}% used (threshold: {}%)&quot;,</span>
+<span class="nc" id="L181">                        String.format(Locale.ROOT, &quot;%.2f&quot;, info.usedPercent()), resumeThresholdPercent);</span>
+            }
+<span class="nc" id="L183">            notifyListenersRecovered(info);</span>
+        }
+<span class="fc" id="L185">    }</span>
+
+    /**
+     * Checks absolute size-based thresholds.
+     */
+    private void checkAbsoluteSizeThresholds(DiskSpaceInfo info) {
+<span class="nc bnc" id="L191" title="All 4 branches missed.">        if (!isPaused &amp;&amp; info.freeBytes() &lt; pauseThresholdBytes) {</span>
+            // Free space too low - transition to paused state
+<span class="nc" id="L193">            isPaused = true;</span>
+<span class="nc" id="L194">            logger.debug(&quot;Disk space threshold exceeded: {} bytes free (threshold: {} bytes)&quot;,</span>
+<span class="nc" id="L195">                    info.freeBytes(), pauseThresholdBytes);</span>
+<span class="nc" id="L196">            notifyListenersExceeded(info);</span>
+<span class="nc bnc" id="L197" title="All 4 branches missed.">        } else if (isPaused &amp;&amp; info.freeBytes() &gt;= resumeThresholdBytes) {</span>
+            // Free space recovered - transition to not paused state
+<span class="nc" id="L199">            isPaused = false;</span>
+<span class="nc" id="L200">            logger.debug(&quot;Disk space recovered: {} bytes free (threshold: {} bytes)&quot;,</span>
+<span class="nc" id="L201">                    info.freeBytes(), resumeThresholdBytes);</span>
+<span class="nc" id="L202">            notifyListenersRecovered(info);</span>
+        }
+<span class="nc" id="L204">    }</span>
+
+    /**
+     * Notifies all listeners that disk space threshold has been exceeded.
+     */
+    private void notifyListenersExceeded(DiskSpaceInfo info) {
+<span class="fc bfc" id="L210" title="All 2 branches covered.">        for (DiskSpaceListener listener : listeners) {</span>
+            try {
+<span class="fc" id="L212">                listener.onDiskSpaceExceeded(monitoredPath, info.usedPercent(), info.freeBytes());</span>
+<span class="fc" id="L213">            } catch (RuntimeException e) {</span>
+<span class="fc" id="L214">                logger.error(&quot;Exception in DiskSpaceListener.onDiskSpaceExceeded for {}&quot;,</span>
+<span class="fc" id="L215">                        listener.getClass().getName(), e);</span>
+                // Continue notifying other listeners
+<span class="fc" id="L217">            }</span>
+<span class="fc" id="L218">        }</span>
+<span class="fc" id="L219">    }</span>
+
+    /**
+     * Notifies all listeners that disk space has recovered.
+     */
+    private void notifyListenersRecovered(DiskSpaceInfo info) {
+<span class="nc bnc" id="L225" title="All 2 branches missed.">        for (DiskSpaceListener listener : listeners) {</span>
+            try {
+<span class="nc" id="L227">                listener.onDiskSpaceRecovered(monitoredPath, info.usedPercent(), info.freeBytes());</span>
+<span class="nc" id="L228">            } catch (RuntimeException e) {</span>
+<span class="nc" id="L229">                logger.error(&quot;Exception in DiskSpaceListener.onDiskSpaceRecovered for {}&quot;,</span>
+<span class="nc" id="L230">                        listener.getClass().getName(), e);</span>
+                // Continue notifying other listeners
+<span class="nc" id="L232">            }</span>
+<span class="nc" id="L233">        }</span>
+<span class="nc" id="L234">    }</span>
+
+    /**
+     * Gets current disk space information for the monitored path.
+     *
+     * @return disk space information
+     * @throws IOException if unable to access filesystem
+     */
+    private DiskSpaceInfo getDiskSpaceInfo() throws IOException {
+<span class="fc" id="L243">        FileStore store = Files.getFileStore(monitoredPath);</span>
+<span class="fc" id="L244">        long totalBytes = store.getTotalSpace();</span>
+<span class="fc" id="L245">        long freeBytes = store.getUsableSpace();</span>
+<span class="fc" id="L246">        long usedBytes = totalBytes - freeBytes;</span>
+<span class="pc bpc" id="L247" title="1 of 2 branches missed.">        double usedPercent = totalBytes &gt; 0 ? (usedBytes * 100.0 / totalBytes) : 0.0;</span>
+
+<span class="fc" id="L249">        return new DiskSpaceInfo(freeBytes, usedPercent);</span>
+    }
+
+    /**
+     * Returns whether the monitor is currently in a paused state.
+     *
+     * @return true if paused, false otherwise
+     */
+    public boolean isPaused() {
+<span class="fc" id="L258">        return isPaused;</span>
+    }
+
+    /**
+     * Returns whether the monitor is currently running.
+     *
+     * @return true if running, false otherwise
+     */
+    public boolean isRunning() {
+<span class="fc" id="L267">        return isRunning;</span>
+    }
+
+    /**
+     * Container for disk space information.
+     */
+<span class="fc" id="L273">    private record DiskSpaceInfo(long freeBytes, double usedPercent) {}</span>
+
+    /**
+     * Builder for creating DiskSpaceMonitor instances.
+     */
+    public static class Builder {
+        private final Path monitoredPath;
+<span class="fc" id="L280">        private long checkIntervalSeconds = 30;</span>
+<span class="fc" id="L281">        @Nullable</span>
+        private Double pauseThresholdPercent = null;
+<span class="fc" id="L283">        @Nullable</span>
+        private Double resumeThresholdPercent = null;
+<span class="fc" id="L285">        @Nullable</span>
+        private Long pauseThresholdBytes = null;
+<span class="fc" id="L287">        @Nullable</span>
+        private Long resumeThresholdBytes = null;
+
+        /**
+         * Creates a new Builder for the specified path.
+         *
+         * @param monitoredPath the filesystem path to monitor
+         */
+<span class="fc" id="L295">        public Builder(Path monitoredPath) {</span>
+<span class="fc bfc" id="L296" title="All 2 branches covered.">            if (monitoredPath == null) {</span>
+<span class="fc" id="L297">                throw new IllegalArgumentException(&quot;Monitored path cannot be null&quot;);</span>
+            }
+<span class="fc" id="L299">            this.monitoredPath = monitoredPath;</span>
+<span class="fc" id="L300">        }</span>
+
+        /**
+         * Sets the check interval in seconds.
+         *
+         * @param seconds the interval between disk space checks (must be &amp;gt; 0)
+         * @return this builder
+         */
+        public Builder checkInterval(long seconds) {
+<span class="fc bfc" id="L309" title="All 2 branches covered.">            if (seconds &lt;= 0) {</span>
+<span class="fc" id="L310">                throw new IllegalArgumentException(&quot;Check interval must be positive&quot;);</span>
+            }
+<span class="fc" id="L312">            this.checkIntervalSeconds = seconds;</span>
+<span class="fc" id="L313">            return this;</span>
+        }
+
+        /**
+         * Sets the percentage threshold for pausing.
+         *
+         * @param percent the disk usage percentage (0-100) at which to pause
+         * @return this builder
+         */
+        public Builder pauseThresholdPercent(double percent) {
+<span class="fc bfc" id="L323" title="All 4 branches covered.">            if (percent &lt; 0 || percent &gt; 100) {</span>
+<span class="fc" id="L324">                throw new IllegalArgumentException(&quot;Pause threshold percent must be between 0 and 100&quot;);</span>
+            }
+<span class="fc" id="L326">            this.pauseThresholdPercent = percent;</span>
+<span class="fc" id="L327">            return this;</span>
+        }
+
+        /**
+         * Sets the percentage threshold for resuming.
+         *
+         * @param percent the disk usage percentage (0-100) at which to resume
+         * @return this builder
+         */
+        public Builder resumeThresholdPercent(double percent) {
+<span class="pc bpc" id="L337" title="2 of 4 branches missed.">            if (percent &lt; 0 || percent &gt; 100) {</span>
+<span class="nc" id="L338">                throw new IllegalArgumentException(&quot;Resume threshold percent must be between 0 and 100&quot;);</span>
+            }
+<span class="fc" id="L340">            this.resumeThresholdPercent = percent;</span>
+<span class="fc" id="L341">            return this;</span>
+        }
+
+        /**
+         * Sets the absolute free space threshold for pausing.
+         *
+         * @param bytes the minimum free bytes at which to pause
+         * @return this builder
+         */
+        public Builder pauseThresholdBytes(long bytes) {
+<span class="pc bpc" id="L351" title="1 of 2 branches missed.">            if (bytes &lt; 0) {</span>
+<span class="nc" id="L352">                throw new IllegalArgumentException(&quot;Pause threshold bytes must be non-negative&quot;);</span>
+            }
+<span class="fc" id="L354">            this.pauseThresholdBytes = bytes;</span>
+<span class="fc" id="L355">            return this;</span>
+        }
+
+        /**
+         * Sets the absolute free space threshold for resuming.
+         *
+         * @param bytes the minimum free bytes at which to resume
+         * @return this builder
+         */
+        public Builder resumeThresholdBytes(long bytes) {
+<span class="pc bpc" id="L365" title="1 of 2 branches missed.">            if (bytes &lt; 0) {</span>
+<span class="nc" id="L366">                throw new IllegalArgumentException(&quot;Resume threshold bytes must be non-negative&quot;);</span>
+            }
+<span class="fc" id="L368">            this.resumeThresholdBytes = bytes;</span>
+<span class="fc" id="L369">            return this;</span>
+        }
+
+        /**
+         * Builds and returns a DiskSpaceMonitor instance.
+         *
+         * @return the configured DiskSpaceMonitor
+         * @throws IllegalArgumentException if configuration is invalid
+         */
+        public DiskSpaceMonitor build() {
+            // Validate that at least one threshold type is configured
+<span class="fc bfc" id="L380" title="All 4 branches covered.">            if (pauseThresholdPercent == null &amp;&amp; pauseThresholdBytes == null) {</span>
+<span class="fc" id="L381">                throw new IllegalArgumentException(</span>
+                        &quot;Either percentage or byte-based thresholds must be configured&quot;);
+            }
+
+            // Validate percentage thresholds
+<span class="fc bfc" id="L386" title="All 2 branches covered.">            if (pauseThresholdPercent != null) {</span>
+<span class="pc bpc" id="L387" title="1 of 2 branches missed.">                if (resumeThresholdPercent == null) {</span>
+<span class="nc" id="L388">                    resumeThresholdPercent = pauseThresholdPercent;</span>
+                }
+<span class="fc bfc" id="L390" title="All 2 branches covered.">                if (resumeThresholdPercent &gt;= pauseThresholdPercent) {</span>
+<span class="fc" id="L391">                    throw new IllegalArgumentException(</span>
+                            &quot;Resume threshold percent (&quot; + resumeThresholdPercent +
+                                    &quot;) must be less than pause threshold percent (&quot; + pauseThresholdPercent + &quot;)&quot;);
+                }
+                // Clear byte thresholds if percentage is configured
+<span class="fc" id="L396">                pauseThresholdBytes = null;</span>
+<span class="fc" id="L397">                resumeThresholdBytes = null;</span>
+            }
+
+            // Validate byte thresholds
+<span class="fc bfc" id="L401" title="All 2 branches covered.">            if (pauseThresholdBytes != null) {</span>
+<span class="pc bpc" id="L402" title="1 of 2 branches missed.">                if (resumeThresholdBytes == null) {</span>
+<span class="nc" id="L403">                    resumeThresholdBytes = pauseThresholdBytes;</span>
+                }
+<span class="fc bfc" id="L405" title="All 2 branches covered.">                if (resumeThresholdBytes &lt;= pauseThresholdBytes) {</span>
+<span class="fc" id="L406">                    throw new IllegalArgumentException(</span>
+                            &quot;Resume threshold bytes (&quot; + resumeThresholdBytes +
+                                    &quot;) must be greater than pause threshold bytes (&quot; + pauseThresholdBytes + &quot;)&quot;);
+                }
+            }
+
+<span class="fc" id="L412">            return new DiskSpaceMonitor(</span>
+                    monitoredPath,
+                    checkIntervalSeconds,
+                    pauseThresholdPercent,
+                    resumeThresholdPercent,
+                    pauseThresholdBytes,
+                    resumeThresholdBytes);
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

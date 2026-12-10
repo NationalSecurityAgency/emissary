@@ -1,0 +1,298 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ServiceProviderRefreshablePlace.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Emissary</a> &gt; <a href="index.source.html" class="el_package">emissary.place</a> &gt; <span class="el_source">ServiceProviderRefreshablePlace.java</span></div><h1>ServiceProviderRefreshablePlace.java</h1><pre class="source lang-java linenums">package emissary.place;
+
+import emissary.core.Factory;
+
+import com.google.common.base.Preconditions;
+import jakarta.annotation.Nullable;
+import org.apache.commons.io.filefilter.NameFileFilter;
+import org.apache.commons.io.monitor.FileAlterationListenerAdaptor;
+import org.apache.commons.io.monitor.FileAlterationObserver;
+import org.apache.commons.lang3.StringUtils;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/**
+ * ServiceProviderPlace that supports on-demand refresh of its configuration
+ */
+public abstract class ServiceProviderRefreshablePlace extends ServiceProviderPlace {
+
+<span class="pc" id="L29">    private final Object allocatorLock = new Object();</span>
+<span class="pc" id="L30">    private final AtomicBoolean invalidated = new AtomicBoolean(false);</span>
+<span class="pc" id="L31">    private final AtomicBoolean defunct = new AtomicBoolean(false);</span>
+
+    private Monitor monitor;
+
+    public ServiceProviderRefreshablePlace() throws IOException {
+<span class="nc" id="L36">        super();</span>
+<span class="nc" id="L37">    }</span>
+
+    public ServiceProviderRefreshablePlace(final String thePlaceLocation) throws IOException {
+<span class="nc" id="L40">        super(thePlaceLocation);</span>
+<span class="nc" id="L41">    }</span>
+
+    protected ServiceProviderRefreshablePlace(final String configFile, @Nullable final String theDir, final String thePlaceLocation)
+            throws IOException {
+<span class="nc" id="L45">        super(configFile, theDir, thePlaceLocation);</span>
+<span class="nc" id="L46">    }</span>
+
+    protected ServiceProviderRefreshablePlace(final InputStream configStream, @Nullable final String theDir, final String thePlaceLocation)
+            throws IOException {
+<span class="fc" id="L50">        super(configStream, theDir, thePlaceLocation);</span>
+<span class="fc" id="L51">    }</span>
+
+    protected ServiceProviderRefreshablePlace(final InputStream configStream) throws IOException {
+<span class="nc" id="L54">        super(configStream);</span>
+<span class="nc" id="L55">    }</span>
+
+    protected ServiceProviderRefreshablePlace(final String configFile, final String placeLocation) throws IOException {
+<span class="nc" id="L58">        super(configFile, placeLocation);</span>
+<span class="nc" id="L59">    }</span>
+
+    protected ServiceProviderRefreshablePlace(final InputStream configStream, final String placeLocation) throws IOException {
+<span class="nc" id="L62">        super(configStream, placeLocation);</span>
+<span class="nc" id="L63">    }</span>
+
+    /**
+     * Refresh specific constructor, basically clones a place and swaps out the Namespace ref
+     *
+     * @param place the ServiceProviderRefreshablePlace to clone
+     * @param register set true to register with directory place, false otherwise
+     * @throws IOException if there is an issue trying to create the place
+     */
+    public ServiceProviderRefreshablePlace(final ServiceProviderRefreshablePlace place, final boolean register) throws IOException {
+<span class="fc" id="L73">        super(place);</span>
+
+<span class="fc bfc" id="L75" title="All 2 branches covered.">        if (!register) {</span>
+            // not registering so reuse some stuff
+<span class="fc" id="L77">            this.placeLocation = place.placeLocation;</span>
+<span class="fc" id="L78">            this.serviceDescription = place.serviceDescription;</span>
+<span class="fc" id="L79">            this.keys.addAll(place.keys);</span>
+<span class="fc" id="L80">            this.denyList.addAll(place.denyList);</span>
+        }
+
+        // reload the config files and get the place updates
+<span class="fc" id="L84">        this.configLocs.addAll(place.configLocs);</span>
+<span class="fc" id="L85">        this.configG = loadConfigurator(configLocs, place.placeLocation);</span>
+<span class="fc" id="L86">        setupPlace(null, place.placeLocation, register);</span>
+<span class="fc" id="L87">    }</span>
+
+    @Override
+    protected void setupPlace(@Nullable final String theDir, final String placeLocation, final boolean register) throws IOException {
+<span class="fc" id="L91">        super.setupPlace(theDir, placeLocation, register);</span>
+
+        try {
+<span class="fc" id="L94">            Preconditions.checkNotNull(this.configG, &quot;The configurator is null&quot;);</span>
+<span class="fc" id="L95">            final var path = configG.findStringEntry(&quot;MONITORING_PATH&quot;);</span>
+<span class="pc bpc" id="L96" title="1 of 2 branches missed.">            if (StringUtils.isNotBlank(path)) {</span>
+<span class="nc" id="L97">                final long intervalMinutes = configG.findLongEntry(&quot;MONITORING_INTERVAL_MINUTES&quot;, 15);</span>
+<span class="nc" id="L98">                this.monitor = new Monitor(this, path, intervalMinutes);</span>
+<span class="nc" id="L99">                logger.info(&quot;Monitoring [{}] for changes every {} minutes&quot;, path, intervalMinutes);</span>
+            }
+<span class="nc" id="L101">        } catch (RuntimeException e) {</span>
+<span class="nc" id="L102">            logger.warn(&quot;Could not create file monitor, skipping!&quot;, e);</span>
+<span class="fc" id="L103">        }</span>
+<span class="fc" id="L104">    }</span>
+
+    /**
+     * Get the invalid flag of the place. An invalidated place may indicate that the place has changes, such as new
+     * configuration, and may trigger a follow-on process to reconfigure, reinitialize, or re-create the place.
+     *
+     * @return true if the place has been invalidated, false otherwise
+     */
+    public final boolean isInvalidated() {
+<span class="pc bpc" id="L113" title="1 of 4 branches missed.">        if (!this.invalidated.get() &amp;&amp; this.monitor != null) {</span>
+<span class="nc" id="L114">            this.monitor.run();</span>
+        }
+<span class="fc" id="L116">        return this.invalidated.get();</span>
+    }
+
+    /**
+     * Invalidate a place that need to be refreshed.
+     */
+    public final void invalidate() {
+<span class="fc" id="L123">        invalidate(&quot;&quot;);</span>
+<span class="fc" id="L124">    }</span>
+
+    /**
+     * Invalidate a place that need to be refreshed.
+     *
+     * @param reason an optional reason for place invalidation
+     */
+    public final void invalidate(final String reason) {
+<span class="fc" id="L132">        logger.info(&quot;Place marked as invalidated {}&quot;, reason);</span>
+<span class="fc" id="L133">        this.invalidated.set(true);</span>
+<span class="fc" id="L134">    }</span>
+
+    /**
+     * Reinitialize the place by reloading the configurator and reconfiguring the place. Must call {@link #invalidate()}
+     * before attempting to refresh the place.
+     */
+    public final void refresh() {
+<span class="nc" id="L141">        refresh(false);</span>
+<span class="nc" id="L142">    }</span>
+
+    /**
+     * Reinitialize the place by reloading the configurator and reconfiguring the place. Must call {@link #invalidate()}
+     * before attempting to refresh the place.
+     *
+     * @param full true unbind from the namespace and rebuild all directory keys, false to reuse existing keys and just
+     *        refresh place configs
+     */
+    public final void refresh(final boolean full) {
+<span class="nc" id="L152">        refresh(full, true);</span>
+<span class="nc" id="L153">    }</span>
+
+    /**
+     * Reinitialize the place by reloading the configurator and reconfiguring the place. Must call {@link #invalidate()}
+     * before attempting to refresh the place.
+     *
+     * @param full true unbind from the namespace and rebuild all directory keys, false to reuse existing keys and just
+     *        refresh place configs
+     * @param silent true to just log any issues that arise, false to throw runtime exceptions
+     */
+    public final void refresh(final boolean full, final boolean silent) {
+<span class="fc" id="L164">        logger.trace(&quot;Waiting for lock in refresh()&quot;);</span>
+<span class="fc" id="L165">        synchronized (this.allocatorLock) {</span>
+<span class="fc" id="L166">            logger.debug(&quot;Attempting to refresh place...&quot;);</span>
+<span class="fc bfc" id="L167" title="All 2 branches covered.">            if (!this.defunct.get()) {</span>
+<span class="fc bfc" id="L168" title="All 2 branches covered.">                if (isInvalidated()) {</span>
+<span class="fc bfc" id="L169" title="All 2 branches covered.">                    if (full) {</span>
+<span class="fc" id="L170">                        unbindFromNamespace();</span>
+<span class="fc" id="L171">                        new ArrayList&lt;&gt;(this.keys).forEach(this::removeKey);</span>
+                    }
+<span class="fc" id="L173">                    Factory.create(this.getClass().getName(), this, full);</span>
+<span class="fc" id="L174">                    this.defunct.set(true);</span>
+<span class="fc" id="L175">                    logger.info(&quot;Place refresh performed successfully&quot;);</span>
+                } else {
+<span class="pc bpc" id="L177" title="1 of 2 branches missed.">                    if (!silent) {</span>
+<span class="fc" id="L178">                        throw new IllegalStateException(&quot;Cannot refresh place without first calling invalidate; no refresh performed&quot;);</span>
+                    }
+<span class="nc" id="L180">                    logger.warn(&quot;Cannot refresh place without first calling invalidate; no refresh performed&quot;);</span>
+                }
+            } else {
+<span class="pc bpc" id="L183" title="1 of 2 branches missed.">                if (!silent) {</span>
+<span class="fc" id="L184">                    throw new IllegalStateException(&quot;Error refreshing defunct place&quot;);</span>
+                }
+<span class="nc" id="L186">                logger.warn(&quot;Error refreshing defunct place&quot;);</span>
+            }
+<span class="fc" id="L188">        }</span>
+<span class="fc" id="L189">    }</span>
+
+    /**
+     * Similar logic to a {@link org.apache.commons.io.monitor.FileAlterationMonitor} to trigger any registered
+     * {@link FileAlterationObserver} at a specified interval, except that this does not spawn a monitoring thread
+     */
+    class Monitor {
+
+<span class="nc" id="L197">        private final List&lt;FileAlterationObserver&gt; observers = new CopyOnWriteArrayList&lt;&gt;();</span>
+        private final long intervalMinutes;
+        private Instant lastCheck;
+
+<span class="nc" id="L201">        protected Monitor(final ServiceProviderRefreshablePlace place, final String path, final long intervalMinutes) throws IOException {</span>
+<span class="nc" id="L202">            Preconditions.checkNotNull(place, &quot;Refreshable place cannot be null&quot;);</span>
+<span class="nc" id="L203">            Preconditions.checkArgument(StringUtils.isNotBlank(path), &quot;Path cannot be blank&quot;);</span>
+<span class="nc bnc" id="L204" title="All 2 branches missed.">            Preconditions.checkArgument(intervalMinutes &gt; 0, &quot;Monitoring interval is not greater than 0&quot;);</span>
+
+<span class="nc" id="L206">            final Path file = Path.of(path);</span>
+<span class="nc" id="L207">            Preconditions.checkArgument(Files.exists(file), &quot;Path does not exist&quot;);</span>
+
+            final FileAlterationObserver observer;
+<span class="nc bnc" id="L210" title="All 2 branches missed.">            if (Files.isDirectory(file)) {</span>
+<span class="nc" id="L211">                logger.debug(&quot;Monitoring directory {} for changes&quot;, file);</span>
+<span class="nc" id="L212">                observer = FileAlterationObserver.builder().setFile(file.toFile()).get();</span>
+            } else {
+<span class="nc" id="L214">                final Path parent = file.getParent();</span>
+<span class="nc" id="L215">                final String fileName = file.getFileName().toString();</span>
+<span class="nc" id="L216">                logger.debug(&quot;Monitoring file {} in directory {} for changes&quot;, fileName, parent);</span>
+<span class="nc" id="L217">                observer = FileAlterationObserver.builder().setFile(parent.toFile()).setFileFilter(new NameFileFilter(fileName)).get();</span>
+            }
+
+            try {
+<span class="nc" id="L221">                final var listener = new RefreshListener(place);</span>
+<span class="nc" id="L222">                observer.addListener(listener);</span>
+<span class="nc" id="L223">                observer.initialize();</span>
+<span class="nc" id="L224">                this.observers.add(observer);</span>
+<span class="nc" id="L225">            } catch (Exception e) {</span>
+<span class="nc" id="L226">                throw new IOException(&quot;Error initializing observer&quot;, e);</span>
+<span class="nc" id="L227">            }</span>
+
+<span class="nc" id="L229">            this.intervalMinutes = intervalMinutes;</span>
+<span class="nc" id="L230">            this.lastCheck = Instant.now();</span>
+<span class="nc" id="L231">        }</span>
+
+        synchronized void run() {
+<span class="nc bnc" id="L234" title="All 2 branches missed.">            if (Duration.between(this.lastCheck, Instant.now()).toMinutes() &gt;= this.intervalMinutes) {</span>
+<span class="nc" id="L235">                logger.debug(&quot;Last file check was at {}, checking for changed files.&quot;, this.lastCheck);</span>
+<span class="nc" id="L236">                this.observers.forEach(FileAlterationObserver::checkAndNotify);</span>
+<span class="nc" id="L237">                this.lastCheck = Instant.now();</span>
+            }
+<span class="nc" id="L239">        }</span>
+
+        class RefreshListener extends FileAlterationListenerAdaptor {
+
+            private final ServiceProviderRefreshablePlace place;
+<span class="nc" id="L244">            private long lastModified = -1L;</span>
+
+<span class="nc" id="L246">            RefreshListener(final ServiceProviderRefreshablePlace place) {</span>
+<span class="nc" id="L247">                this.place = place;</span>
+<span class="nc" id="L248">            }</span>
+
+            @Override
+            public void onFileChange(final File file) {
+<span class="nc" id="L252">                logger.trace(&quot;File change detected: {} on {}&quot;, file, file.lastModified());</span>
+<span class="nc" id="L253">                handleChangeEvent(file);</span>
+<span class="nc" id="L254">            }</span>
+
+            @Override
+            public void onFileCreate(final File file) {
+<span class="nc" id="L258">                logger.trace(&quot;File creation detected: {} on {}&quot;, file, file.lastModified());</span>
+<span class="nc" id="L259">                handleChangeEvent(file);</span>
+<span class="nc" id="L260">            }</span>
+
+            @Override
+            public void onFileDelete(final File file) {
+<span class="nc" id="L264">                logger.trace(&quot;File delete detected: {} on {}&quot;, file, file.lastModified());</span>
+<span class="nc" id="L265">                handleChangeEvent(file);</span>
+<span class="nc" id="L266">            }</span>
+
+            @Override
+            public void onStop(final FileAlterationObserver observer) {
+<span class="nc bnc" id="L270" title="All 2 branches missed.">                if (hasChanges()) {</span>
+<span class="nc" id="L271">                    this.place.invalidate(&quot;due to a config change&quot;);</span>
+<span class="nc" id="L272">                    this.lastModified = -1L;</span>
+                }
+<span class="nc" id="L274">            }</span>
+
+            private void handleChangeEvent(final File file) {
+<span class="nc" id="L277">                logger.debug(&quot;Change event observed for {}&quot;, file);</span>
+<span class="nc" id="L278">                this.lastModified = Long.max(this.lastModified, file.lastModified());</span>
+<span class="nc" id="L279">            }</span>
+
+            private boolean hasChanges() {
+<span class="nc" id="L282">                logger.trace(&quot;LastModified time {}&quot;, this.lastModified);</span>
+<span class="nc bnc" id="L283" title="All 2 branches missed.">                if (this.lastModified &gt; 0L) {</span>
+<span class="nc" id="L284">                    final var lastMod = Instant.ofEpochMilli(this.lastModified);</span>
+
+                    // make sure no edits have occurred recently
+<span class="nc bnc" id="L287" title="All 2 branches missed.">                    final boolean aboveThreshold = Duration.between(lastMod, Instant.now()).toMinutes() &gt; 2;</span>
+<span class="nc bnc" id="L288" title="All 2 branches missed.">                    if (!aboveThreshold) {</span>
+<span class="nc" id="L289">                        logger.debug(&quot;Files have been recently modified, waiting till next cycle.&quot;);</span>
+                    }
+<span class="nc" id="L291">                    return aboveThreshold;</span>
+                }
+<span class="nc" id="L293">                return false;</span>
+            }
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

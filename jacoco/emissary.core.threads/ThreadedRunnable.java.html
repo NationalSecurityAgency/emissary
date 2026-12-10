@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ThreadedRunnable.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Emissary</a> &gt; <a href="index.source.html" class="el_package">emissary.core.threads</a> &gt; <span class="el_source">ThreadedRunnable.java</span></div><h1>ThreadedRunnable.java</h1><pre class="source lang-java linenums">package emissary.core.threads;
+
+import jakarta.annotation.Nullable;
+
+/**
+ * Base class for a {@link Runnable} that owns and manages its own thread.
+ * &lt;p&gt;
+ * This replaces the pattern of subclassing {@link Thread}. It keeps the familiar lifecycle methods ({@link #start()},
+ * {@link #join()}, {@link #interrupt()}, {@link #isAlive()}, ...) so most existing callers compile unchanged, but the
+ * thread itself is created through {@link EmissaryThreads}. That means the class can later run on a virtual thread by
+ * overriding {@link #threadBuilder()}.
+ * &lt;p&gt;
+ * As with {@link Thread}, {@link #start()} may only be called once.
+ */
+public abstract class ThreadedRunnable implements Runnable {
+
+    private final String name;
+<span class="fc" id="L18">    private boolean daemon = false;</span>
+    @Nullable
+    private Integer priority;
+    @Nullable
+    private volatile Thread thread;
+
+<span class="fc" id="L24">    protected ThreadedRunnable(String name) {</span>
+<span class="fc" id="L25">        this.name = name;</span>
+<span class="fc" id="L26">    }</span>
+
+    /**
+     * Configure the builder used to create this object's thread. The default is a platform thread with the configured name,
+     * daemon flag and priority. Override to change how the thread is created, e.g. to make it virtual.
+     *
+     * @return the thread builder
+     */
+    protected EmissaryThreads.Builder threadBuilder() {
+<span class="fc" id="L35">        EmissaryThreads.Builder builder = EmissaryThreads.named(name).daemon(daemon);</span>
+<span class="fc bfc" id="L36" title="All 2 branches covered.">        if (priority != null) {</span>
+<span class="fc" id="L37">            builder.priority(priority);</span>
+        }
+<span class="fc" id="L39">        return builder;</span>
+    }
+
+    /**
+     * Start running this object on a new thread.
+     *
+     * @throws IllegalThreadStateException if already started
+     */
+    public synchronized void start() {
+<span class="fc bfc" id="L48" title="All 2 branches covered.">        if (thread != null) {</span>
+<span class="fc" id="L49">            throw new IllegalThreadStateException(name + &quot; has already been started&quot;);</span>
+        }
+<span class="fc" id="L51">        Thread t = threadBuilder().unstarted(this);</span>
+<span class="fc" id="L52">        thread = t;</span>
+<span class="fc" id="L53">        t.start();</span>
+<span class="fc" id="L54">    }</span>
+
+    /**
+     * The thread name
+     *
+     * @return the name
+     */
+    public String getName() {
+<span class="nc" id="L62">        return name;</span>
+    }
+
+    /**
+     * Mark the thread as a daemon thread. Must be called before {@link #start()}.
+     *
+     * @param on true for a daemon thread
+     * @throws IllegalThreadStateException if already started
+     */
+    public synchronized void setDaemon(boolean on) {
+<span class="fc" id="L72">        checkNotStarted();</span>
+<span class="fc" id="L73">        this.daemon = on;</span>
+<span class="fc" id="L74">    }</span>
+
+    /**
+     * Whether the thread is (or will be) a daemon thread.
+     *
+     * @return the daemon flag
+     */
+    public boolean isDaemon() {
+<span class="nc" id="L82">        Thread t = thread;</span>
+<span class="nc bnc" id="L83" title="All 2 branches missed.">        return t != null ? t.isDaemon() : daemon;</span>
+    }
+
+    /**
+     * Set the thread priority. Before {@link #start()} the value is stored and applied when the thread is created; after
+     * start it is applied to the running thread (no effect on virtual threads).
+     *
+     * @param newPriority the priority
+     */
+    @SuppressWarnings(&quot;ThreadPriorityCheck&quot;)
+    public synchronized void setPriority(int newPriority) {
+<span class="pc bpc" id="L94" title="2 of 4 branches missed.">        if (newPriority &lt; Thread.MIN_PRIORITY || newPriority &gt; Thread.MAX_PRIORITY) {</span>
+<span class="nc" id="L95">            throw new IllegalArgumentException(&quot;Invalid thread priority &quot; + newPriority);</span>
+        }
+<span class="fc" id="L97">        Thread t = thread;</span>
+<span class="pc bpc" id="L98" title="1 of 2 branches missed.">        if (t != null) {</span>
+<span class="nc" id="L99">            t.setPriority(newPriority);</span>
+        } else {
+<span class="fc" id="L101">            this.priority = newPriority;</span>
+        }
+<span class="fc" id="L103">    }</span>
+
+    /**
+     * The thread priority.
+     *
+     * @return the current or configured priority
+     */
+    public int getPriority() {
+<span class="nc" id="L111">        Thread t = thread;</span>
+<span class="nc bnc" id="L112" title="All 2 branches missed.">        if (t != null) {</span>
+<span class="nc" id="L113">            return t.getPriority();</span>
+        }
+<span class="nc bnc" id="L115" title="All 2 branches missed.">        return priority != null ? priority : Thread.NORM_PRIORITY;</span>
+    }
+
+    /**
+     * Whether the thread has been started and has not yet finished.
+     *
+     * @return true if alive
+     */
+    public boolean isAlive() {
+<span class="fc" id="L124">        Thread t = thread;</span>
+<span class="fc bfc" id="L125" title="All 4 branches covered.">        return t != null &amp;&amp; t.isAlive();</span>
+    }
+
+    /**
+     * Interrupt the thread. Does nothing if not started.
+     */
+    @SuppressWarnings(&quot;Interruption&quot;) // deliberate delegation, same contract as Thread.interrupt()
+    public void interrupt() {
+<span class="fc" id="L133">        Thread t = thread;</span>
+<span class="fc bfc" id="L134" title="All 2 branches covered.">        if (t != null) {</span>
+<span class="fc" id="L135">            t.interrupt();</span>
+        }
+<span class="fc" id="L137">    }</span>
+
+    /**
+     * Whether the thread has been interrupted.
+     *
+     * @return true if interrupted
+     */
+    public boolean isInterrupted() {
+<span class="nc" id="L145">        Thread t = thread;</span>
+<span class="nc bnc" id="L146" title="All 4 branches missed.">        return t != null &amp;&amp; t.isInterrupted();</span>
+    }
+
+    /**
+     * Wait for the thread to finish. Returns immediately if not started.
+     *
+     * @throws InterruptedException if the calling thread is interrupted
+     */
+    public void join() throws InterruptedException {
+<span class="fc" id="L155">        Thread t = thread;</span>
+<span class="pc bpc" id="L156" title="1 of 2 branches missed.">        if (t != null) {</span>
+<span class="nc" id="L157">            t.join();</span>
+        }
+<span class="fc" id="L159">    }</span>
+
+    /**
+     * Wait at most {@code millis} for the thread to finish. Returns immediately if not started.
+     *
+     * @param millis maximum wait in milliseconds
+     * @throws InterruptedException if the calling thread is interrupted
+     */
+    public void join(long millis) throws InterruptedException {
+<span class="fc" id="L168">        Thread t = thread;</span>
+<span class="pc bpc" id="L169" title="1 of 2 branches missed.">        if (t != null) {</span>
+<span class="fc" id="L170">            t.join(millis);</span>
+        }
+<span class="fc" id="L172">    }</span>
+
+    /**
+     * The underlying thread, or null if not started yet.
+     *
+     * @return the thread or null
+     */
+    @Nullable
+    public Thread getThread() {
+<span class="fc" id="L181">        return thread;</span>
+    }
+
+    private void checkNotStarted() {
+<span class="fc bfc" id="L185" title="All 2 branches covered.">        if (thread != null) {</span>
+<span class="fc" id="L186">            throw new IllegalThreadStateException(name + &quot; has already been started&quot;);</span>
+        }
+<span class="fc" id="L188">    }</span>
+
+    @Override
+    public String toString() {
+<span class="nc" id="L192">        return getClass().getSimpleName() + &quot;[&quot; + name + &quot;]&quot;;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

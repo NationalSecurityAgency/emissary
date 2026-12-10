@@ -1,0 +1,529 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>KffDataObjectHandler.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Emissary</a> &gt; <a href="index.source.html" class="el_package">emissary.kff</a> &gt; <span class="el_source">KffDataObjectHandler.java</span></div><h1>KffDataObjectHandler.java</h1><pre class="source lang-java linenums">package emissary.kff;
+
+import emissary.core.IBaseDataObject;
+import emissary.core.IBaseDataObject.MergePolicy;
+import emissary.core.channels.SeekableByteChannelFactory;
+import emissary.core.channels.SeekableByteChannelHelper;
+
+import com.google.common.hash.HashCode;
+import com.google.common.hash.Hashing;
+import jakarta.annotation.Nullable;
+import org.apache.commons.lang3.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.IOException;
+import java.nio.channels.SeekableByteChannel;
+import java.nio.charset.StandardCharsets;
+import java.security.NoSuchAlgorithmException;
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * A helpful class to set and evaluate the KFF details of a BaseDataObject
+ */
+public class KffDataObjectHandler {
+    // Parameter names for data object param map
+    public static final String KFF_PARAM_BASE = &quot;CHECKSUM_&quot;;
+    public static final String KFF_PARAM_CRC32 = KFF_PARAM_BASE + &quot;CRC32&quot;;
+    public static final String KFF_PARAM_MD5 = KFF_PARAM_BASE + &quot;MD5&quot;;
+    public static final String KFF_PARAM_SHA1 = KFF_PARAM_BASE + &quot;SHA-1&quot;;
+    public static final String KFF_PARAM_SHA256 = KFF_PARAM_BASE + &quot;SHA-256&quot;;
+    public static final String KFF_PARAM_SHA384 = KFF_PARAM_BASE + &quot;SHA-384&quot;;
+    public static final String KFF_PARAM_SHA512 = KFF_PARAM_BASE + &quot;SHA-512&quot;;
+    public static final String KFF_PARAM_SSDEEP = KFF_PARAM_BASE + &quot;SSDEEP&quot;;
+    public static final String KFF_PARAM_DUPE_HIT = KFF_PARAM_BASE + &quot;KNOWN_FILE&quot;;
+    public static final String KFF_PARAM_PARENT_HIT = KFF_PARAM_BASE + &quot;PARENT_IS_KNOWN_FILE&quot;;
+    public static final String KFF_PARAM_KNOWN_FILTER_NAME = KFF_PARAM_BASE + &quot;FILTERED_BY&quot;;
+    public static final String KFF_PARAM_DUPE_FILTER_NAME = KFF_PARAM_BASE + &quot;KNOWN_BY&quot;;
+    public static final String KFF_DUPE_CURRENT_FORM = &quot;KNOWN_FILE&quot;;
+    public static final String MD5_ORIGINAL = &quot;MD5_ORIGINAL&quot;;
+
+    // Our kff impl
+<span class="fc" id="L43">    protected KffChain kff = KffChainLoader.getChainInstance();</span>
+
+    // Logger
+<span class="fc" id="L46">    protected static final Logger logger = LoggerFactory.getLogger(KffDataObjectHandler.class);</span>
+
+    // Policy on dupes
+<span class="fc" id="L49">    protected boolean truncateKnownData = true;</span>
+<span class="fc" id="L50">    protected boolean setFormOnKnownData = true;</span>
+<span class="fc" id="L51">    protected boolean setFileTypeOnKnown = true;</span>
+
+    // Policy values for constructor
+    public static final boolean TRUNCATE_KNOWN_DATA = true;
+    public static final boolean KEEP_KNOWN_DATA = false;
+
+    public static final boolean SET_FORM_WHEN_KNOWN = true;
+    public static final boolean NO_FORM_CHANGE_WHEN_KNOWN = false;
+
+    public static final boolean SET_FILE_TYPE = true;
+    public static final boolean NO_SET_FILE_TYPE = false;
+
+    /**
+     * Create with default policy
+     */
+<span class="fc" id="L66">    public KffDataObjectHandler() {}</span>
+
+    /**
+     * Create with policy
+     */
+<span class="fc" id="L71">    public KffDataObjectHandler(boolean truncateKnownData, boolean setFormOnKnownData, boolean setFileTypeOnKnown) {</span>
+<span class="fc" id="L72">        this.truncateKnownData = truncateKnownData;</span>
+<span class="fc" id="L73">        this.setFormOnKnownData = setFormOnKnownData;</span>
+<span class="fc" id="L74">        this.setFileTypeOnKnown = setFileTypeOnKnown;</span>
+<span class="fc" id="L75">    }</span>
+
+    /**
+     * Compute the configured hashes and return as a map. Also include entries indicating the known file or duplicate file
+     * status if so configured
+     * 
+     * @param data the bytes to hash
+     * @param name th name of the data (for reporting)
+     * @return parameter entries suitable for a BaseDataObject
+     */
+    public Map&lt;String, String&gt; hashData(byte[] data, String name) {
+<span class="fc" id="L86">        return hashData(data, name, &quot;&quot;);</span>
+    }
+
+    /**
+     * Compute the configured hashes and return as a map. Also include entries indicating the known file or duplicate file
+     * status if so configured
+     * 
+     * @param data the bytes to hash
+     * @param name the name of the data (for reporting)
+     * @param prefix prepended to hash name entries
+     * @return parameter entries suitable for a BaseDataObject
+     */
+    public Map&lt;String, String&gt; hashData(@Nullable byte[] data, String name, @Nullable String prefix) {
+
+<span class="fc bfc" id="L100" title="All 2 branches covered.">        if (prefix == null) {</span>
+<span class="fc" id="L101">            prefix = &quot;&quot;;</span>
+        }
+
+<span class="fc" id="L104">        KffResult kffCheck = null;</span>
+<span class="pc bpc" id="L105" title="2 of 4 branches missed.">        if (data != null &amp;&amp; data.length &gt; 0) {</span>
+            try {
+<span class="fc" id="L107">                kffCheck = kff.check(name, data);</span>
+<span class="nc" id="L108">            } catch (NoSuchAlgorithmException kffex) {</span>
+<span class="nc" id="L109">                logger.warn(&quot;Unable to compute kff on &quot; + name, kffex);</span>
+<span class="fc" id="L110">            }</span>
+        }
+
+<span class="fc" id="L113">        return processKffResult(kffCheck, prefix);</span>
+    }
+
+    /**
+     * Compute the configured hashes and return as a map. Also include entries indicating the known file or duplicate file
+     * status if so configured
+     *
+     * @param sbcf the data to hash
+     * @param name the name of the data (for reporting)
+     * @return parameter entries suitable for a BaseDataObject
+     */
+    public Map&lt;String, String&gt; hashData(final SeekableByteChannelFactory sbcf, final String name) {
+<span class="fc" id="L125">        return hashData(sbcf, name, &quot;&quot;);</span>
+    }
+
+    /**
+     * Compute the configured hashes and return as a map. Also include entries indicating the known file or duplicate file
+     * status if so configured.
+     * 
+     * @param sbcf the data to hash
+     * @param name the name of the data (for reporting)
+     * @param prefix prepended to hash name entries
+     * @return parameter entries suitable for a BaseDataObject
+     */
+    public Map&lt;String, String&gt; hashData(final SeekableByteChannelFactory sbcf, final String name, String prefix) {
+
+<span class="fc bfc" id="L139" title="All 2 branches covered.">        if (prefix == null) {</span>
+<span class="fc" id="L140">            prefix = &quot;&quot;;</span>
+        }
+
+<span class="fc" id="L143">        KffResult kffCheck = null;</span>
+<span class="fc bfc" id="L144" title="All 2 branches covered.">        if (sbcf != null) {</span>
+<span class="fc" id="L145">            try (SeekableByteChannel sbc = sbcf.create()) {</span>
+<span class="fc bfc" id="L146" title="All 2 branches covered.">                if (sbc.size() &gt; 0) {</span>
+<span class="fc" id="L147">                    kffCheck = kff.check(name, sbcf);</span>
+                }
+<span class="nc" id="L149">            } catch (NoSuchAlgorithmException | IOException kffex) {</span>
+<span class="nc" id="L150">                logger.warn(&quot;Unable to compute kff on &quot; + name, kffex);</span>
+<span class="fc" id="L151">            }</span>
+        }
+
+<span class="fc" id="L154">        return processKffResult(kffCheck, prefix);</span>
+    }
+
+    private static Map&lt;String, String&gt; processKffResult(KffResult result, String prefix) {
+<span class="fc" id="L158">        Map&lt;String, String&gt; results = new HashMap&lt;&gt;();</span>
+
+<span class="fc bfc" id="L160" title="All 2 branches covered.">        if (result != null) {</span>
+            // Store all computed results in data object params
+<span class="fc bfc" id="L162" title="All 2 branches covered.">            for (String alg : result.getResultNames()) {</span>
+<span class="fc" id="L163">                results.put(prefix + KFF_PARAM_BASE + alg, result.getResultString(alg));</span>
+<span class="fc" id="L164">            }</span>
+
+            // Set params if we have a hit
+<span class="pc bpc" id="L167" title="1 of 2 branches missed.">            if (result.isKnown()) {</span>
+<span class="nc" id="L168">                results.put(prefix + KFF_PARAM_KNOWN_FILTER_NAME, result.getFilterName());</span>
+            }
+<span class="pc bpc" id="L170" title="1 of 2 branches missed.">            if (result.isDupe()) {</span>
+<span class="nc" id="L171">                results.put(prefix + KFF_PARAM_DUPE_FILTER_NAME, result.getFilterName());</span>
+            }
+        }
+
+<span class="fc" id="L175">        return results;</span>
+    }
+
+    /**
+     * Compute the hash of a data object's data
+     * 
+     * @param d the data object
+     */
+    public void hash(@Nullable final IBaseDataObject d) {
+<span class="fc" id="L184">        hash(d, false, false, &quot;HASH_ID&quot;);</span>
+<span class="fc" id="L185">    }</span>
+
+    /**
+     * Compute the hash of a data object's data
+     *
+     * @param d the data object
+     * @param useSbc use the {@link SeekableByteChannel} interface
+     */
+    public void hash(@Nullable final IBaseDataObject d, final boolean useSbc) {
+<span class="fc" id="L194">        hash(d, useSbc, false, &quot;HASH_ID&quot;);</span>
+<span class="fc" id="L195">    }</span>
+
+    /**
+     * Compute the hash of a data object's data
+     * 
+     * @param d the data object
+     * @param useSbc use the {@link SeekableByteChannel} interface
+     * @param createMurmurHash whether to create a murmur hash of hashes or not
+     * @param murmurHashIdParamName the name of the parameter to store the murmur hash
+     */
+    public void hash(@Nullable final IBaseDataObject d, final boolean useSbc, boolean createMurmurHash, final String murmurHashIdParamName) {
+
+<span class="fc bfc" id="L207" title="All 2 branches covered.">        if (d == null) {</span>
+<span class="fc" id="L208">            return;</span>
+        }
+
+<span class="fc" id="L211">        String originalMD5 = captureOriginalMD5BeforeRehashing(d);</span>
+        try {
+<span class="fc" id="L213">            removeHash(d);</span>
+
+            // Compute and add the hashes
+<span class="fc bfc" id="L216" title="All 4 branches covered.">            if (useSbc &amp;&amp; d.getChannelSize() &gt; 0) {</span>
+<span class="fc" id="L217">                d.putParameters(hashData(d.getChannelFactory(), d.shortName(), &quot;&quot;), MergePolicy.DROP_EXISTING);</span>
+<span class="fc bfc" id="L218" title="All 4 branches covered.">            } else if (!useSbc &amp;&amp; d.dataLength() &gt; 0) {</span>
+<span class="fc" id="L219">                d.putParameters(hashData(d.data(), d.shortName()), MergePolicy.DROP_EXISTING);</span>
+            } else {
+<span class="fc" id="L221">                return; // NOSONAR</span>
+            }
+<span class="fc bfc" id="L223" title="All 2 branches covered.">            if (createMurmurHash) {</span>
+<span class="fc" id="L224">                d.putParameter(murmurHashIdParamName, createMurmurHash(d));</span>
+            }
+<span class="nc" id="L226">        } catch (IOException e) {</span>
+<span class="nc" id="L227">            logger.error(&quot;Couldn't hash data {}&quot;, d.shortName());</span>
+        } finally {
+            // preserve the original MD5 only if 1) we hadn't already done so and 2) rehashing produced a new MD5 value
+<span class="pc bpc" id="L230" title="1 of 4 branches missed.">            if (!d.hasParameter(MD5_ORIGINAL) &amp;&amp; previouslyComputedMd5HasChanged(d, originalMD5)) {</span>
+<span class="fc" id="L231">                d.setParameter(MD5_ORIGINAL, originalMD5);</span>
+            }
+        }
+
+        // Set params if we have a hit
+<span class="fc bfc" id="L236" title="All 2 branches covered.">        if (d.hasParameter(KFF_PARAM_KNOWN_FILTER_NAME)) {</span>
+<span class="pc bpc" id="L237" title="1 of 2 branches missed.">            if (setFileTypeOnKnown) {</span>
+<span class="fc" id="L238">                d.setFileType(KFF_DUPE_CURRENT_FORM);</span>
+            }
+<span class="pc bpc" id="L240" title="1 of 2 branches missed.">            if (setFormOnKnownData) {</span>
+<span class="fc" id="L241">                d.replaceCurrentForm(KFF_DUPE_CURRENT_FORM);</span>
+            }
+<span class="fc bfc" id="L243" title="All 2 branches covered.">            if (truncateKnownData) {</span>
+<span class="pc bpc" id="L244" title="1 of 2 branches missed.">                if (useSbc) {</span>
+<span class="nc" id="L245">                    d.setChannelFactory(SeekableByteChannelHelper.EMPTY_CHANNEL_FACTORY);</span>
+                }
+<span class="fc" id="L247">                d.setData(null);</span>
+            }
+        }
+<span class="fc" id="L250">    }</span>
+
+    /**
+     * Capture the current CHECKSUM_MD5 parameter value, unless we've already preserved one in the MD5_ORIGINAL parameter
+     *
+     * @param d IBaseDataObject being processed
+     */
+    @Nullable
+    static String captureOriginalMD5BeforeRehashing(IBaseDataObject d) {
+        // If the IBDO already has an MD5_ORIGINAL parameter, return null.
+<span class="pc bpc" id="L260" title="1 of 2 branches missed.">        if (d.hasParameter(MD5_ORIGINAL)) {</span>
+<span class="nc" id="L261">            return null;</span>
+        }
+
+<span class="fc bfc" id="L264" title="All 2 branches covered.">        if (d.hasParameter(KFF_PARAM_MD5)) {</span>
+<span class="fc" id="L265">            var paramValue = d.getParameter(KFF_PARAM_MD5);</span>
+<span class="pc bpc" id="L266" title="2 of 4 branches missed.">            if (!paramValue.isEmpty() &amp;&amp; paramValue.getFirst() != null) {</span>
+<span class="fc" id="L267">                String originalMD5 = paramValue.getFirst().toString();</span>
+                // only preserve the KFF_PARAM_MD5 value if it's not blank
+<span class="fc" id="L269">                return StringUtils.trimToNull(originalMD5);</span>
+            }
+        }
+<span class="fc" id="L272">        return null;</span>
+    }
+
+    /**
+     * Returns true if the original MD5 is non-blank and is different from the current MD5 value
+     * 
+     * @param d IBaseDataObject being processed
+     * @param originalMD5 previously computed MD5 checksum
+     * @return true if the original MD5 is non-blank and is different from the current MD5 value
+     */
+    static boolean previouslyComputedMd5HasChanged(IBaseDataObject d, String originalMD5) {
+<span class="pc bpc" id="L283" title="1 of 4 branches missed.">        if (StringUtils.isNotBlank(originalMD5) &amp;&amp; d.hasParameter(KFF_PARAM_MD5)) {</span>
+<span class="fc" id="L284">            var paramValue = d.getParameter(KFF_PARAM_MD5);</span>
+<span class="pc bpc" id="L285" title="2 of 4 branches missed.">            if (!paramValue.isEmpty() &amp;&amp; paramValue.getFirst() != null) {</span>
+<span class="fc" id="L286">                String currentMD5 = paramValue.getFirst().toString();</span>
+<span class="fc bfc" id="L287" title="All 2 branches covered.">                return !originalMD5.equals(currentMD5);</span>
+            }
+        }
+<span class="fc" id="L290">        return false;</span>
+    }
+
+    /**
+     * Parent info has been copied in and must be reset for the child context
+     * 
+     * @param d the data object
+     */
+    public static void parentToChild(IBaseDataObject d) {
+<span class="fc" id="L299">        Object parentDupe = d.getParameter(KFF_PARAM_DUPE_HIT);</span>
+<span class="fc bfc" id="L300" title="All 2 branches covered.">        if (parentDupe != null) {</span>
+<span class="fc" id="L301">            d.deleteParameter(KFF_PARAM_DUPE_HIT);</span>
+<span class="fc" id="L302">            d.putParameter(KFF_PARAM_PARENT_HIT, parentDupe);</span>
+        }
+<span class="fc" id="L304">    }</span>
+
+    /**
+     * Determine if a hash value is present
+     * 
+     * @param d the payload
+     */
+    public static boolean hashPresent(IBaseDataObject d) {
+<span class="pc bpc" id="L312" title="2 of 6 branches missed.">        return d.getParameter(KFF_PARAM_MD5) != null || d.getParameter(KFF_PARAM_SHA1) != null || d.getParameter(KFF_PARAM_SHA256) != null</span>
+<span class="pc bpc" id="L313" title="2 of 4 branches missed.">                || d.getParameter(KFF_PARAM_SHA384) != null || d.getParameter(KFF_PARAM_SHA512) != null;</span>
+    }
+
+    /**
+     * Remove all hash params from the payload
+     * 
+     * @param d the payload
+     */
+    public static void removeHash(IBaseDataObject d) {
+<span class="fc" id="L322">        d.deleteParameter(KFF_PARAM_CRC32);</span>
+<span class="fc" id="L323">        d.deleteParameter(KFF_PARAM_MD5);</span>
+<span class="fc" id="L324">        d.deleteParameter(KFF_PARAM_SHA1);</span>
+<span class="fc" id="L325">        d.deleteParameter(KFF_PARAM_SHA256);</span>
+<span class="fc" id="L326">        d.deleteParameter(KFF_PARAM_SHA384);</span>
+<span class="fc" id="L327">        d.deleteParameter(KFF_PARAM_SHA512);</span>
+<span class="fc" id="L328">        d.deleteParameter(KFF_PARAM_SSDEEP);</span>
+<span class="fc" id="L329">    }</span>
+
+    /**
+     * Get the SHA-1 hash value. It's the default. The standard. Don't leave home without it.
+     * 
+     * @param d the payload
+     */
+    public static String getHashValue(IBaseDataObject d) {
+<span class="fc" id="L337">        return getSha1Value(d);</span>
+    }
+
+    /**
+     * Set the supplied hash into the right hash slot We can determine the right slot based on the value of the hash
+     * 
+     * @param d the payload
+     * @param hash the value
+     */
+    public static void setHashValue(IBaseDataObject d, @Nullable String hash) {
+<span class="pc bpc" id="L347" title="1 of 2 branches missed.">        int hl = hash != null ? hash.length() : -1;</span>
+
+<span class="pc bpc" id="L349" title="1 of 4 branches missed.">        if (hash != null &amp;&amp; hash.indexOf(&quot;:&quot;) &gt; -1) {</span>
+<span class="fc" id="L350">            setSsdeepValue(d, hash);</span>
+<span class="fc" id="L351">            return;</span>
+        }
+
+<span class="pc bpc" id="L354" title="1 of 6 branches missed.">        switch (hl) {</span>
+<span class="fc" id="L355">            case 32 -&gt; setMd5Value(d, hash);</span>
+<span class="fc" id="L356">            case 40 -&gt; setSha1Value(d, hash);</span>
+<span class="fc" id="L357">            case 64 -&gt; setSha256Value(d, hash);</span>
+<span class="fc" id="L358">            case 96 -&gt; setSha384Value(d, hash);</span>
+<span class="fc" id="L359">            case 128 -&gt; setSha512Value(d, hash);</span>
+<span class="nc" id="L360">            default -&gt; logger.warn(&quot;Hash value {} doesn't work here&quot;, hl);</span>
+        }
+<span class="fc" id="L362">    }</span>
+
+    /**
+     * Get the MD5 hash value
+     * 
+     * @param d the payload
+     */
+    public static String getMd5Value(IBaseDataObject d) {
+<span class="fc" id="L370">        return d.getParameterAsString(KFF_PARAM_MD5);</span>
+    }
+
+    /**
+     * Set the MD5 hash value
+     * 
+     * @param d the payload
+     * @param hash the value
+     */
+    public static void setMd5Value(IBaseDataObject d, String hash) {
+<span class="fc" id="L380">        d.setParameter(KFF_PARAM_MD5, hash);</span>
+<span class="fc" id="L381">    }</span>
+
+    /**
+     * Get the SHA-1 hash value
+     * 
+     * @param d the payload
+     */
+    public static String getSha1Value(IBaseDataObject d) {
+<span class="fc" id="L389">        return d.getParameterAsString(KFF_PARAM_SHA1);</span>
+    }
+
+    /**
+     * Set the SHA-1 hash value
+     * 
+     * @param d the payload
+     * @param hash the value
+     */
+    public static void setSha1Value(IBaseDataObject d, String hash) {
+<span class="fc" id="L399">        d.setParameter(KFF_PARAM_SHA1, hash);</span>
+<span class="fc" id="L400">    }</span>
+
+    /**
+     * Get the SHA-256 hash value
+     * 
+     * @param d the payload
+     */
+    public static String getSha256Value(IBaseDataObject d) {
+<span class="fc" id="L408">        return d.getParameterAsString(KFF_PARAM_SHA256);</span>
+    }
+
+    /**
+     * Set the SHA-256 hash value
+     * 
+     * @param d the payload
+     * @param hash the value
+     */
+    public static void setSha256Value(IBaseDataObject d, String hash) {
+<span class="fc" id="L418">        d.setParameter(KFF_PARAM_SHA256, hash);</span>
+<span class="fc" id="L419">    }</span>
+
+    /**
+     * Get the SHA-384 hash value
+     * 
+     * @param d the payload
+     */
+    public static String getSha384Value(IBaseDataObject d) {
+<span class="fc" id="L427">        return d.getParameterAsString(KFF_PARAM_SHA384);</span>
+    }
+
+    /**
+     * Set the SHA-384 hash value
+     * 
+     * @param d the payload
+     * @param hash the value
+     */
+    public static void setSha384Value(IBaseDataObject d, String hash) {
+<span class="fc" id="L437">        d.setParameter(KFF_PARAM_SHA384, hash);</span>
+<span class="fc" id="L438">    }</span>
+
+    /**
+     * Get the SHA-512 hash value
+     * 
+     * @param d the payload
+     */
+    public static String getSha512Value(IBaseDataObject d) {
+<span class="fc" id="L446">        return d.getParameterAsString(KFF_PARAM_SHA512);</span>
+    }
+
+    /**
+     * Set the SHA-512 hash value
+     * 
+     * @param d the payload
+     * @param hash the value
+     */
+    public static void setSha512Value(IBaseDataObject d, String hash) {
+<span class="fc" id="L456">        d.setParameter(KFF_PARAM_SHA512, hash);</span>
+<span class="fc" id="L457">    }</span>
+
+    /**
+     * Get the SSDEEP hash value
+     * 
+     * @param d the payload
+     */
+    public static String getSsdeepValue(IBaseDataObject d) {
+<span class="fc" id="L465">        return d.getParameterAsString(KFF_PARAM_SSDEEP);</span>
+    }
+
+    /**
+     * Set the SSDEEP hash value
+     * 
+     * @param d the payload
+     * @param hash the value
+     */
+    public static void setSsdeepValue(IBaseDataObject d, String hash) {
+<span class="fc" id="L475">        d.setParameter(KFF_PARAM_SSDEEP, hash);</span>
+<span class="fc" id="L476">    }</span>
+
+    /**
+     * Get the best of the available hashes, might be null of none are enabled
+     * 
+     * @param d the payload
+     * @return the best hash value we have
+     */
+    public static String getBestAvailableHash(IBaseDataObject d) {
+<span class="fc bfc" id="L485" title="All 2 branches covered.">        if (d.getParameter(KFF_PARAM_SHA512) != null) {</span>
+<span class="fc" id="L486">            return d.getParameterAsString(KFF_PARAM_SHA512);</span>
+        }
+<span class="pc bpc" id="L488" title="1 of 2 branches missed.">        if (d.getParameter(KFF_PARAM_SHA384) != null) {</span>
+<span class="fc" id="L489">            return d.getParameterAsString(KFF_PARAM_SHA384);</span>
+        }
+<span class="nc bnc" id="L491" title="All 2 branches missed.">        if (d.getParameter(KFF_PARAM_SHA256) != null) {</span>
+<span class="nc" id="L492">            return d.getParameterAsString(KFF_PARAM_SHA256);</span>
+        }
+<span class="nc bnc" id="L494" title="All 2 branches missed.">        if (d.getParameter(KFF_PARAM_SHA1) != null) {</span>
+<span class="nc" id="L495">            return d.getParameterAsString(KFF_PARAM_SHA1);</span>
+        }
+<span class="nc" id="L497">        return d.getParameterAsString(KFF_PARAM_MD5);</span>
+    }
+
+    @Nullable
+    public static String createMurmurHash(IBaseDataObject d) {
+<span class="pc bpc" id="L502" title="1 of 6 branches missed.">        if (!d.hasParameter(KFF_PARAM_MD5) || !d.hasParameter(KFF_PARAM_SHA1) || !d.hasParameter(KFF_PARAM_SHA256)) {</span>
+<span class="fc" id="L503">            logger.warn(&quot;Cannot compute murmur hash for {} because not all hashes are set&quot;, d.shortName());</span>
+<span class="fc" id="L504">            return null;</span>
+        }
+
+<span class="fc" id="L507">        final String md5 = d.getParameterAsString(KFF_PARAM_MD5);</span>
+<span class="fc" id="L508">        final String sha1 = d.getParameterAsString(KFF_PARAM_SHA1);</span>
+<span class="fc" id="L509">        final String sha256 = d.getParameterAsString(KFF_PARAM_SHA256);</span>
+
+<span class="fc" id="L511">        return createMurmurHash(md5, sha1, sha256);</span>
+    }
+
+    protected static String createMurmurHash(String md5, String sha1, String sha256) {
+<span class="fc" id="L515">        HashCode hashCode = Hashing.murmur3_128().newHasher()</span>
+<span class="fc" id="L516">                .putString(md5, StandardCharsets.UTF_8)</span>
+<span class="fc" id="L517">                .putString(sha1, StandardCharsets.UTF_8)</span>
+<span class="fc" id="L518">                .putString(sha256, StandardCharsets.UTF_8)</span>
+<span class="fc" id="L519">                .hash();</span>
+
+<span class="fc" id="L521">        return new StringBuilder(hashCode.toString())</span>
+<span class="fc" id="L522">                .insert(20, &quot;-&quot;)</span>
+<span class="fc" id="L523">                .insert(16, &quot;-&quot;)</span>
+<span class="fc" id="L524">                .insert(12, &quot;-&quot;)</span>
+<span class="fc" id="L525">                .insert(8, &quot;-&quot;)</span>
+<span class="fc" id="L526">                .toString();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

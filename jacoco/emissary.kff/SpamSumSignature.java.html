@@ -1,0 +1,182 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SpamSumSignature.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Emissary</a> &gt; <a href="index.source.html" class="el_package">emissary.kff</a> &gt; <span class="el_source">SpamSumSignature.java</span></div><h1>SpamSumSignature.java</h1><pre class="source lang-java linenums">package emissary.kff;
+
+import java.util.Arrays;
+import java.util.Objects;
+
+/**
+ * A java port of the ssdeep code for &quot;fuzzy hashing&quot;. http://ssdeep.sourceforge.net There are a number of ports out
+ * there that all look basically the same. This one is from
+ * https://opensourceprojects.eu/p/triplecheck/code/23/tree/tool/src/ssdeep/
+ * 
+ * A new ssdeep hash gets calculated and saved at each level of unwrapping.
+ */
+
+public class SpamSumSignature {
+    // *****************************************************
+    // FIELDS
+    // *****************************************************
+
+    private/* uint */long blockSize;
+    private final byte[] hash1;
+    private final byte[] hash2;
+
+    // *****************************************************
+    // UTILS
+    // *****************************************************
+
+    /**
+     * &lt;p&gt;
+     * Change a string into an array of bytes
+     */
+    public static byte[] getBytes(String str) {
+<span class="fc" id="L32">        byte[] r = new byte[str.length()];</span>
+<span class="fc bfc" id="L33" title="All 2 branches covered.">        for (int i = 0; i &lt; r.length; i++) {</span>
+<span class="fc" id="L34">            r[i] = (byte) str.charAt(i);</span>
+        }
+<span class="fc" id="L36">        return r;</span>
+    }
+
+    /**
+     * &lt;p&gt;
+     * Change a string into an array of bytes
+     */
+    public static String getString(byte[] hsh) {
+<span class="fc" id="L44">        String r = &quot;&quot;;</span>
+<span class="fc bfc" id="L45" title="All 2 branches covered.">        for (int i = 0; i &lt; hsh.length; i++) {</span>
+<span class="fc" id="L46">            r += (char) hsh[i];</span>
+        }
+<span class="fc" id="L48">        return r;</span>
+    }
+
+    // *****************************************************
+    // CONSTRUCTOR
+    // *****************************************************/
+
+    /**
+     * &lt;p&gt;
+     * Initializes a new instance of the {@code SpamSumSignature} class.
+     * 
+     * @param signature The signature.
+     */
+<span class="fc" id="L61">    public SpamSumSignature(String signature) {</span>
+<span class="pc bpc" id="L62" title="1 of 2 branches missed.">        if (null == signature) {</span>
+<span class="nc" id="L63">            throw new IllegalArgumentException(&quot;Signature string cannot be null or empty.&quot; + &quot;\r\nParameter name: &quot; + &quot;signature&quot;);</span>
+        }
+
+<span class="fc" id="L66">        int idx1 = signature.indexOf(':');</span>
+<span class="fc" id="L67">        int idx2 = signature.indexOf(':', idx1 + 1);</span>
+
+<span class="pc bpc" id="L69" title="1 of 2 branches missed.">        if (idx1 &lt; 0) {</span>
+<span class="nc" id="L70">            throw new IllegalArgumentException(&quot;Signature is not valid.&quot; + &quot;\r\nParameter name: &quot; + &quot;signature&quot;);</span>
+        }
+
+<span class="pc bpc" id="L73" title="1 of 2 branches missed.">        if (idx2 &lt; 0) {</span>
+<span class="nc" id="L74">            throw new IllegalArgumentException(&quot;Signature is not valid.&quot; + &quot;\r\nParameter name: &quot; + &quot;signature&quot;);</span>
+        }
+
+<span class="fc" id="L77">        blockSize = Integer.parseInt(signature.substring(0, 0 + idx1));</span>
+<span class="fc" id="L78">        hash1 = getBytes(signature.substring(idx1 + 1, idx1 + 1 + idx2 - idx1 - 1));</span>
+<span class="fc" id="L79">        hash2 = getBytes(signature.substring(idx2 + 1));</span>
+<span class="fc" id="L80">    }</span>
+
+<span class="fc" id="L82">    public SpamSumSignature(long blockSize, byte[] hash1, byte[] hash2) {</span>
+<span class="fc" id="L83">        this.blockSize = blockSize;</span>
+<span class="fc" id="L84">        this.hash1 = hash1;</span>
+<span class="fc" id="L85">        this.hash2 = hash2;</span>
+<span class="fc" id="L86">    }</span>
+
+    // *****************************************************
+    // METHODS
+    // *****************************************************
+
+    @Override
+    public boolean equals(Object obj) {
+<span class="nc bnc" id="L94" title="All 2 branches missed.">        if (!(obj instanceof SpamSumSignature spamSumSignature)) {</span>
+<span class="nc" id="L95">            return false;</span>
+        }
+
+<span class="nc" id="L98">        return this.isEqual(spamSumSignature);</span>
+    }
+
+    @Override
+    public int hashCode() {
+<span class="nc" id="L103">        return Objects.hash(blockSize, Arrays.hashCode(hash1), Arrays.hashCode(hash2));</span>
+    }
+
+    public boolean isEqual(SpamSumSignature other) {
+<span class="nc bnc" id="L107" title="All 2 branches missed.">        if (this.blockSize != other.blockSize) {</span>
+<span class="nc" id="L108">            return false;</span>
+        }
+
+<span class="nc bnc" id="L111" title="All 2 branches missed.">        if (this.hash1.length != other.hash1.length) {</span>
+<span class="nc" id="L112">            return false;</span>
+        }
+
+<span class="nc bnc" id="L115" title="All 2 branches missed.">        if (this.hash2.length != other.hash2.length) {</span>
+<span class="nc" id="L116">            return false;</span>
+        }
+
+<span class="nc bnc" id="L119" title="All 2 branches missed.">        for (int idx = 0; idx &lt; hash1.length; idx++) {</span>
+<span class="nc bnc" id="L120" title="All 2 branches missed.">            if (this.hash1[idx] != other.hash1[idx]) {</span>
+<span class="nc" id="L121">                return false;</span>
+            }
+        }
+
+<span class="nc bnc" id="L125" title="All 2 branches missed.">        for (int idx = 0; idx &lt; hash2.length; idx++) {</span>
+<span class="nc bnc" id="L126" title="All 2 branches missed.">            if (this.hash2[idx] != other.hash2[idx]) {</span>
+<span class="nc" id="L127">                return false;</span>
+            }
+        }
+
+<span class="nc" id="L131">        return true;</span>
+    }
+
+    @Override
+    public String toString() {
+<span class="fc" id="L136">        String hashText1 = getString(hash1);</span>
+<span class="fc" id="L137">        String hashText2 = getString(hash2);</span>
+<span class="fc" id="L138">        return blockSize + &quot;:&quot; + hashText1 + &quot;:&quot; + hashText2;</span>
+    }
+
+    // *****************************************************
+    // PROPERTIES
+    // *****************************************************
+
+    /**
+     * &lt;p&gt;
+     * Gets the size of the block. Value: The size of the block.
+     */
+    public/* uint */long getBlockSize() {
+<span class="fc" id="L150">        return blockSize;</span>
+    }
+
+    /**
+     * &lt;p&gt;
+     * Gets the first hash part. Value: The first hash part.
+     */
+    public byte[] getHashPart1() {
+<span class="fc" id="L158">        return hash1;</span>
+    }
+
+    /**
+     * &lt;p&gt;
+     * Gets the second hash part. Value: The second hash part.
+     */
+    public byte[] getHashPart2() {
+<span class="fc" id="L166">        return hash2;</span>
+    }
+
+    @SuppressWarnings(&quot;SystemOut&quot;)
+    public static void main(String[] args) {
+<span class="nc bnc" id="L171" title="All 2 branches missed.">        if (args.length != 2) {</span>
+<span class="nc" id="L172">            System.out.println(&quot;Usage: SpamSumSignature ssdeep1 ssdeep2\nUse the full ssdeep value (xx:yyy:zzz).&quot;</span>
+                    + &quot;\nReturns the score between the two values.&quot;);
+<span class="nc" id="L174">            System.exit(1);</span>
+        }
+<span class="nc" id="L176">        SpamSumSignature sss1 = new SpamSumSignature(args[0]);</span>
+<span class="nc" id="L177">        SpamSumSignature sss2 = new SpamSumSignature(args[1]);</span>
+<span class="nc" id="L178">        Ssdeep ssdeep = new Ssdeep();</span>
+<span class="nc" id="L179">        System.out.println(&quot;&quot; + ssdeep.compare(sss1, sss2));</span>
+<span class="nc" id="L180">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>JournalWriter.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Emissary</a> &gt; <a href="index.source.html" class="el_package">emissary.output.roller.journal</a> &gt; <span class="el_source">JournalWriter.java</span></div><h1>JournalWriter.java</h1><pre class="source lang-java linenums">package emissary.output.roller.journal;
+
+import jakarta.annotation.Nullable;
+
+import java.io.Closeable;
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.util.concurrent.locks.ReentrantLock;
+
+import static emissary.output.roller.journal.Journal.SEP;
+import static java.nio.charset.StandardCharsets.UTF_8;
+
+/**
+ * BG Write ahead log to track progress, often files, that have been successfully flushed to disk. The file itself
+ * contains metadata at the start, followed by a collection of log entries of fixed length, currently 1024. Leading
+ * metadata is in the format:
+ *
+ * &lt;code&gt;
+ * [Journal Magic][Journal Version][Journal key.size()][Journal key.getBytes()][Journal Sequence Number][null byte][1-n Journal Entries]
+ * &lt;/code&gt;
+ *
+ * Record format:
+ *
+ * &lt;code&gt;
+ * [Journal sequence number][null byte][Entry value.size()][null byte][Entry val.getBytes()][null byte][position][null padded to fixed len]
+ * &lt;/code&gt;
+ */
+public class JournalWriter implements Closeable {
+
+<span class="fc" id="L34">    private final ReentrantLock lock = new ReentrantLock();</span>
+<span class="fc" id="L35">    @Nullable</span>
+<span class="fc" id="L36">    private ByteBuffer b = ByteBuffer.allocateDirect(Journal.ENTRY_LENGTH);</span>
+    // full path to journal file
+    final Path journalPath;
+    // current sequence value
+    private long sequence;
+    byte version;
+    String key;
+    // persisted journal
+    @Nullable
+    FileChannel journal;
+    JournalEntry prev;
+
+    public JournalWriter(final Path dir, final String key) throws IOException {
+<span class="fc" id="L49">        this(dir, key, key);</span>
+<span class="fc" id="L50">    }</span>
+
+<span class="fc" id="L52">    public JournalWriter(final Path dir, final String journalFileName, final String key) throws IOException {</span>
+<span class="fc" id="L53">        this.journalPath = dir.resolve(journalFileName + Journal.EXT);</span>
+<span class="fc" id="L54">        this.key = key;</span>
+<span class="fc" id="L55">        checkJournal();</span>
+<span class="fc" id="L56">    }</span>
+
+    private void checkJournal() throws IOException {
+<span class="pc bpc" id="L59" title="3 of 4 branches missed.">        if (Files.exists(journalPath) &amp;&amp; Files.size(journalPath) &gt; 0L) {</span>
+<span class="nc" id="L60">            throw new IllegalStateException(&quot;Journals Are Immutable&quot;);</span>
+        } else {
+<span class="fc" id="L62">            Files.deleteIfExists(journalPath);</span>
+        }
+<span class="fc" id="L64">    }</span>
+
+    /**
+     * Write to journal
+     *
+     * @return position difference between last entry and current
+     */
+    public long write(JournalEntry e) throws IOException {
+<span class="fc" id="L72">        lock.lock();</span>
+        try {
+<span class="fc bfc" id="L74" title="All 2 branches covered.">            if (journal == null) {</span>
+<span class="fc" id="L75">                writeHeader();</span>
+            }
+<span class="fc" id="L77">            b.clear();</span>
+<span class="fc" id="L78">            b.putLong(++sequence);</span>
+<span class="fc" id="L79">            b.put(SEP);</span>
+<span class="fc" id="L80">            e.serialize(b);</span>
+            // fixed record length format so zero out everything
+<span class="fc" id="L82">            nullpad();</span>
+<span class="fc" id="L83">            write();</span>
+<span class="fc bfc" id="L84" title="All 2 branches covered.">            return prev == null ? e.offset : e.offset - prev.offset;</span>
+        } finally {
+<span class="fc" id="L86">            prev = e;</span>
+<span class="fc" id="L87">            lock.unlock();</span>
+        }
+    }
+
+    private void write() throws IOException {
+<span class="fc" id="L92">        b.flip();</span>
+<span class="fc" id="L93">        journal.write(b);</span>
+<span class="fc" id="L94">        b.clear();</span>
+<span class="fc" id="L95">    }</span>
+
+    private void writeHeader() throws IOException {
+<span class="fc" id="L98">        this.journal = FileChannel.open(journalPath, StandardOpenOption.CREATE, StandardOpenOption.READ, StandardOpenOption.WRITE);</span>
+<span class="fc" id="L99">        b.clear();</span>
+<span class="fc" id="L100">        b.put(Journal.MAGIC);</span>
+<span class="fc" id="L101">        b.put(Journal.CURRENT_VERSION);</span>
+<span class="fc" id="L102">        byte[] keyBytes = key.getBytes(UTF_8);</span>
+<span class="fc" id="L103">        b.putInt(keyBytes.length);</span>
+<span class="fc bfc" id="L104" title="All 2 branches covered.">        for (int i = 0; i &lt; keyBytes.length; i++) {</span>
+<span class="pc bpc" id="L105" title="1 of 2 branches missed.">            if (b.remaining() == 0) {</span>
+<span class="nc" id="L106">                write();</span>
+            }
+<span class="fc" id="L108">            b.put(keyBytes[i]);</span>
+        }
+<span class="pc bpc" id="L110" title="1 of 2 branches missed.">        if (b.remaining() &lt; Journal.NINE) {</span>
+<span class="nc" id="L111">            write();</span>
+        }
+<span class="fc" id="L113">        sequence = System.currentTimeMillis();</span>
+<span class="fc" id="L114">        b.putLong(sequence);</span>
+<span class="fc" id="L115">        b.put(SEP);</span>
+<span class="fc" id="L116">        write();</span>
+<span class="fc" id="L117">    }</span>
+
+    // fill buffer with zeros from current position to limit
+    private void nullpad() {
+<span class="fc bfc" id="L121" title="All 2 branches covered.">        while (b.hasRemaining()) {</span>
+<span class="fc" id="L122">            b.put(SEP);</span>
+        }
+<span class="fc" id="L124">    }</span>
+
+    /**
+     * Closes underlying journal channel.
+     */
+    @Override
+    public void close() throws IOException {
+<span class="fc" id="L131">        lock.lock();</span>
+        try {
+<span class="fc bfc" id="L133" title="All 2 branches covered.">            if (journal != null) {</span>
+<span class="fc" id="L134">                journal.close();</span>
+            }
+<span class="fc" id="L136">            journal = null;</span>
+<span class="fc" id="L137">            b = null;</span>
+        } finally {
+<span class="fc" id="L139">            lock.unlock();</span>
+        }
+<span class="fc" id="L141">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

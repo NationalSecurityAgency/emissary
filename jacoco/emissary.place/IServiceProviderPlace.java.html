@@ -1,0 +1,243 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>IServiceProviderPlace.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Emissary</a> &gt; <a href="index.source.html" class="el_package">emissary.place</a> &gt; <span class="el_source">IServiceProviderPlace.java</span></div><h1>IServiceProviderPlace.java</h1><pre class="source lang-java linenums">package emissary.place;
+
+import emissary.config.ConfigUtil;
+import emissary.config.Configurator;
+import emissary.core.IBaseDataObject;
+import emissary.core.MobileAgent;
+import emissary.core.NamespaceException;
+import emissary.core.ResourceException;
+import emissary.directory.DirectoryEntry;
+
+import jakarta.annotation.Nullable;
+import org.apache.commons.collections4.CollectionUtils;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * IServiceProviderPlace. IServiceProviderPlaces can be created by the emissary.admin.PlaceStarter and registered with
+ * the emissary.directory.IDirectoryPlace to make their respective services available and a specified cost and quality
+ * throughout the system.
+ */
+public interface IServiceProviderPlace {
+
+    String DOT = &quot;.&quot;;
+
+    /**
+     * Used as a marker on the transofrm history of a payload when we sprout it, between the parent's history and the new
+     * history of the sprout
+     */
+    String SPROUT_KEY = &quot;&lt;SPROUT&gt;&quot;;
+
+    /**
+     * Return list of next places to go with data. Delegation call through to our IDirectoryPlace
+     * 
+     * @param dataId the SERVICE_NAME::SERVICE_TYPE
+     * @param lastPlace last place visited
+     * @return list of DirectoryEntry
+     */
+    List&lt;DirectoryEntry&gt; nextKeys(String dataId, IBaseDataObject payload, DirectoryEntry lastPlace);
+
+    /**
+     * Add a service proxy to a running place. Duplicates are ignored.
+     * 
+     * @param serviceProxy the new proxy string to add
+     */
+    void addServiceProxy(String serviceProxy);
+
+    /**
+     * Add a full key to the running place.
+     * 
+     * @param key the new key
+     */
+    void addKey(String key);
+
+    /**
+     * Remove key
+     * 
+     * @param key the key to remove
+     */
+    void removeKey(String key);
+
+    /**
+     * Remove a service proxy from the running place. Proxy strings not found registered will be ignored
+     * 
+     * @param serviceProxy the proxy string to remove
+     */
+    void removeServiceProxy(String serviceProxy);
+
+    /**
+     * Shutdown the place, freeing any resources
+     */
+    void shutDown();
+
+    /**
+     * Visiting agents call here to have a payload processed
+     * 
+     * @param payload the payload to be processed
+     */
+    void agentProcessCall(IBaseDataObject payload) throws ResourceException;
+
+    /**
+     * Return an entry representing this place in the directory
+     */
+    DirectoryEntry getDirectoryEntry();
+
+    /**
+     * Method called by the HD Agents to process a payload
+     * 
+     * @param payload the payload to be processed
+     * @return list of IBaseDataObject result attachments
+     */
+    List&lt;IBaseDataObject&gt; agentProcessHeavyDuty(IBaseDataObject payload) throws Exception;
+
+    /**
+     * Method called by the HD Agents for bulk processing of payloads
+     * 
+     * @param payloadList list of payloads to be processed
+     * @return list of IBaseDataObject result attachments
+     */
+    List&lt;IBaseDataObject&gt; agentProcessHeavyDuty(List&lt;IBaseDataObject&gt; payloadList) throws Exception;
+
+    /**
+     * Override point for HD Agent calls
+     * 
+     * @param payload the payload to be processed
+     * @return list of IBaseDataObject result attachments
+     */
+    List&lt;IBaseDataObject&gt; processHeavyDuty(IBaseDataObject payload) throws ResourceException;
+
+    /**
+     * Override point for non-HD agent calls
+     * 
+     * @param payload the payload to be processed
+     */
+    void process(IBaseDataObject payload) throws ResourceException;
+
+    /**
+     * Get key for place, first one on list with '*' as service proxy if there are multiple entries
+     * 
+     * @return the key of this place in the directory
+     */
+    String getKey();
+
+    /**
+     * List the keys for this place registration
+     * 
+     * @return list of string complete keys
+     */
+    Set&lt;String&gt; getKeys();
+
+    /**
+     * Return a set of the service proxies
+     * 
+     * @return set of string values
+     */
+    Set&lt;String&gt; getProxies();
+
+    /**
+     * Return the first service proxy on the list
+     * 
+     * @return SERVICE_PROXY value or empty string if none
+     */
+    String getPrimaryProxy();
+
+    /**
+     * Get place name
+     * 
+     * @return string name of the place
+     */
+    String getPlaceName();
+
+    /**
+     * Get custom resource limitation in millis if specified
+     * 
+     * @return -2 if not specified, or long millis if specified
+     */
+    long getResourceLimitMillis();
+
+
+    /**
+     * Get the agent that is currently responsible for this thread
+     */
+    MobileAgent getAgent() throws NamespaceException;
+
+    /**
+     * Returns whether form is denied
+     */
+    boolean isDenied(String s);
+
+    void setPlaceLocation(String placeLocation);
+
+    void setConfigLocations(List&lt;String&gt; configLocations);
+
+
+    /**
+     * Load the configurator
+     *
+     * @param configStream the stream to use or null to auto configure
+     */
+    default Configurator loadConfigurator(@Nullable InputStream configStream, String placeLocation) throws IOException {
+        // Read the configuration stream
+<span class="fc bfc" id="L185" title="All 2 branches covered.">        if (configStream != null) {</span>
+            // Use supplied stream
+<span class="fc" id="L187">            return ConfigUtil.getConfigInfo(configStream);</span>
+        }
+<span class="fc" id="L189">        return loadConfigurator(placeLocation);</span>
+    }
+
+    /**
+     * Load the configurator
+     *
+     * @param configFileName the file name to use or null to auto configure
+     */
+    default Configurator loadConfigurator(@Nullable String configFileName, String placeLocation) throws IOException {
+        // Read the configuration stream
+<span class="fc bfc" id="L199" title="All 2 branches covered.">        if (configFileName != null) {</span>
+            // Use supplied stream
+<span class="fc" id="L201">            return ConfigUtil.getConfigInfo(configFileName);</span>
+        }
+<span class="fc" id="L203">        return loadConfigurator(placeLocation);</span>
+    }
+
+    /**
+     * Load the configurator, figuring out whence automatically
+     */
+    default Configurator loadConfigurator(@Nullable String placeLocation) throws IOException {
+<span class="fc bfc" id="L210" title="All 2 branches covered.">        if (placeLocation == null) {</span>
+<span class="fc" id="L211">            placeLocation = this.getClass().getSimpleName();</span>
+        }
+<span class="fc" id="L213">        setPlaceLocation(placeLocation);</span>
+
+        // Extract config data stream name from place location
+        // and try finding config info with and without the
+        // package name of this class (in that order)
+<span class="fc" id="L218">        String myPackage = this.getClass().getPackage().getName();</span>
+<span class="fc" id="L219">        List&lt;String&gt; configLocs = new ArrayList&lt;&gt;();</span>
+        // Dont use KeyManipulator for this, only works when hostname/fqdn has dots
+<span class="fc" id="L221">        int pos = placeLocation.lastIndexOf(&quot;/&quot;);</span>
+<span class="fc bfc" id="L222" title="All 2 branches covered.">        String serviceClass = pos &gt; -1 ? placeLocation.substring(pos + 1) : placeLocation;</span>
+<span class="fc" id="L223">        configLocs.add(myPackage + DOT + serviceClass + ConfigUtil.CONFIG_FILE_ENDING);</span>
+<span class="fc" id="L224">        configLocs.add(serviceClass + ConfigUtil.CONFIG_FILE_ENDING);</span>
+<span class="fc" id="L225">        setConfigLocations(configLocs);</span>
+<span class="fc" id="L226">        return ConfigUtil.getConfigInfo(configLocs);</span>
+    }
+
+    /**
+     * Reload the {@link Configurator}
+     *
+     * @param configLocations the list of configuration files to load
+     * @throws IOException if there is an issue loading the config
+     */
+    default Configurator loadConfigurator(@Nullable final List&lt;String&gt; configLocations, final String placeLocation) throws IOException {
+<span class="pc bpc" id="L236" title="1 of 2 branches missed.">        if (CollectionUtils.isNotEmpty(configLocations)) {</span>
+<span class="nc" id="L237">            return ConfigUtil.getConfigInfo(configLocations);</span>
+        }
+<span class="fc" id="L239">        return loadConfigurator(placeLocation);</span>
+    }
+
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

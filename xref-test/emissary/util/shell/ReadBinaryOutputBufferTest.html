@@ -15,25 +15,26 @@
 <a class="jxr_linenumber" name="L7" href="#L7">7</a>   <strong class="jxr_keyword">import</strong> java.io.InputStream;
 <a class="jxr_linenumber" name="L8" href="#L8">8</a>   <strong class="jxr_keyword">import</strong> java.nio.charset.Charset;
 <a class="jxr_linenumber" name="L9" href="#L9">9</a>   
-<a class="jxr_linenumber" name="L10" href="#L10">10</a>  <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> org.junit.jupiter.api.Assertions.assertArrayEquals;
-<a class="jxr_linenumber" name="L11" href="#L11">11</a>  <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> org.junit.jupiter.api.Assertions.assertNotNull;
-<a class="jxr_linenumber" name="L12" href="#L12">12</a>  <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> org.junit.jupiter.api.Assertions.fail;
-<a class="jxr_linenumber" name="L13" href="#L13">13</a>  
-<a class="jxr_linenumber" name="L14" href="#L14">14</a>  <strong class="jxr_keyword">class</strong> <a name="ReadBinaryOutputBufferTest" href="../../../emissary/util/shell/ReadBinaryOutputBufferTest.html#ReadBinaryOutputBufferTest">ReadBinaryOutputBufferTest</a> {
-<a class="jxr_linenumber" name="L15" href="#L15">15</a>  
-<a class="jxr_linenumber" name="L16" href="#L16">16</a>      @Test
-<a class="jxr_linenumber" name="L17" href="#L17">17</a>      <strong class="jxr_keyword">void</strong> runImpl() {
-<a class="jxr_linenumber" name="L18" href="#L18">18</a>          <strong class="jxr_keyword">try</strong> (InputStream is = IOUtils.toInputStream(<span class="jxr_string">"Testing"</span>, Charset.defaultCharset())) {
-<a class="jxr_linenumber" name="L19" href="#L19">19</a>              ReadBinaryOutputBuffer buffer = <strong class="jxr_keyword">new</strong> ReadBinaryOutputBuffer(is, <strong class="jxr_keyword">new</strong> ByteArrayOutputStream());
-<a class="jxr_linenumber" name="L20" href="#L20">20</a>              buffer.runImpl();
-<a class="jxr_linenumber" name="L21" href="#L21">21</a>              buffer.finish();
-<a class="jxr_linenumber" name="L22" href="#L22">22</a>              assertArrayEquals(<span class="jxr_string">"Testing"</span>.getBytes(), buffer.getBytes());
-<a class="jxr_linenumber" name="L23" href="#L23">23</a>              assertNotNull(buffer.getByteStream());
-<a class="jxr_linenumber" name="L24" href="#L24">24</a>          } <strong class="jxr_keyword">catch</strong> (Exception e) {
-<a class="jxr_linenumber" name="L25" href="#L25">25</a>              fail(e);
-<a class="jxr_linenumber" name="L26" href="#L26">26</a>          }
-<a class="jxr_linenumber" name="L27" href="#L27">27</a>      }
-<a class="jxr_linenumber" name="L28" href="#L28">28</a>  }
+<a class="jxr_linenumber" name="L10" href="#L10">10</a>  <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> java.nio.charset.StandardCharsets.UTF_8;
+<a class="jxr_linenumber" name="L11" href="#L11">11</a>  <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> org.junit.jupiter.api.Assertions.assertArrayEquals;
+<a class="jxr_linenumber" name="L12" href="#L12">12</a>  <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> org.junit.jupiter.api.Assertions.assertNotNull;
+<a class="jxr_linenumber" name="L13" href="#L13">13</a>  <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> org.junit.jupiter.api.Assertions.fail;
+<a class="jxr_linenumber" name="L14" href="#L14">14</a>  
+<a class="jxr_linenumber" name="L15" href="#L15">15</a>  <strong class="jxr_keyword">class</strong> <a name="ReadBinaryOutputBufferTest" href="../../../emissary/util/shell/ReadBinaryOutputBufferTest.html#ReadBinaryOutputBufferTest">ReadBinaryOutputBufferTest</a> {
+<a class="jxr_linenumber" name="L16" href="#L16">16</a>  
+<a class="jxr_linenumber" name="L17" href="#L17">17</a>      @Test
+<a class="jxr_linenumber" name="L18" href="#L18">18</a>      <strong class="jxr_keyword">void</strong> runImpl() {
+<a class="jxr_linenumber" name="L19" href="#L19">19</a>          <strong class="jxr_keyword">try</strong> (InputStream is = IOUtils.toInputStream(<span class="jxr_string">"Testing"</span>, Charset.defaultCharset())) {
+<a class="jxr_linenumber" name="L20" href="#L20">20</a>              ReadBinaryOutputBuffer buffer = <strong class="jxr_keyword">new</strong> ReadBinaryOutputBuffer(is, <strong class="jxr_keyword">new</strong> ByteArrayOutputStream());
+<a class="jxr_linenumber" name="L21" href="#L21">21</a>              buffer.runImpl();
+<a class="jxr_linenumber" name="L22" href="#L22">22</a>              buffer.finish();
+<a class="jxr_linenumber" name="L23" href="#L23">23</a>              assertArrayEquals(<span class="jxr_string">"Testing"</span>.getBytes(UTF_8), buffer.getBytes());
+<a class="jxr_linenumber" name="L24" href="#L24">24</a>              assertNotNull(buffer.getByteStream());
+<a class="jxr_linenumber" name="L25" href="#L25">25</a>          } <strong class="jxr_keyword">catch</strong> (Exception e) {
+<a class="jxr_linenumber" name="L26" href="#L26">26</a>              fail(e);
+<a class="jxr_linenumber" name="L27" href="#L27">27</a>          }
+<a class="jxr_linenumber" name="L28" href="#L28">28</a>      }
+<a class="jxr_linenumber" name="L29" href="#L29">29</a>  }
 </pre>
 <hr/>
 <div id="footer">© 2026 <a href="https://code.nsa.gov">National Security Agency</a></div>

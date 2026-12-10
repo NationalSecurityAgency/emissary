@@ -1,0 +1,592 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ServiceProviderPlace.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Emissary</a> &gt; <a href="index.source.html" class="el_package">emissary.place</a> &gt; <span class="el_source">ServiceProviderPlace.java</span></div><h1>ServiceProviderPlace.java</h1><pre class="source lang-java linenums">package emissary.place;
+
+import emissary.config.ConfigEntry;
+import emissary.config.Configurator;
+import emissary.config.ServiceConfigGuide;
+import emissary.core.Family;
+import emissary.core.Form;
+import emissary.core.HDMobileAgent;
+import emissary.core.IBaseDataObject;
+import emissary.core.MobileAgent;
+import emissary.core.Namespace;
+import emissary.core.NamespaceException;
+import emissary.core.ResourceException;
+import emissary.core.ResourceWatcher;
+import emissary.directory.DirectoryProviderPlace;
+import emissary.kff.KffDataObjectHandler;
+import emissary.log.MDCConstants;
+import emissary.parser.SessionParser;
+import emissary.util.JMXUtil;
+
+import com.codahale.metrics.Timer;
+import jakarta.annotation.Nullable;
+import org.apache.commons.collections4.CollectionUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+import static emissary.core.constants.Configurations.PLACE_RESOURCE_LIMIT_MILLIS;
+
+/**
+ * ServiceProviderPlace can be extended to create custom services to perform work on {@link IBaseDataObject} payloads.
+ * By overriding the method {@link #process(IBaseDataObject)}, an extending class can consume an {@link IBaseDataObject}
+ * and operate on it.
+ */
+public abstract class ServiceProviderPlace extends DirectoryProviderPlace implements IServiceProviderPlace, ServiceProviderPlaceMBean {
+
+    /**
+     * Container for all configuration parameters read from the configuration file for this place. The net result is that
+     * many name value pairs are loaded from one or more files. See ServiceConfigGuide for details.
+     *
+     * @see emissary.config.ServiceConfigGuide
+     */
+    @Nullable
+    protected Configurator configG;
+
+<span class="fc" id="L53">    protected final List&lt;String&gt; configLocs = new ArrayList&lt;&gt;();</span>
+
+    protected String placeLocation;
+
+    /**
+     * Static context logger
+     */
+<span class="fc" id="L60">    protected static final Logger slogger = LoggerFactory.getLogger(ServiceProviderPlace.class);</span>
+
+    /**
+     * Set up handler for rehashing
+     */
+<span class="fc" id="L65">    @Nullable</span>
+    protected KffDataObjectHandler kff = null;
+
+    /**
+     * These are used to track process vs processHD implementations to know whether one can proxy for the other one
+     */
+<span class="fc" id="L71">    protected boolean processMethodImplemented = false;</span>
+<span class="fc" id="L72">    protected boolean heavyDutyMethodImplemented = false;</span>
+
+    /**
+     * Create a place and register it in the local directory. The default config must contain at least one SERVICE_KEY
+     * element used to know where that is and how to name it. If the old style config with SERVICE_PROXY etc is used then
+     * the PlaceName becomes the runtime class name of the instance without the package.
+     */
+    public ServiceProviderPlace() throws IOException {
+<span class="fc" id="L80">        super();</span>
+<span class="fc" id="L81">        String placeLocation = this.getClass().getSimpleName();</span>
+<span class="fc" id="L82">        configG = loadConfigurator(placeLocation);</span>
+<span class="fc" id="L83">        setupPlace(null, placeLocation);</span>
+<span class="fc" id="L84">    }</span>
+
+    /**
+     * Create a place and register it at the location specified. The location key contains the name of the place which is
+     * used to configure it. The local directory instance is found in the local Namespace.
+     *
+     * @param thePlaceLocation string name of our location
+     */
+    public ServiceProviderPlace(String thePlaceLocation) throws IOException {
+<span class="fc" id="L93">        super();</span>
+<span class="fc" id="L94">        configG = loadConfigurator(thePlaceLocation);</span>
+<span class="fc" id="L95">        setupPlace(null, thePlaceLocation);</span>
+<span class="fc" id="L96">    }</span>
+
+    /**
+     * Create the place the normal way
+     *
+     * @param configFile file name for config data
+     * @param theDir string name of our directory
+     * @param thePlaceLocation string name of our location
+     */
+    protected ServiceProviderPlace(String configFile, @Nullable String theDir, String thePlaceLocation) throws IOException {
+<span class="fc" id="L106">        super();</span>
+<span class="fc" id="L107">        configG = loadConfigurator(configFile, thePlaceLocation);</span>
+<span class="fc" id="L108">        setupPlace(theDir, thePlaceLocation);</span>
+<span class="fc" id="L109">    }</span>
+
+    /**
+     * Construct with config data from a stream
+     *
+     * @param configStream stream of config data
+     * @param theDir string name of our directory
+     * @param thePlaceLocation string name of our location
+     */
+    protected ServiceProviderPlace(InputStream configStream, @Nullable String theDir, String thePlaceLocation) throws IOException {
+<span class="fc" id="L119">        super();</span>
+<span class="fc" id="L120">        configG = loadConfigurator(configStream, thePlaceLocation);</span>
+<span class="fc" id="L121">        setupPlace(theDir, thePlaceLocation);</span>
+<span class="fc" id="L122">    }</span>
+
+    /**
+     * Construct with config data from a stream on the local directory
+     *
+     * @param configStream stream of config data
+     */
+    protected ServiceProviderPlace(InputStream configStream) throws IOException {
+<span class="fc" id="L130">        super();</span>
+<span class="fc" id="L131">        String placeLocation = this.getClass().getSimpleName();</span>
+<span class="fc" id="L132">        configG = loadConfigurator(configStream, placeLocation);</span>
+<span class="fc" id="L133">        setupPlace(null, placeLocation);</span>
+<span class="fc" id="L134">    }</span>
+
+    /**
+     * Create the place with no directory
+     *
+     * @param configFile string name of config data file
+     * @param placeLocation string name of our location
+     */
+    protected ServiceProviderPlace(String configFile, String placeLocation) throws IOException {
+<span class="fc" id="L143">        this(configFile, null, placeLocation);</span>
+<span class="fc" id="L144">    }</span>
+
+
+    /**
+     * Create the place with no directory
+     *
+     * @param configStream stream of config data
+     * @param placeLocation string name of our location
+     */
+    protected ServiceProviderPlace(InputStream configStream, String placeLocation) throws IOException {
+<span class="fc" id="L154">        this(configStream, null, placeLocation);</span>
+<span class="fc" id="L155">    }</span>
+
+    /**
+     * Create the place with an existing {@link Configurator}. Useful for unit testing.
+     *
+     * @param configs config data
+     */
+    protected ServiceProviderPlace(Configurator configs) throws IOException {
+<span class="fc" id="L163">        super();</span>
+<span class="pc bpc" id="L164" title="1 of 2 branches missed.">        configG = configs != null ? configs : new ServiceConfigGuide();</span>
+<span class="fc" id="L165">        String placeLocation = this.getClass().getSimpleName();</span>
+<span class="fc" id="L166">        setupPlace(null, placeLocation);</span>
+<span class="fc" id="L167">    }</span>
+
+    /**
+     * Create the place based on another ServiceProviderPlace
+     *
+     * @param place the ServiceProviderRefreshablePlace to clone
+     */
+    @SuppressWarnings(&quot;PMD.UnusedFormalParameter&quot;)
+    protected ServiceProviderPlace(final ServiceProviderPlace place) {
+<span class="fc" id="L176">        super();</span>
+<span class="fc" id="L177">    }</span>
+
+    @Override
+    protected Configurator getConfigurator() {
+<span class="fc" id="L181">        return this.configG;</span>
+    }
+
+    @Override
+    public void setPlaceLocation(String placeLocation) {
+<span class="fc" id="L186">        this.placeLocation = placeLocation;</span>
+<span class="fc" id="L187">    }</span>
+
+    @Override
+    public void setConfigLocations(List&lt;String&gt; configLocations) {
+<span class="pc bpc" id="L191" title="1 of 2 branches missed.">        if (CollectionUtils.isNotEmpty(configLocations)) {</span>
+<span class="fc" id="L192">            this.configLocs.addAll(configLocations);</span>
+        }
+<span class="fc" id="L194">    }</span>
+
+    /**
+     * Help the constructor get the place running
+     *
+     * @param theDir key for the directory to use, if null will look up default name
+     * @param placeLocation string name of our location
+     */
+    protected void setupPlace(@Nullable String theDir, String placeLocation) throws IOException {
+<span class="fc" id="L203">        setupPlace(theDir, placeLocation, true);</span>
+<span class="fc" id="L204">    }</span>
+
+    /**
+     * Help the constructor get the place running
+     *
+     * @param theDir key for the directory to use, if null will look up default name
+     * @param placeLocation string name of our location
+     */
+    @Override
+    protected void setupPlace(@Nullable String theDir, String placeLocation, boolean register) throws IOException {
+<span class="fc" id="L214">        super.setupPlace(theDir, placeLocation, register);</span>
+
+        // Set up kff if we need it
+<span class="fc bfc" id="L217" title="All 4 branches covered.">        if (this instanceof RehashingPlace || this instanceof MultiFileServerPlace) {</span>
+<span class="fc" id="L218">            initKff();</span>
+        }
+
+<span class="fc" id="L221">        setupPlacePostHook(register);</span>
+
+        // register MBean with JMX
+<span class="fc" id="L224">        JMXUtil.registerMBean(this);</span>
+
+        // Verify and warn of incorrect process/processHeavyDuty implementation
+<span class="fc" id="L227">        verifyProcessImplementationProvided();</span>
+<span class="fc" id="L228">    }</span>
+
+    /**
+     * Initialize the Kff Handler with our policy settings
+     */
+    protected synchronized void initKff() {
+<span class="fc" id="L234">        kff =</span>
+                new KffDataObjectHandler(KffDataObjectHandler.TRUNCATE_KNOWN_DATA, KffDataObjectHandler.SET_FORM_WHEN_KNOWN,
+                        KffDataObjectHandler.SET_FILE_TYPE);
+<span class="fc" id="L237">    }</span>
+
+    /**
+     * The ServiceProviderPlace facade for visiting agents
+     *
+     * @param payload dataobject from a MobileAgent
+     */
+    @Override
+    public void agentProcessCall(IBaseDataObject payload) throws ResourceException {
+        try {
+<span class="fc" id="L247">            process(payload);</span>
+<span class="fc" id="L248">            rehash(payload);</span>
+<span class="nc" id="L249">        } catch (ResourceException r) {</span>
+<span class="nc" id="L250">            throw r;</span>
+<span class="nc" id="L251">        } catch (RuntimeException e) {</span>
+<span class="nc" id="L252">            logger.error(&quot;Place.process exception&quot;, e);</span>
+<span class="fc" id="L253">        }</span>
+<span class="fc" id="L254">    }</span>
+
+    /**
+     * &quot;HD&quot; agent calls this method when visiting the place. If you use emissary.core.MobileAgent this method is never
+     * called. Should be overridden by concrete places that wish to process bulk data in a different manner than one payload
+     * at a time.
+     *
+     * @param payloadList list of IBaseDataObject from an HDMobileAgent
+     * @return list of IBaseDataObject &quot;sprouts&quot;
+     */
+    @Override
+    public List&lt;IBaseDataObject&gt; agentProcessHeavyDuty(List&lt;IBaseDataObject&gt; payloadList) throws Exception {
+
+<span class="fc" id="L267">        logger.debug(&quot;Entering agentProcessHeavyDuty with {} payload items&quot;, payloadList.size());</span>
+
+<span class="fc" id="L269">        List&lt;IBaseDataObject&gt; list = new ArrayList&lt;&gt;();</span>
+
+        // For each incoming payload object
+<span class="fc bfc" id="L272" title="All 2 branches covered.">        for (IBaseDataObject dataObject : payloadList) {</span>
+            try {
+                // Process the payload item
+<span class="fc" id="L275">                List&lt;IBaseDataObject&gt; l = agentProcessHeavyDuty(dataObject);</span>
+<span class="pc bpc" id="L276" title="1 of 2 branches missed.">                if (!l.isEmpty()) {</span>
+<span class="nc" id="L277">                    dataObject.setNumChildren(dataObject.getNumChildren() + l.size());</span>
+                }
+
+                // Accumulate results in a list to return
+<span class="fc" id="L281">                list.addAll(l);</span>
+<span class="nc" id="L282">            } catch (Exception e) {</span>
+<span class="nc" id="L283">                logger.error(&quot;Place.process exception&quot;, e);</span>
+<span class="nc" id="L284">                dataObject.addProcessingError(&quot;agentProcessHD(&quot; + keys.getFirst() + &quot;): &quot; + e);</span>
+<span class="nc" id="L285">                dataObject.replaceCurrentForm(Form.ERROR);</span>
+<span class="fc" id="L286">            }</span>
+<span class="fc" id="L287">        }</span>
+
+        // Some debug output
+<span class="pc bpc" id="L290" title="1 of 2 branches missed.">        if (logger.isDebugEnabled()) {</span>
+<span class="nc bnc" id="L291" title="All 2 branches missed.">            for (IBaseDataObject d : list) {</span>
+<span class="nc" id="L292">                logger.debug(&quot;Returning child {} -&gt; {}&quot;, d.shortName(), d.getAllCurrentForms());</span>
+<span class="nc" id="L293">            }</span>
+        }
+
+<span class="fc" id="L296">        return list;</span>
+    }
+
+    /**
+     * &quot;HD&quot; method called only by HDMobileAgent for a single incoming payload
+     *
+     * @param payload data object to process
+     * @return List of IBaseDataObject &quot;sprouts&quot;
+     */
+    @Override
+    public List&lt;IBaseDataObject&gt; agentProcessHeavyDuty(IBaseDataObject payload) throws Exception {
+<span class="fc" id="L307">        MDC.put(MDCConstants.SHORT_NAME, payload.shortName());</span>
+<span class="fc" id="L308">        MDC.put(MDCConstants.SERVICE_LOCATION, this.getKey());</span>
+        try {
+<span class="fc" id="L310">            List&lt;IBaseDataObject&gt; l = processHeavyDuty(payload);</span>
+<span class="fc" id="L311">            rehash(payload);</span>
+<span class="fc" id="L312">            return l;</span>
+<span class="nc" id="L313">        } catch (Exception e) {</span>
+<span class="nc" id="L314">            logger.error(&quot;Place.process threw:&quot;, e);</span>
+<span class="nc" id="L315">            throw e;</span>
+        }
+    }
+
+    /**
+     * Rehash the payload if this is a rehashing place
+     *
+     * @param payload the payload to evaluate and rehash
+     */
+    protected void rehash(@Nullable IBaseDataObject payload) {
+        // Recompute hash if marker interface is enabled
+<span class="pc bpc" id="L326" title="2 of 6 branches missed.">        if (this instanceof RehashingPlace &amp;&amp; kff != null &amp;&amp; payload != null) {</span>
+<span class="fc" id="L327">            kff.hash(payload);</span>
+<span class="fc" id="L328">            payload.setParameter(SessionParser.ORIG_DOC_SIZE_KEY, &quot;&quot; + payload.dataLength());</span>
+        }
+<span class="fc" id="L330">    }</span>
+
+
+    /**
+     * Convenience method to process a single payload when there is no expecation of decomposing any new payload objects
+     * from what was provided
+     */
+    @Override
+    public void process(IBaseDataObject payload) throws ResourceException {
+<span class="pc bpc" id="L339" title="1 of 2 branches missed.">        if (heavyDutyMethodImplemented) {</span>
+<span class="fc" id="L340">            List&lt;IBaseDataObject&gt; children = processHeavyDuty(payload);</span>
+<span class="pc bpc" id="L341" title="2 of 4 branches missed.">            if (children != null &amp;&amp; !children.isEmpty()) {</span>
+<span class="nc" id="L342">                logger.error(&quot;Sprouting is no longer supported, lost {} children&quot;, children.size());</span>
+            }
+<span class="fc" id="L344">        } else {</span>
+<span class="nc" id="L345">            throw new IllegalStateException(&quot;Neither process nor processHeavyDuty appears to be implemented&quot;);</span>
+        }
+<span class="fc" id="L347">    }</span>
+
+    /**
+     * Process a payload and return a list of new items decomosed from it (or an empty list) What happens here and what is
+     * ultimately expected depends on the workflow stage of the place registration, and the type of job it is expected to
+     * do.
+     *
+     * @param payload the BaseDataObject to process
+     * @return list of BaseDataObject that represent the children (if any)
+     */
+    @Override
+    public List&lt;IBaseDataObject&gt; processHeavyDuty(IBaseDataObject payload) throws ResourceException {
+<span class="pc bpc" id="L359" title="1 of 2 branches missed.">        if (processMethodImplemented) {</span>
+<span class="fc" id="L360">            process(payload);</span>
+<span class="fc" id="L361">            return Collections.emptyList();</span>
+        } else {
+<span class="nc" id="L363">            throw new IllegalStateException(&quot;Neither process nor processHeavyDuty appears to be implemented&quot;);</span>
+        }
+    }
+
+    /**
+     * This method must be called during setup of the place to ensure that one of the two implementations is provided by the
+     * declaring class.
+     */
+    protected void verifyProcessImplementationProvided() {
+
+<span class="fc" id="L373">        Class&lt;?&gt; c = this.getClass();</span>
+<span class="fc bfc" id="L374" title="All 2 branches covered.">        while (!c.isAssignableFrom(ServiceProviderPlace.class)) {</span>
+<span class="fc bfc" id="L375" title="All 2 branches covered.">            for (Method m : c.getDeclaredMethods()) {</span>
+<span class="fc" id="L376">                String mname = m.getName();</span>
+<span class="fc" id="L377">                String rname = m.getReturnType().getName();</span>
+<span class="fc" id="L378">                Class&lt;?&gt;[] params = m.getParameterTypes();</span>
+
+<span class="fc bfc" id="L380" title="All 4 branches covered.">                if (params.length == 1 &amp;&amp; params[0].isAssignableFrom(IBaseDataObject.class)) {</span>
+<span class="pc bpc" id="L381" title="1 of 4 branches missed.">                    if (mname.equals(&quot;process&quot;) &amp;&amp; rname.equals(&quot;void&quot;)) {</span>
+<span class="fc" id="L382">                        processMethodImplemented = true;</span>
+<span class="pc bpc" id="L383" title="1 of 4 branches missed.">                    } else if (mname.equals(&quot;processHeavyDuty&quot;) &amp;&amp; rname.equals(List.class.getName())) {</span>
+<span class="fc" id="L384">                        heavyDutyMethodImplemented = true;</span>
+                    }
+                }
+            }
+
+<span class="fc bfc" id="L389" title="All 4 branches covered.">            if (heavyDutyMethodImplemented || processMethodImplemented) {</span>
+<span class="fc" id="L390">                logger.debug(&quot;Found enough process implementation at level {}&quot;, c.getName());</span>
+<span class="fc" id="L391">                break;</span>
+            } else {
+<span class="fc" id="L393">                c = c.getSuperclass();</span>
+            }
+        }
+
+<span class="fc bfc" id="L397" title="All 6 branches covered.">        if (!processMethodImplemented &amp;&amp; !heavyDutyMethodImplemented &amp;&amp; !(this instanceof AgentsNotSupportedPlace)) {</span>
+<span class="fc" id="L398">            logger.error(&quot;It appears that neither process nor processHeavyDuty is implemented. &quot;</span>
+                    + &quot;If that is incorrect you can directly set one of the corresponding &quot;
+                    + &quot;boolean flags or override verifyProcessImplementationProvided or &quot;
+                    + &quot;implement AgentsNotSupported to turn this message off&quot;);
+        }
+<span class="fc" id="L403">    }</span>
+
+    /**
+     * Get custom resource limitation in millis if specified
+     *
+     * @return -2 if not specified, or long millis if specified
+     */
+    @Override
+    public long getResourceLimitMillis() {
+<span class="fc" id="L412">        return configG.findLongEntry(PLACE_RESOURCE_LIMIT_MILLIS, -2L);</span>
+    }
+
+    /**
+     * Get the agent that is currently responsible for this thread
+     *
+     * @return the live instance of the mobile agent thread
+     */
+    @Override
+    public MobileAgent getAgent() throws NamespaceException {
+<span class="fc" id="L422">        return (MobileAgent) Namespace.lookup(Thread.currentThread().getName());</span>
+    }
+
+    @Override
+    public List&lt;String&gt; getRunningConfig() {
+<span class="fc" id="L427">        List&lt;String&gt; runningConfigList = new ArrayList&lt;&gt;();</span>
+
+<span class="pc bpc" id="L429" title="1 of 2 branches missed.">        if (configG != null) {</span>
+<span class="fc bfc" id="L430" title="All 2 branches covered.">            for (ConfigEntry c : configG.getEntries()) {</span>
+<span class="fc" id="L431">                runningConfigList.add(&quot;Key: &quot; + c.getKey() + &quot; Value: &quot; + c.getValue());</span>
+<span class="fc" id="L432">            }</span>
+        }
+<span class="fc" id="L434">        return runningConfigList;</span>
+    }
+
+    @Override
+    public String getPlaceStats() {
+        ResourceWatcher resource;
+        Timer placeStats;
+<span class="fc" id="L441">        String placeStatStr = &quot;UNAVAILABLE&quot;;</span>
+        try {
+<span class="nc" id="L443">            resource = ResourceWatcher.lookup();</span>
+<span class="nc" id="L444">            String statsKey = getPlaceName();</span>
+<span class="nc" id="L445">            placeStats = resource.getStat(statsKey);</span>
+
+<span class="nc bnc" id="L447" title="All 2 branches missed.">            if (placeStats != null) {</span>
+<span class="nc" id="L448">                placeStatStr = placeStats.getSnapshot().toString();</span>
+            }
+<span class="fc" id="L450">        } catch (NamespaceException ne) {</span>
+<span class="fc" id="L451">            logger.error(&quot;Exception occurred while trying to lookup resource&quot;, ne);</span>
+<span class="nc" id="L452">        }</span>
+<span class="fc" id="L453">        return placeStatStr;</span>
+    }
+
+    @Override
+    public void dumpRunningConfig() {
+<span class="fc" id="L458">        logger.info(&quot;Dumping Running Config for {}:&quot;, placeName);</span>
+<span class="fc" id="L459">        logger.info(&quot;===============&quot;);</span>
+<span class="fc" id="L460">        logger.info(&quot;{}&quot;, getRunningConfig());</span>
+<span class="fc" id="L461">        logger.info(&quot;===============&quot;);</span>
+<span class="fc" id="L462">    }</span>
+
+    @Override
+    public void dumpPlaceStats() {
+<span class="fc" id="L466">        logger.info(&quot;Dumping Places Stats for {}:&quot;, placeName);</span>
+<span class="fc" id="L467">        logger.info(&quot;===============&quot;);</span>
+<span class="fc" id="L468">        logger.info(&quot;{}&quot;, getPlaceStats());</span>
+<span class="fc" id="L469">        logger.info(&quot;===============&quot;);</span>
+<span class="fc" id="L470">    }</span>
+
+    /**
+     * Leverage our insider knowledge of how emissary MobileAgents work in conjunction with the namespace to reach around
+     * the back door of the system and get the TLD for the current payload You should only call this if
+     * payload.shortName().indexOf(Family.SEP) &amp;gt; -1
+     */
+    @Nullable
+    protected IBaseDataObject getTld() {
+        try {
+<span class="fc" id="L480">            MobileAgent agent = getAgent();</span>
+
+<span class="pc bpc" id="L482" title="1 of 2 branches missed.">            if (agent instanceof HDMobileAgent hdAgent) {</span>
+<span class="fc" id="L483">                Object payload = hdAgent.getPayloadForTransport();</span>
+<span class="pc bpc" id="L484" title="1 of 2 branches missed.">                if (payload instanceof List&lt;?&gt; familyTree) {</span>
+<span class="pc bpc" id="L485" title="1 of 2 branches missed.">                    for (Object familyMember : familyTree) {</span>
+<span class="pc bpc" id="L486" title="1 of 2 branches missed.">                        if (familyMember instanceof IBaseDataObject member) {</span>
+<span class="fc bfc" id="L487" title="All 2 branches covered.">                            if (!member.shortName().contains(Family.SEP)) {</span>
+<span class="fc" id="L488">                                return member;</span>
+                            }
+                        } else {
+<span class="nc" id="L491">                            logger.debug(&quot;Family members are not the right class - {}&quot;, familyMember.getClass().getName());</span>
+                        }
+<span class="pc" id="L493">                    }</span>
+                } else {
+<span class="nc" id="L495">                    logger.debug(&quot;Agent is transporting unknown data type - {}&quot;, payload.getClass().getName());</span>
+                }
+<span class="nc" id="L497">            } else {</span>
+<span class="nc" id="L498">                logger.debug(&quot;System is operating with {} so there is no hope of getting the family tree&quot;, agent.getClass().getName());</span>
+            }
+<span class="nc" id="L500">        } catch (Exception ex) {</span>
+<span class="nc" id="L501">            logger.debug(&quot;Could not get controlling agent&quot;, ex);</span>
+<span class="nc" id="L502">        }</span>
+
+        // Nothing found?
+<span class="nc" id="L505">        return null;</span>
+    }
+
+    /**
+     * This method should return a list of all the parameters that a subclass Place will potentially modify (this includes
+     * adding, removing, or changing the value of).
+     *
+     * Currently, this implementation in ServiceProviderPlace will return an empty List, but subclass implementers (i.e.
+     * Place authors) are urged to override this method. Ultimately, this body of this method will be removed and it will
+     * become abstract.
+     *
+     * @return a List&amp;lt;String&amp;gt; of all parameter names that a Place will add, remove, or change the value of
+     */
+    protected List&lt;String&gt; getParametersModified() {
+<span class="nc" id="L519">        return Collections.emptyList();</span>
+    }
+
+    /**
+     * This method should return a list of all the alternate views that a subclass Place will potentially modify (this
+     * includes adding, removing, or changing the value of).
+     *
+     * Currently, this implementation in ServiceProviderPlace will return an empty List, but subclass implementers (i.e.
+     * Place authors) are urged to override this method. Ultimately, this body of this method will be removed and it will
+     * become abstract.
+     *
+     * @return a List&amp;lt;String&amp;gt; of all alternate view names that a Place will add, remove, or change the value of
+     */
+    protected List&lt;String&gt; getAlternateViewsModified() {
+<span class="nc" id="L533">        return Collections.emptyList();</span>
+    }
+
+    /**
+     * This method should return a list of all the output forms that a subclass Place will potentially output
+     *
+     * Currently, this implementation in ServiceProviderPlace will return an empty List, but subclass implementers (i.e.
+     * Place authors) are urged to override this method. Ultimately, this body of this method will be removed and it will
+     * become abstract.
+     *
+     * @return a List&amp;lt;String&amp;gt; of all output forms that a Place may output
+     */
+    protected List&lt;String&gt; getOutputForms() {
+<span class="nc" id="L546">        return Collections.emptyList();</span>
+    }
+
+    /**
+     * This method should return a list of all the file types that a subclass Place will potentially output
+     *
+     * Currently, this implementation in ServiceProviderPlace will return an empty List, but subclass implementers (i.e.
+     * Place authors) are urged to override this method. Ultimately, this body of this method will be removed and it will
+     * become abstract.
+     *
+     * @return a List&amp;lt;String&amp;gt; of all file types that a Place may output
+     */
+    protected List&lt;String&gt; getFileTypes() {
+<span class="nc" id="L559">        return Collections.emptyList();</span>
+    }
+
+    /**
+     * This method should return true if the Place may alter the IBaseDataObject data[] (i.e.PrimaryView) in any way, and
+     * false otherwise
+     *
+     * @return true if the data[] member may be altered by the Place, false otherwise
+     */
+    protected boolean changesPrimaryView() {
+<span class="nc" id="L569">        return false;</span>
+    }
+
+    /**
+     * This method should return true if the Place may create any &quot;extracted&quot; records, and false otherwise
+     *
+     * @return true if the Place may create &quot;extracted&quot; records, false otherwise
+     */
+    protected boolean createsExtractedRecords() {
+<span class="nc" id="L578">        return false;</span>
+    }
+
+    /**
+     * This method should return true if the Place may sprout &quot;child&quot; IBaseDataObjects, and false otherwise
+     *
+     * @return true if the Place may sprout children, false otherwise
+     */
+    protected boolean sproutsChildren() {
+<span class="nc" id="L587">        return false;</span>
+    }
+
+
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

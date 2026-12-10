@@ -84,7 +84,7 @@
 <a class="jxr_linenumber" name="L76" href="#L76">76</a>          assertEquals(2, th.getHistory().size());
 <a class="jxr_linenumber" name="L77" href="#L77">77</a>          assertFalse(th.get().contains(key3)); <em class="jxr_comment">// does not include coordinated results</em>
 <a class="jxr_linenumber" name="L78" href="#L78">78</a>          assertTrue(th.get(<strong class="jxr_keyword">true</strong>).contains(key3));
-<a class="jxr_linenumber" name="L79" href="#L79">79</a>          assertEquals(key3, th.getHistory().get(1).getCoordinated().get(0));
+<a class="jxr_linenumber" name="L79" href="#L79">79</a>          assertEquals(key3, th.getHistory().get(1).getCoordinated().getFirst());
 <a class="jxr_linenumber" name="L80" href="#L80">80</a>      }
 <a class="jxr_linenumber" name="L81" href="#L81">81</a>  
 <a class="jxr_linenumber" name="L82" href="#L82">82</a>      @Test
@@ -242,7 +242,7 @@
 <a class="jxr_linenumber" name="L234" href="#L234">234</a>         TransformHistory th = <strong class="jxr_keyword">new</strong> TransformHistory();
 <a class="jxr_linenumber" name="L235" href="#L235">235</a>         th.append(key1);
 <a class="jxr_linenumber" name="L236" href="#L236">236</a> 
-<a class="jxr_linenumber" name="L237" href="#L237">237</a>         assertEquals(<span class="jxr_string">"UNKNOWN.FILE_PICK_UP.INPUT"</span>, th.getHistory().get(0).getKey(<strong class="jxr_keyword">true</strong>));
+<a class="jxr_linenumber" name="L237" href="#L237">237</a>         assertEquals(<span class="jxr_string">"UNKNOWN.FILE_PICK_UP.INPUT"</span>, th.getHistory().getFirst().getKey(<strong class="jxr_keyword">true</strong>));
 <a class="jxr_linenumber" name="L238" href="#L238">238</a>     }
 <a class="jxr_linenumber" name="L239" href="#L239">239</a> }
 </pre>

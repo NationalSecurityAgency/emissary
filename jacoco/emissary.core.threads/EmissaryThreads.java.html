@@ -1,0 +1,216 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EmissaryThreads.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Emissary</a> &gt; <a href="index.source.html" class="el_package">emissary.core.threads</a> &gt; <span class="el_source">EmissaryThreads.java</span></div><h1>EmissaryThreads.java</h1><pre class="source lang-java linenums">package emissary.core.threads;
+
+import jakarta.annotation.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.concurrent.ThreadFactory;
+
+/**
+ * Central place for creating threads in Emissary.
+ * &lt;p&gt;
+ * All framework code should create threads through this class instead of calling {@code new Thread(...)} or subclassing
+ * {@link Thread}. Keeping thread creation in one place gives consistent naming and uncaught-exception logging, and lets
+ * a thread kind be moved to virtual threads by changing a single {@link Builder#virtual(boolean)} call.
+ * &lt;p&gt;
+ * Example:
+ *
+ * &lt;pre&gt;{@code
+ * Thread t = EmissaryThreads.named(&quot;ResourceWatcher&quot;).daemon(true).start(this);
+ *
+ * ThreadFactory tf = EmissaryThreads.prefixed(&quot;RollManager-daemon-&quot;).daemon(true).factory();
+ * }&lt;/pre&gt;
+ */
+public final class EmissaryThreads {
+
+<span class="fc" id="L26">    private static final Logger logger = LoggerFactory.getLogger(EmissaryThreads.class);</span>
+
+    /**
+     * Default handler: log the failure instead of letting the JVM print it to stderr. {@link VirtualMachineError}s are
+     * rethrown so they are not swallowed.
+     */
+<span class="fc" id="L32">    static final Thread.UncaughtExceptionHandler LOGGING_HANDLER = (thread, throwable) -&gt; {</span>
+<span class="nc" id="L33">        logger.error(&quot;Uncaught exception on thread {}&quot;, thread.getName(), throwable);</span>
+<span class="nc bnc" id="L34" title="All 2 branches missed.">        if (throwable instanceof VirtualMachineError vme) {</span>
+<span class="nc" id="L35">            throw vme;</span>
+        }
+<span class="nc" id="L37">    };</span>
+
+    private EmissaryThreads() {}
+
+    /**
+     * Start building threads that all use exactly {@code name}. Use this for singleton threads such as a watcher or a
+     * monitor.
+     *
+     * @param name the thread name
+     * @return a new builder
+     */
+    public static Builder named(String name) {
+<span class="fc" id="L49">        return new Builder(name, false);</span>
+    }
+
+    /**
+     * Start building threads named {@code prefix} followed by an increasing counter starting at 0, e.g. {@code worker-0},
+     * {@code worker-1}. Use this with {@link Builder#factory()} for executors.
+     *
+     * @param prefix the thread name prefix
+     * @return a new builder
+     */
+    public static Builder prefixed(String prefix) {
+<span class="fc" id="L60">        return new Builder(prefix, true);</span>
+    }
+
+    /**
+     * Fluent builder for Emissary threads. Platform-only options (daemon, priority, thread group) are ignored when
+     * {@link #virtual(boolean)} is enabled, because virtual threads are always daemon, always normal priority, and always
+     * in a single shared thread group.
+     */
+    public static final class Builder {
+        private final String name;
+        private final boolean counted;
+<span class="fc" id="L71">        private boolean virtual = false;</span>
+<span class="fc" id="L72">        private boolean daemon = false;</span>
+        @Nullable
+        private Integer priority;
+        @Nullable
+        private ThreadGroup group;
+        @Nullable
+        private Thread.UncaughtExceptionHandler handler;
+
+<span class="fc" id="L80">        private Builder(String name, boolean counted) {</span>
+<span class="pc bpc" id="L81" title="1 of 4 branches missed.">            if (name == null || name.isEmpty()) {</span>
+<span class="fc" id="L82">                throw new IllegalArgumentException(&quot;Thread name must not be empty&quot;);</span>
+            }
+<span class="fc" id="L84">            this.name = name;</span>
+<span class="fc" id="L85">            this.counted = counted;</span>
+<span class="fc" id="L86">        }</span>
+
+        /**
+         * Create virtual threads instead of platform threads.
+         *
+         * @param virtual true for virtual threads
+         * @return this builder
+         */
+        public Builder virtual(boolean virtual) {
+<span class="fc" id="L95">            this.virtual = virtual;</span>
+<span class="fc" id="L96">            return this;</span>
+        }
+
+        /**
+         * Mark platform threads as daemon threads. Ignored for virtual threads, which are always daemon.
+         *
+         * @param daemon true for daemon threads
+         * @return this builder
+         */
+        public Builder daemon(boolean daemon) {
+<span class="fc" id="L106">            this.daemon = daemon;</span>
+<span class="fc" id="L107">            return this;</span>
+        }
+
+        /**
+         * Set the priority of platform threads. Ignored for virtual threads.
+         *
+         * @param priority the thread priority
+         * @return this builder
+         */
+        public Builder priority(int priority) {
+<span class="pc bpc" id="L117" title="1 of 4 branches missed.">            if (priority &lt; Thread.MIN_PRIORITY || priority &gt; Thread.MAX_PRIORITY) {</span>
+<span class="fc" id="L118">                throw new IllegalArgumentException(&quot;Invalid thread priority &quot; + priority);</span>
+            }
+<span class="fc" id="L120">            this.priority = priority;</span>
+<span class="fc" id="L121">            return this;</span>
+        }
+
+        /**
+         * Put platform threads in this group. Ignored for virtual threads, but unless a handler is set explicitly, the group's
+         * {@link ThreadGroup#uncaughtException(Thread, Throwable)} is still used for both kinds of thread.
+         *
+         * @param group the thread group
+         * @return this builder
+         */
+        public Builder group(ThreadGroup group) {
+<span class="fc" id="L132">            this.group = group;</span>
+<span class="fc" id="L133">            return this;</span>
+        }
+
+        /**
+         * Override the uncaught exception handler. By default exceptions go to the thread group if one was set, otherwise they
+         * are logged.
+         *
+         * @param handler the handler
+         * @return this builder
+         */
+        public Builder uncaughtExceptionHandler(Thread.UncaughtExceptionHandler handler) {
+<span class="fc" id="L144">            this.handler = handler;</span>
+<span class="fc" id="L145">            return this;</span>
+        }
+
+        /**
+         * Create an unstarted thread that runs {@code task}.
+         *
+         * @param task the task to run
+         * @return the unstarted thread
+         */
+        public Thread unstarted(Runnable task) {
+<span class="fc" id="L155">            return toThreadBuilder().unstarted(task);</span>
+        }
+
+        /**
+         * Create and start a thread that runs {@code task}.
+         *
+         * @param task the task to run
+         * @return the started thread
+         */
+        public Thread start(Runnable task) {
+<span class="fc" id="L165">            Thread thread = unstarted(task);</span>
+<span class="fc" id="L166">            thread.start();</span>
+<span class="fc" id="L167">            return thread;</span>
+        }
+
+        /**
+         * Create a thread-safe {@link ThreadFactory} with this configuration. For {@link #prefixed(String)} builders the
+         * counter is shared by all threads the factory creates.
+         *
+         * @return the thread factory
+         */
+        public ThreadFactory factory() {
+<span class="fc" id="L177">            return toThreadBuilder().factory();</span>
+        }
+
+        @SuppressWarnings(&quot;ThreadPriorityCheck&quot;) // priorities are preserved from the code this replaces
+        private Thread.Builder toThreadBuilder() {
+            Thread.Builder builder;
+<span class="fc bfc" id="L183" title="All 2 branches covered.">            if (virtual) {</span>
+<span class="fc" id="L184">                builder = Thread.ofVirtual();</span>
+            } else {
+<span class="fc" id="L186">                Thread.Builder.OfPlatform platform = Thread.ofPlatform().daemon(daemon);</span>
+<span class="fc bfc" id="L187" title="All 2 branches covered.">                if (priority != null) {</span>
+<span class="fc" id="L188">                    platform.priority(priority);</span>
+                }
+<span class="fc bfc" id="L190" title="All 2 branches covered.">                if (group != null) {</span>
+<span class="fc" id="L191">                    platform.group(group);</span>
+                }
+<span class="fc" id="L193">                builder = platform;</span>
+            }
+
+<span class="fc bfc" id="L196" title="All 2 branches covered.">            if (counted) {</span>
+<span class="fc" id="L197">                builder.name(name, 0);</span>
+            } else {
+<span class="fc" id="L199">                builder.name(name);</span>
+            }
+
+<span class="fc" id="L202">            return builder.uncaughtExceptionHandler(resolveHandler());</span>
+        }
+
+        private Thread.UncaughtExceptionHandler resolveHandler() {
+<span class="fc bfc" id="L206" title="All 2 branches covered.">            if (handler != null) {</span>
+<span class="fc" id="L207">                return handler;</span>
+            }
+<span class="fc bfc" id="L209" title="All 2 branches covered.">            if (group != null) {</span>
+<span class="fc" id="L210">                return group; // ThreadGroup is an UncaughtExceptionHandler</span>
+            }
+<span class="fc" id="L212">            return LOGGING_HANDLER;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

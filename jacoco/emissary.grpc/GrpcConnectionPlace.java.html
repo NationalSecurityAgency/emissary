@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GrpcConnectionPlace.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Emissary</a> &gt; <a href="index.source.html" class="el_package">emissary.grpc</a> &gt; <span class="el_source">GrpcConnectionPlace.java</span></div><h1>GrpcConnectionPlace.java</h1><pre class="source lang-java linenums">package emissary.grpc;
+
+import emissary.config.Configurator;
+import emissary.grpc.channel.ChannelManager;
+import emissary.grpc.retry.RetryHandler;
+
+import com.google.common.util.concurrent.ListenableFuture;
+import com.google.protobuf.Message;
+import io.grpc.ManagedChannel;
+import io.grpc.stub.AbstractBlockingStub;
+import io.grpc.stub.AbstractFutureStub;
+import jakarta.annotation.Nullable;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.Map;
+import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.BiFunction;
+import java.util.function.Function;
+
+/**
+ * Convenience place for processing data using gRPC connections to external services that only require one single
+ * endpoint.
+ * &lt;p&gt;
+ * Configuration Keys:
+ * &lt;ul&gt;
+ * &lt;li&gt;{@code GRPC_HOST} - gRPC service hostname or DNS target, &lt;i&gt;required&lt;/i&gt;&lt;/li&gt;
+ * &lt;li&gt;{@code GRPC_PORT} - gRPC service port, &lt;i&gt;required&lt;/i&gt;&lt;/li&gt;
+ * &lt;li&gt;See {@link ChannelManager} for supported gRPC channel configuration keys and defaults.&lt;/li&gt;
+ * &lt;li&gt;See {@link RetryHandler} for supported retry configuration keys and defaults.&lt;/li&gt;
+ * &lt;/ul&gt;
+ */
+public abstract class GrpcConnectionPlace extends GrpcRoutingPlace {
+    public static final String GRPC_HOST = &quot;GRPC_HOST&quot;;
+    public static final String GRPC_PORT = &quot;GRPC_PORT&quot;;
+    protected static final String CONNECTION_ID = &quot;#gRPC-service&quot;;
+
+    protected GrpcConnectionPlace() throws IOException {
+<span class="nc" id="L40">        super();</span>
+<span class="nc" id="L41">    }</span>
+
+    protected GrpcConnectionPlace(String thePlaceLocation) throws IOException {
+<span class="nc" id="L44">        super(thePlaceLocation);</span>
+<span class="nc" id="L45">    }</span>
+
+    protected GrpcConnectionPlace(InputStream configStream) throws IOException {
+<span class="nc" id="L48">        super(configStream);</span>
+<span class="nc" id="L49">    }</span>
+
+    protected GrpcConnectionPlace(String configFile, String placeLocation) throws IOException {
+<span class="nc" id="L52">        super(configFile, placeLocation);</span>
+<span class="nc" id="L53">    }</span>
+
+    protected GrpcConnectionPlace(InputStream configStream, String placeLocation) throws IOException {
+<span class="nc" id="L56">        super(configStream, placeLocation);</span>
+<span class="nc" id="L57">    }</span>
+
+    protected GrpcConnectionPlace(String configFile, @Nullable String theDir, String thePlaceLocation) throws IOException {
+<span class="nc" id="L60">        super(configFile, theDir, thePlaceLocation);</span>
+<span class="nc" id="L61">    }</span>
+
+    protected GrpcConnectionPlace(InputStream configStream, @Nullable String theDir, String thePlaceLocation) throws IOException {
+<span class="nc" id="L64">        super(configStream, theDir, thePlaceLocation);</span>
+<span class="nc" id="L65">    }</span>
+
+    protected GrpcConnectionPlace(@Nullable Configurator configs) throws IOException {
+<span class="nc" id="L68">        super(configs);</span>
+<span class="nc" id="L69">    }</span>
+
+    @Override
+    protected Map&lt;String, String&gt; getHostnameConfigs() {
+<span class="nc" id="L73">        return Map.of(CONNECTION_ID, Objects.requireNonNull(configG).findRequiredStringEntry(GRPC_HOST));</span>
+    }
+
+    @Override
+    protected Map&lt;String, Integer&gt; getPortNumberConfigs() {
+<span class="nc" id="L78">        return Map.of(CONNECTION_ID, Integer.parseInt(Objects.requireNonNull(configG).findRequiredStringEntry(GRPC_PORT)));</span>
+    }
+
+    /**
+     * Wrapper method for {@link GrpcRoutingPlace#invokeGrpc(String, Function, BiFunction, Message)} that executes a unary
+     * gRPC call to a given endpoint.
+     *
+     * @param stubFactory function that creates the appropriate gRPC stub from a {@link ManagedChannel}
+     * @param callLogic function that performs the actual gRPC call using the stub and request
+     * @param request the protobuf request message to send
+     * @return the response returned by the gRPC call
+     * @param &lt;Q&gt; the protobuf request type
+     * @param &lt;R&gt; the protobuf response type
+     * @param &lt;S&gt; the gRPC stub type
+     */
+    protected &lt;Q extends Message, R extends Message, S extends AbstractBlockingStub&lt;S&gt;&gt; R invokeGrpc(
+            Function&lt;ManagedChannel, S&gt; stubFactory, BiFunction&lt;S, Q, R&gt; callLogic, Q request) {
+<span class="nc" id="L95">        return invokeGrpc(CONNECTION_ID, stubFactory, callLogic, request);</span>
+    }
+
+    /**
+     * Wrapper method for {@link GrpcRoutingPlace#invokeGrpcAsync(String, Function, BiFunction, Message)} that executes a
+     * unary gRPC call to a given endpoint returns a {@link CompletableFuture future}.
+     *
+     * @param stubFactory function that creates the appropriate gRPC stub from a {@link ManagedChannel}
+     * @param callLogic function that performs the actual gRPC call using the stub and request
+     * @param request the protobuf request message to send
+     * @return the future that waits for the response returned by the gRPC call
+     * @param &lt;Q&gt; the protobuf request type
+     * @param &lt;R&gt; the protobuf response type
+     * @param &lt;S&gt; the gRPC stub type
+     */
+    protected &lt;Q extends Message, R extends Message, S extends AbstractFutureStub&lt;S&gt;&gt; CompletableFuture&lt;R&gt; invokeGrpcAsync(
+            Function&lt;ManagedChannel, S&gt; stubFactory, BiFunction&lt;S, Q, ListenableFuture&lt;R&gt;&gt; callLogic, Q request) {
+<span class="nc" id="L112">        return invokeGrpcAsync(CONNECTION_ID, stubFactory, callLogic, request);</span>
+    }
+
+    public String getHost() {
+<span class="nc" id="L116">        return getHostname(CONNECTION_ID);</span>
+    }
+
+    public int getPort() {
+<span class="nc" id="L120">        return getPortNumber(CONNECTION_ID);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -41,7 +41,7 @@
 <a class="jxr_linenumber" name="L33" href="#L33">33</a>      @Test
 <a class="jxr_linenumber" name="L34" href="#L34">34</a>      <strong class="jxr_keyword">void</strong> testObserve() <strong class="jxr_keyword">throws</strong> IOException {
 <a class="jxr_linenumber" name="L35" href="#L35">35</a>          RollManager rm = <strong class="jxr_keyword">new</strong> RollManager(ConfigUtil.getConfigInfo(<strong class="jxr_keyword">this</strong>.getClass()));
-<a class="jxr_linenumber" name="L36" href="#L36">36</a>          Roller r = <strong class="jxr_keyword">new</strong> Roller(1, TimeUnit.DAYS, 1, <strong class="jxr_keyword">new</strong> <a name="RollableTest" href="../../emissary/roll/RollableTest.html#RollableTest">RollableTest</a>());
+<a class="jxr_linenumber" name="L36" href="#L36">36</a>          Roller r = <strong class="jxr_keyword">new</strong> Roller(TimeUnit.DAYS, 1, <strong class="jxr_keyword">new</strong> <a name="RollableTest" href="../../emissary/roll/RollableTest.html#RollableTest">RollableTest</a>(), 1);
 <a class="jxr_linenumber" name="L37" href="#L37">37</a>          RollTestObserver o = <strong class="jxr_keyword">new</strong> RollTestObserver();
 <a class="jxr_linenumber" name="L38" href="#L38">38</a>          r.addPropertyChangeListener(o);
 <a class="jxr_linenumber" name="L39" href="#L39">39</a>          rm.addRoller(r);

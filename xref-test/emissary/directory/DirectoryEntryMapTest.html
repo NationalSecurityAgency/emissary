@@ -189,7 +189,7 @@
 <a class="jxr_linenumber" name="L181" href="#L181">181</a>         <strong class="jxr_keyword">final</strong> List&lt;String&gt; changed = <strong class="jxr_keyword">this</strong>.dm.addCostToMatching(<span class="jxr_string">"*.*.TRANSFORM.*"</span>, 100);
 <a class="jxr_linenumber" name="L182" href="#L182">182</a>         assertNotNull(changed, <span class="jxr_string">"Cost changed"</span>);
 <a class="jxr_linenumber" name="L183" href="#L183">183</a>         assertEquals(1, changed.size(), <span class="jxr_string">"Cost changed"</span>);
-<a class="jxr_linenumber" name="L184" href="#L184">184</a>         <strong class="jxr_keyword">final</strong> String ckey = changed.get(0);
+<a class="jxr_linenumber" name="L184" href="#L184">184</a>         <strong class="jxr_keyword">final</strong> String ckey = changed.getFirst();
 <a class="jxr_linenumber" name="L185" href="#L185">185</a>         assertEquals(DirectoryEntry.calculateExpense(100 + cost, quality), KeyManipulator.getExpense(ckey, -1), <span class="jxr_string">"Cost on returned entry"</span>);
 <a class="jxr_linenumber" name="L186" href="#L186">186</a>         <strong class="jxr_keyword">final</strong> DirectoryEntryList del = <strong class="jxr_keyword">this</strong>.dm.get(<span class="jxr_string">"UNKNOWN::TRANSFORM"</span>);
 <a class="jxr_linenumber" name="L187" href="#L187">187</a>         assertNotNull(del, <span class="jxr_string">"Found entry list for changed entry"</span>);

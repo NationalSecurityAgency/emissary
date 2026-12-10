@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>InputStreamChannelFactory.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Emissary</a> &gt; <a href="index.source.html" class="el_package">emissary.core.channels</a> &gt; <span class="el_source">InputStreamChannelFactory.java</span></div><h1>InputStreamChannelFactory.java</h1><pre class="source lang-java linenums">package emissary.core.channels;
+
+import jakarta.annotation.Nullable;
+import org.apache.commons.io.input.BoundedInputStream;
+import org.apache.commons.lang3.Validate;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.channels.SeekableByteChannel;
+
+public class InputStreamChannelFactory {
+    private InputStreamChannelFactory() {}
+
+    public static final int SIZE_IS_UNKNOWN = -1;
+
+    /**
+     * Creates a factory implementation based on an {@link InputStreamFactory}
+     * 
+     * @param size if known, else provide a negative value to allow the factory to work out the size upon first create
+     * @param inputStreamFactory for the data
+     * @return an InputStreamChannelFactory instance of the data
+     */
+    public static SeekableByteChannelFactory create(final long size, final InputStreamFactory inputStreamFactory) {
+<span class="fc" id="L25">        return create(size, inputStreamFactory, false);</span>
+    }
+
+
+    /**
+     * Creates a factory implementation based on an {@link InputStreamFactory}
+     *
+     * @param size if known, else provide a negative value to allow the factory to work out the size upon first create
+     * @param inputStreamFactory for the data
+     * @param checkAvailable indicates whether to try to salvage truncated child entries
+     * @return an InputStreamChannelFactory instance of the data
+     */
+    public static SeekableByteChannelFactory create(final long size, final InputStreamFactory inputStreamFactory, final boolean checkAvailable) {
+<span class="fc" id="L38">        return new InputStreamChannelFactoryImpl(size, inputStreamFactory, checkAvailable);</span>
+    }
+
+    private static class InputStreamChannelFactoryImpl implements SeekableByteChannelFactory {
+        private final long size;
+        @Nullable
+        private final IOException ioException;
+        private final InputStreamFactory inputStreamFactory;
+
+
+<span class="fc" id="L48">        public InputStreamChannelFactoryImpl(final long size, final InputStreamFactory inputStreamFactory, final boolean checkAvailableWhenCreating) {</span>
+<span class="fc" id="L49">            Validate.notNull(inputStreamFactory, &quot;Required: inputStream not null&quot;);</span>
+
+            // If the size is unknown then calculate it and save any IOException that occurs.
+<span class="fc bfc" id="L52" title="All 4 branches covered.">            if (size &lt; 0 || checkAvailableWhenCreating) {</span>
+<span class="fc" id="L53">                long tempSize = SIZE_IS_UNKNOWN;</span>
+<span class="fc" id="L54">                IOException tempIoException = null;</span>
+
+<span class="fc" id="L56">                try (InputStream is = inputStreamFactory.create()) {</span>
+<span class="fc" id="L57">                    tempSize = SeekableByteChannelHelper.available(is);</span>
+<span class="fc" id="L58">                } catch (IOException e) {</span>
+<span class="fc" id="L59">                    tempIoException = e;</span>
+<span class="fc" id="L60">                }</span>
+
+<span class="fc bfc" id="L62" title="All 2 branches covered.">                if (size &lt; 0) {</span>
+<span class="fc" id="L63">                    this.size = tempSize;</span>
+                } else {
+                    // use the smaller of the requested size and the available size
+                    // this can salvage the available portion of a truncated entry
+<span class="fc" id="L67">                    this.size = Math.min(size, tempSize);</span>
+                }
+<span class="fc" id="L69">                ioException = tempIoException;</span>
+<span class="fc" id="L70">            } else {</span>
+<span class="fc" id="L71">                this.size = size;</span>
+<span class="fc" id="L72">                this.ioException = null;</span>
+            }
+
+<span class="fc" id="L75">            this.inputStreamFactory = inputStreamFactory;</span>
+<span class="fc" id="L76">        }</span>
+
+        @Override
+        public SeekableByteChannel create() {
+<span class="fc" id="L80">            return new InputStreamChannel(size, inputStreamFactory, ioException);</span>
+        }
+    }
+
+    private static class InputStreamChannel extends AbstractSeekableByteChannel {
+        /**
+         * The InputStreamFactory used to get InputStream instances.
+         */
+        private final InputStreamFactory inputStreamFactory;
+        private final long size;
+        private final IOException ioException;
+
+        /**
+         * The current InputStream instance.
+         */
+        @Nullable
+        private BoundedInputStream inputStream;
+
+        /**
+         * Create a new InputStreamChannel instance with a fixed size and data source
+         * 
+         * @param size of the InputStreamChannel
+         * @param inputStreamFactory data source
+         */
+<span class="fc" id="L104">        public InputStreamChannel(final long size, final InputStreamFactory inputStreamFactory, final IOException ioException) {</span>
+<span class="fc" id="L105">            Validate.notNull(inputStreamFactory, &quot;Required: inputStreamFactory not null!&quot;);</span>
+
+<span class="fc" id="L107">            this.size = size;</span>
+<span class="fc" id="L108">            this.inputStreamFactory = inputStreamFactory;</span>
+<span class="fc" id="L109">            this.ioException = ioException;</span>
+<span class="fc" id="L110">        }</span>
+
+        @Override
+        protected final int readImpl(final ByteBuffer byteBuffer) throws IOException {
+<span class="fc bfc" id="L114" title="All 4 branches covered.">            if (inputStream != null &amp;&amp; position() &lt; inputStream.getCount()) {</span>
+<span class="fc" id="L115">                inputStream.close();</span>
+<span class="fc" id="L116">                inputStream = null;</span>
+            }
+
+<span class="fc bfc" id="L119" title="All 2 branches covered.">            if (inputStream == null) {</span>
+<span class="fc" id="L120">                inputStream = BoundedInputStream.builder()</span>
+<span class="fc" id="L121">                        .setInputStream(inputStreamFactory.create())</span>
+<span class="fc" id="L122">                        .get();</span>
+            }
+
+            // Actually perform the read
+<span class="fc" id="L126">            return SeekableByteChannelHelper.getFromInputStream(inputStream, byteBuffer, position() - inputStream.getCount());</span>
+        }
+
+
+        @Override
+        protected long sizeImpl() throws IOException {
+<span class="fc bfc" id="L132" title="All 2 branches covered.">            if (ioException != null) {</span>
+<span class="fc" id="L133">                throw ioException;</span>
+            }
+
+<span class="fc" id="L136">            return size;</span>
+        }
+
+        @Override
+        protected final void closeImpl() throws IOException {
+<span class="fc bfc" id="L141" title="All 2 branches covered.">            if (inputStream != null) {</span>
+<span class="fc" id="L142">                inputStream.close();</span>
+<span class="fc" id="L143">                inputStream = null;</span>
+            }
+<span class="fc" id="L145">        }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

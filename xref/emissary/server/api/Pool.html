@@ -83,7 +83,7 @@
 <a class="jxr_linenumber" name="L75" href="#L75">75</a>              <strong class="jxr_keyword">int</strong> idle = 0;
 <a class="jxr_linenumber" name="L76" href="#L76">76</a>              <strong class="jxr_keyword">try</strong> {
 <a class="jxr_linenumber" name="L77" href="#L77">77</a>                  <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">int</strong> i = 0; i &lt; AgentPool.lookup().getMaxTotal(); i++) {
-<a class="jxr_linenumber" name="L78" href="#L78">78</a>                      String agentKey = MobileAgentFactory.AGENT_NAME + <span class="jxr_string">"-"</span> + String.format(Locale.getDefault(), <span class="jxr_string">"%02d"</span>, i);
+<a class="jxr_linenumber" name="L78" href="#L78">78</a>                      String agentKey = MobileAgentFactory.AGENT_NAME + <span class="jxr_string">"-"</span> + String.format(Locale.ROOT, <span class="jxr_string">"%02d"</span>, i);
 <a class="jxr_linenumber" name="L79" href="#L79">79</a>                      <strong class="jxr_keyword">if</strong> (Namespace.exists(agentKey)) {
 <a class="jxr_linenumber" name="L80" href="#L80">80</a>                          <strong class="jxr_keyword">if</strong> (Namespace.lookup(agentKey).toString().startsWith(<span class="jxr_string">"Idle"</span>)) {
 <a class="jxr_linenumber" name="L81" href="#L81">81</a>                              idle++;

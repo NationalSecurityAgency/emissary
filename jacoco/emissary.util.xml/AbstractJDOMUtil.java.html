@@ -1,0 +1,251 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AbstractJDOMUtil.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Emissary</a> &gt; <a href="index.source.html" class="el_package">emissary.util.xml</a> &gt; <span class="el_source">AbstractJDOMUtil.java</span></div><h1>AbstractJDOMUtil.java</h1><pre class="source lang-java linenums">package emissary.util.xml;
+
+import jakarta.annotation.Nullable;
+import org.apache.commons.codec.binary.Base64;
+import org.apache.commons.codec.net.QuotedPrintableCodec;
+import org.jdom2.CDATA;
+import org.jdom2.Document;
+import org.jdom2.Element;
+import org.jdom2.JDOMException;
+import org.jdom2.input.SAXBuilder;
+import org.jdom2.input.sax.XMLReaders;
+import org.jdom2.output.Format;
+import org.jdom2.output.XMLOutputter;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.xml.sax.InputSource;
+import org.xml.sax.XMLFilter;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.StringReader;
+import java.io.UnsupportedEncodingException;
+import java.nio.charset.StandardCharsets;
+
+import static java.nio.charset.StandardCharsets.UTF_8;
+
+/**
+ * Utilities for dealing with JDOM documents
+ */
+<span class="nc" id="L32">public abstract class AbstractJDOMUtil {</span>
+
+<span class="fc" id="L34">    private static final Logger logger = LoggerFactory.getLogger(AbstractJDOMUtil.class);</span>
+
+    public static final String ERR_MSG = &quot;Could not parse document: &quot;;
+
+    @SuppressWarnings(&quot;MemberName&quot;)
+    protected static SAXBuilder createSAXBuilder(final boolean validate) {
+        SAXBuilder builder;
+<span class="fc bfc" id="L41" title="All 2 branches covered.">        if (validate) {</span>
+<span class="fc" id="L42">            builder = new SAXBuilder(XMLReaders.DTDVALIDATING);</span>
+        } else {
+<span class="fc" id="L44">            builder = new SAXBuilder(XMLReaders.NONVALIDATING);</span>
+<span class="fc" id="L45">            builder.setFeature(&quot;http://xml.org/sax/features/validation&quot;, false);</span>
+<span class="fc" id="L46">            builder.setFeature(&quot;http://apache.org/xml/features/nonvalidating/load-dtd-grammar&quot;, false);</span>
+<span class="fc" id="L47">            builder.setFeature(&quot;http://apache.org/xml/features/nonvalidating/load-external-dtd&quot;, false);</span>
+<span class="fc" id="L48">            builder.setFeature(&quot;http://apache.org/xml/features/disallow-doctype-decl&quot;, false);</span>
+        }
+
+        // If you can't completely disable DTDs, then at least do the following:
+<span class="fc" id="L52">        builder.setFeature(&quot;http://xml.org/sax/features/external-general-entities&quot;, false);</span>
+<span class="fc" id="L53">        builder.setFeature(&quot;http://xml.org/sax/features/external-parameter-entities&quot;, false);</span>
+<span class="fc" id="L54">        builder.setFeature(&quot;http://apache.org/xml/features/xinclude&quot;, false);</span>
+<span class="fc" id="L55">        builder.setEntityResolver((publicId, systemId) -&gt; new InputSource(new StringReader(&quot;&quot;)));</span>
+<span class="fc" id="L56">        builder.setExpandEntities(false);</span>
+<span class="fc" id="L57">        return builder;</span>
+    }
+
+    protected static Document createDocument(final String xml, @Nullable final XMLFilter filter, final SAXBuilder builder) throws JDOMException {
+<span class="pc bpc" id="L61" title="1 of 2 branches missed.">        if (filter != null) {</span>
+<span class="nc" id="L62">            builder.setXMLFilter(filter);</span>
+        }
+
+        try {
+<span class="fc" id="L66">            return builder.build(new StringReader(xml));</span>
+<span class="nc" id="L67">        } catch (IOException iox) {</span>
+<span class="nc" id="L68">            throw new JDOMException(ERR_MSG + iox.getMessage(), iox);</span>
+        }
+    }
+
+    @Deprecated
+    @SuppressWarnings(&quot;InconsistentOverloads&quot;)
+    protected static Document createDocument(final byte[] xml, @Nullable final XMLFilter filter, @Nullable final String charset,
+            final SAXBuilder builder)
+            throws JDOMException {
+<span class="nc" id="L77">        return createDocument(xml, filter, builder, charset);</span>
+    }
+
+    protected static Document createDocument(final byte[] xml, @Nullable final XMLFilter filter, final SAXBuilder builder,
+            @Nullable final String charset)
+            throws JDOMException {
+<span class="nc bnc" id="L83" title="All 2 branches missed.">        if (filter != null) {</span>
+<span class="nc" id="L84">            builder.setXMLFilter(filter);</span>
+        }
+<span class="nc" id="L86">        final ByteArrayInputStream bais = new ByteArrayInputStream(xml);</span>
+        InputStreamReader isr;
+
+<span class="nc bnc" id="L89" title="All 2 branches missed.">        if (charset != null) {</span>
+            try {
+<span class="nc" id="L91">                isr = new InputStreamReader(bais, charset);</span>
+<span class="nc" id="L92">            } catch (UnsupportedEncodingException e) {</span>
+<span class="nc" id="L93">                isr = new InputStreamReader(bais, UTF_8);</span>
+<span class="nc" id="L94">            }</span>
+        } else {
+<span class="nc" id="L96">            isr = new InputStreamReader(bais, UTF_8);</span>
+        }
+
+        try {
+<span class="nc" id="L100">            return builder.build(isr);</span>
+<span class="nc" id="L101">        } catch (IOException iox) {</span>
+<span class="nc" id="L102">            throw new JDOMException(ERR_MSG + iox.getMessage(), iox);</span>
+        }
+    }
+
+    protected static Document createDocument(final InputSource is, @Nullable final XMLFilter filter, final SAXBuilder builder) throws JDOMException {
+<span class="nc bnc" id="L107" title="All 2 branches missed.">        if (filter != null) {</span>
+<span class="nc" id="L108">            builder.setXMLFilter(filter);</span>
+        }
+
+        try {
+<span class="nc" id="L112">            return builder.build(is);</span>
+<span class="nc" id="L113">        } catch (IOException iox) {</span>
+<span class="nc" id="L114">            throw new JDOMException(ERR_MSG + iox.getMessage(), iox);</span>
+        }
+    }
+
+    /**
+     * Get a string from a JDOM Document
+     *
+     * @param jdom the jdom document
+     * @return String value in UTF-8
+     */
+    @Nullable
+    public static String toString(final Document jdom) {
+<span class="fc" id="L126">        final XMLOutputter outputter = new XMLOutputter(Format.getPrettyFormat());</span>
+<span class="fc" id="L127">        try (ByteArrayOutputStream os = new ByteArrayOutputStream()) {</span>
+<span class="fc" id="L128">            outputter.output(jdom, os);</span>
+<span class="fc" id="L129">            return os.toString(UTF_8);</span>
+<span class="nc" id="L130">        } catch (IOException iox) {</span>
+<span class="nc" id="L131">            logger.error(&quot;ByteArrayOutputStream exception&quot;, iox);</span>
+<span class="nc" id="L132">            return null;</span>
+        }
+    }
+
+    /**
+     * Create a JDOM element with some text
+     */
+    public static Element simpleElement(final String name, final String text) {
+<span class="fc" id="L140">        final Element e = new Element(name);</span>
+<span class="fc" id="L141">        e.addContent(text);</span>
+<span class="fc" id="L142">        return e;</span>
+    }
+
+    /**
+     * Create a JDOM element with a number value
+     */
+    public static Element simpleElement(final String name, final int value) {
+<span class="fc" id="L149">        final Element e = new Element(name);</span>
+<span class="fc" id="L150">        e.addContent(Integer.toString(value));</span>
+<span class="fc" id="L151">        return e;</span>
+    }
+
+    /**
+     * Create a JDOM element with a long value
+     */
+    public static Element simpleElement(final String name, final long value) {
+<span class="fc" id="L158">        final Element e = new Element(name);</span>
+<span class="fc" id="L159">        e.addContent(Long.toString(value));</span>
+<span class="fc" id="L160">        return e;</span>
+    }
+
+    /**
+     * Create a JDOM element with a boolean value
+     */
+    public static Element simpleElement(final String name, final boolean value) {
+<span class="fc" id="L167">        final Element e = new Element(name);</span>
+<span class="fc" id="L168">        e.addContent(Boolean.toString(value));</span>
+<span class="fc" id="L169">        return e;</span>
+    }
+
+    /**
+     * Create a JDOM element with some CDATA
+     */
+    public static Element cdataElement(final String name, final String text) {
+<span class="nc" id="L176">        final Element e = new Element(name);</span>
+<span class="nc" id="L177">        e.addContent(new CDATA(text));</span>
+<span class="nc" id="L178">        return e;</span>
+    }
+
+    /**
+     * Create a JDOM element, protecting the data with encoding if needed
+     */
+    public static Element protectedElement(final String name, final byte[] data) {
+<span class="fc" id="L185">        return protectedElement(name, new String(data, StandardCharsets.ISO_8859_1));</span>
+    }
+
+    /**
+     * Create a JDOM element, protecting the data with encoding if needed
+     */
+    @SuppressWarnings(&quot;PMD.UselessParentheses&quot;)
+    public static Element protectedElement(final String name, final String s) {
+<span class="fc" id="L193">        final Element e = new Element(name);</span>
+<span class="fc" id="L194">        int badCount = 0;</span>
+<span class="fc bfc" id="L195" title="All 2 branches covered.">        for (int i = 0; i &lt; s.length(); i++) {</span>
+<span class="fc" id="L196">            final char c = s.charAt(i);</span>
+<span class="pc bpc" id="L197" title="3 of 4 branches missed.">            if (Character.isISOControl(c) &amp;&amp; !Character.isWhitespace(c)) {</span>
+<span class="nc" id="L198">                badCount++;</span>
+            }
+        }
+<span class="pc bpc" id="L201" title="1 of 2 branches missed.">        if ((1.0 * badCount) / (1.0 * s.length()) &gt; 0.1) {</span>
+<span class="nc" id="L202">            e.setAttribute(&quot;encoding&quot;, &quot;base64&quot;);</span>
+<span class="nc" id="L203">            final Base64 b64 = new Base64();</span>
+<span class="nc" id="L204">            e.addContent(new String(b64.encode(s.getBytes(UTF_8)), UTF_8));</span>
+<span class="pc bpc" id="L205" title="1 of 2 branches missed.">        } else if (badCount &gt; 0) {</span>
+<span class="nc" id="L206">            e.setAttribute(&quot;encoding&quot;, &quot;quoted-printable&quot;);</span>
+<span class="nc" id="L207">            final QuotedPrintableCodec qp = new QuotedPrintableCodec();</span>
+<span class="nc" id="L208">            e.addContent(new String(qp.encode(s.getBytes(UTF_8)), UTF_8));</span>
+<span class="nc" id="L209">        } else {</span>
+<span class="fc" id="L210">            e.addContent(s);</span>
+        }
+<span class="fc" id="L212">        return e;</span>
+    }
+
+    /**
+     * Like Element.getChildTextTrim but for an int
+     */
+    public static int getChildIntValue(final Element el, final String childName) {
+<span class="fc" id="L219">        final String val = el.getChildTextTrim(childName);</span>
+<span class="fc" id="L220">        int x = -1;</span>
+        try {
+<span class="fc" id="L222">            x = Integer.parseInt(val);</span>
+<span class="nc" id="L223">        } catch (NumberFormatException ex) {</span>
+<span class="nc" id="L224">            logger.debug(&quot;Unable to parse String as an integer&quot;);</span>
+<span class="fc" id="L225">        }</span>
+<span class="fc" id="L226">        return x;</span>
+    }
+
+    /**
+     * Like Element.getChildTextTrim but for an long
+     */
+    public static long getChildLongValue(final Element el, final String childName) {
+<span class="fc" id="L233">        final String val = el.getChildTextTrim(childName);</span>
+<span class="fc" id="L234">        long x = -1L;</span>
+        try {
+<span class="fc" id="L236">            x = Long.parseLong(val);</span>
+<span class="nc" id="L237">        } catch (NumberFormatException ex) {</span>
+<span class="nc" id="L238">            logger.debug(&quot;Unable to parse String as an long&quot;);</span>
+<span class="fc" id="L239">        }</span>
+<span class="fc" id="L240">        return x;</span>
+    }
+
+    /**
+     * Like Element.getChildTextTrim but for a boolean
+     */
+    public static boolean getChildBooleanValue(final Element el, final String childName) {
+<span class="fc" id="L247">        final String val = el.getChildTextTrim(childName);</span>
+<span class="fc" id="L248">        return Boolean.parseBoolean(val);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

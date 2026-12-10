@@ -1,0 +1,264 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DateTimeFormatParser.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Emissary</a> &gt; <a href="index.source.html" class="el_package">emissary.util</a> &gt; <span class="el_source">DateTimeFormatParser.java</span></div><h1>DateTimeFormatParser.java</h1><pre class="source lang-java linenums">package emissary.util;
+
+import emissary.config.ConfigUtil;
+import emissary.config.Configurator;
+
+import jakarta.annotation.Nullable;
+import org.apache.commons.lang3.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.IOException;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeFormatterBuilder;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Class for Parsing Dates using DateTimeFormatter. Attempts to parse a date of an unknown format with a predefined set
+ * of formats.
+ */
+public class DateTimeFormatParser {
+
+<span class="fc" id="L31">    protected static final List&lt;DateTimeFormatter&gt; dateTimeZoneFormats = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L32">    protected static final List&lt;DateTimeFormatter&gt; dateTimeOffsetFormats = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L33">    protected static final List&lt;DateTimeFormatter&gt; dateTimeFormats = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L34">    protected static final List&lt;DateTimeFormatter&gt; dateFormats = new ArrayList&lt;&gt;();</span>
+    @SuppressWarnings(&quot;NonFinalStaticField&quot;)
+    protected static ZoneId zone;
+    @SuppressWarnings(&quot;NonFinalStaticField&quot;)
+<span class="fc" id="L38">    private static List&lt;Locale&gt; locales = List.of(TimeUtil.DEFAULT_DATE_LOCALE);</span>
+
+    private static final String DATE_TIME_ZONE_FORMAT = &quot;DATE_TIME_ZONE_FORMAT&quot;;
+    private static final String DATE_TIME_OFFSET_FORMAT = &quot;DATE_TIME_OFFSET_FORMAT&quot;;
+    private static final String DATE_TIME_FORMAT = &quot;DATE_TIME_FORMAT&quot;;
+    private static final String DATE_FORMAT = &quot;DATE_FORMAT&quot;;
+    private static final String LOCALE = &quot;LOCALE&quot;;
+
+<span class="fc" id="L46">    protected static final Logger logger = LoggerFactory.getLogger(DateTimeFormatParser.class);</span>
+
+    static {
+<span class="fc" id="L49">        configure();</span>
+<span class="fc" id="L50">    }</span>
+
+    private DateTimeFormatParser() {}
+
+    protected static void configure() {
+
+        Configurator configG;
+        try {
+<span class="fc" id="L58">            configG = ConfigUtil.getConfigInfo(DateTimeFormatParser.class);</span>
+<span class="nc" id="L59">        } catch (IOException e) {</span>
+<span class="nc" id="L60">            logger.error(&quot;Cannot open default config file&quot;, e);</span>
+<span class="nc" id="L61">            return;</span>
+<span class="fc" id="L62">        }</span>
+        try {
+<span class="fc" id="L64">            zone = ZoneId.of(configG.findStringEntry(&quot;TIME_ZONE&quot;));</span>
+<span class="nc" id="L65">        } catch (RuntimeException e) {</span>
+<span class="nc" id="L66">            logger.error(&quot;There was an issue reading the time zone from the config file&quot;);</span>
+<span class="nc" id="L67">            return;</span>
+<span class="fc" id="L68">        }</span>
+
+<span class="fc" id="L70">        List&lt;String&gt; localeTags = configG.findEntries(LOCALE);</span>
+<span class="fc" id="L71">        locales = TimeUtil.parseLocales(localeTags);</span>
+<span class="fc" id="L72">        loadDateTimeEntries(configG, DATE_TIME_ZONE_FORMAT, dateTimeZoneFormats);</span>
+<span class="fc" id="L73">        loadDateTimeEntries(configG, DATE_TIME_OFFSET_FORMAT, dateTimeOffsetFormats);</span>
+<span class="fc" id="L74">        loadDateTimeEntries(configG, DATE_TIME_FORMAT, dateTimeFormats);</span>
+<span class="fc" id="L75">        loadDateTimeEntries(configG, DATE_FORMAT, dateFormats);</span>
+<span class="fc" id="L76">    }</span>
+
+    /**
+     * Helper function to read the date time formats from the config file, parse them, and store them in the appropriate
+     * DateTimeFormatter list for use later
+     *
+     * @param configG the Configurator object to load entries from
+     * @param entryType the label that used in the config file for the category of format. This separates out the different
+     *        formats that need to be parsed differently
+     * @param dateFormats the list of DateTimeFormatter objects that corresponds to the appropriate format
+     */
+    private static void loadDateTimeEntries(Configurator configG, String entryType, List&lt;DateTimeFormatter&gt; dateFormats) {
+<span class="fc bfc" id="L88" title="All 2 branches covered.">        for (final String dateFormatEntry : configG.findEntries(entryType)) {</span>
+            try {
+<span class="fc" id="L90">                DateTimeFormatter initialDtf =</span>
+<span class="fc" id="L91">                        new DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern(dateFormatEntry)</span>
+<span class="fc" id="L92">                                .toFormatter(TimeUtil.DEFAULT_DATE_LOCALE);</span>
+<span class="fc bfc" id="L93" title="All 2 branches covered.">                if (entryType.equals(DATE_TIME_ZONE_FORMAT)) {</span>
+<span class="fc" id="L94">                    initialDtf = initialDtf.withZone(zone);</span>
+                }
+<span class="fc" id="L96">                final DateTimeFormatter dtf = initialDtf;</span>
+<span class="fc" id="L97">                dateFormats.add(dtf);</span>
+<span class="nc" id="L98">            } catch (RuntimeException ex) {</span>
+<span class="nc" id="L99">                logger.debug(&quot;{} entry '{}' cannot be parsed&quot;, entryType, dateFormatEntry, ex);</span>
+<span class="fc" id="L100">            }</span>
+<span class="fc" id="L101">        }</span>
+<span class="fc" id="L102">        logger.debug(&quot;Loaded {} {} entries&quot;, dateFormats.size(), entryType);</span>
+<span class="fc" id="L103">    }</span>
+
+    /**
+     * Cleans up the date string by removing certain characters before attempting to parse it
+     * 
+     * @param dateString the date string
+     * @return the cleaned date string
+     */
+    private static String cleanDate(String dateString) {
+        // Take it apart and stick it back together to
+        // get rid of multiple contiguous spaces
+<span class="fc" id="L114">        String cleanedDateString = dateString.replaceAll(&quot;\t+&quot;, &quot; &quot;); // tabs</span>
+<span class="fc" id="L115">        cleanedDateString = cleanedDateString.replaceAll(&quot;[ ]+&quot;, &quot; &quot;); // multiple spaces</span>
+<span class="fc" id="L116">        cleanedDateString = cleanedDateString.replaceAll(&quot;=0D$&quot;, &quot;&quot;); // common qp'ified ending</span>
+
+<span class="fc" id="L118">        return cleanedDateString;</span>
+    }
+
+    /**
+     * Parse an RFC-822 Date or one of the thousands of variants make a quick attempt to normalize the timezone information
+     * and get the timestamp in GMT. Should change to pass in a default from the U124 header
+     *
+     * @param dateString the string date from the RFC 822 Date header
+     * @param supplyDefaultOnBad when true use current date if sentDate cannot be parsed
+     * @return the GMT time of the event or NOW if it cannot be parsed, or null if supplyDefaultOnBad is false
+     */
+    @Nullable
+    public static LocalDateTime parseDate(final String dateString, final boolean supplyDefaultOnBad) {
+<span class="fc" id="L131">        return parseDate(dateString, supplyDefaultOnBad, locales);</span>
+    }
+
+    @Nullable
+    static LocalDateTime parseDate(final String dateString, final boolean supplyDefaultOnBad, final List&lt;Locale&gt; parsingLocales) {
+
+<span class="fc bfc" id="L137" title="All 2 branches covered.">        if (StringUtils.isNotEmpty(dateString)) {</span>
+<span class="fc" id="L138">            String cleanedDateString = cleanDate(dateString);</span>
+
+<span class="fc" id="L140">            LocalDateTime date = tryParseWithAllFormats(cleanedDateString, parsingLocales);</span>
+<span class="fc bfc" id="L141" title="All 2 branches covered.">            if (date != null) {</span>
+<span class="fc" id="L142">                return date;</span>
+            }
+
+            try {
+<span class="nc" id="L146">                return Instant.from(DateTimeFormatter.ISO_INSTANT.parse(cleanedDateString)).atZone(zone).toLocalDateTime();</span>
+<span class="fc" id="L147">            } catch (DateTimeParseException ignored) {</span>
+                // ignore
+            }
+
+            // If none of these methods worked, use the default if required
+<span class="pc bpc" id="L152" title="1 of 2 branches missed.">            if (supplyDefaultOnBad) {</span>
+<span class="nc" id="L153">                return LocalDateTime.now(ZoneId.systemDefault());</span>
+            }
+        }
+<span class="fc" id="L156">        return null;</span>
+    }
+
+
+    @Nullable
+    private static LocalDateTime tryParseWithAllFormats(final String dateString, final List&lt;Locale&gt; parsingLocales) {
+<span class="fc bfc" id="L162" title="All 2 branches covered.">        for (Locale locale : parsingLocales) {</span>
+<span class="fc" id="L163">            LocalDateTime date = tryParseWithDateTimeZoneFormats(dateString, locale);</span>
+<span class="fc bfc" id="L164" title="All 2 branches covered.">            if (date == null) {</span>
+<span class="fc" id="L165">                date = tryParseWithDateTimeOffsetFormats(dateString, locale);</span>
+            }
+<span class="fc bfc" id="L167" title="All 2 branches covered.">            if (date == null) {</span>
+<span class="fc" id="L168">                date = tryParseWithDateTimeFormats(dateString, locale);</span>
+            }
+<span class="fc bfc" id="L170" title="All 2 branches covered.">            if (date == null) {</span>
+<span class="fc" id="L171">                date = tryParseWithDateFormats(dateString, locale);</span>
+            }
+<span class="fc bfc" id="L173" title="All 2 branches covered.">            if (date != null) {</span>
+<span class="fc" id="L174">                return date;</span>
+            }
+<span class="fc" id="L176">        }</span>
+<span class="fc" id="L177">        return null;</span>
+    }
+
+    /**
+     * Attempt to parse the string dateString with one of the ZonedDateTime patterns
+     *
+     * @param dateString the string to attempt to format
+     * @param locale the locale to use for textual date/time fields
+     * @return the LocalDateTime object if a formatter worked, or null otherwise
+     */
+    @Nullable
+    private static LocalDateTime tryParseWithDateTimeZoneFormats(final String dateString, final Locale locale) {
+        // formats with a time zone
+<span class="fc bfc" id="L190" title="All 2 branches covered.">        for (final DateTimeFormatter dtf : dateTimeZoneFormats) {</span>
+            try {
+<span class="fc" id="L192">                ZonedDateTime zdt = ZonedDateTime.parse(dateString, dtf.withLocale(locale));</span>
+<span class="fc" id="L193">                zdt = ZonedDateTime.ofInstant(zdt.toInstant(), zone);</span>
+<span class="fc" id="L194">                return zdt.toLocalDateTime();</span>
+<span class="fc" id="L195">            } catch (DateTimeParseException ignored) {</span>
+                // ignore
+            }
+<span class="fc" id="L198">        }</span>
+<span class="fc" id="L199">        return null;</span>
+    }
+
+    /**
+     * Attempt to parse the string dateString with one of the LocalDateTime patterns
+     *
+     * @param dateString the string to attempt to format
+     * @param locale the locale to use for textual date/time fields
+     * @return the LocalDateTime object if a formatter worked, or null otherwise
+     */
+    @Nullable
+    private static LocalDateTime tryParseWithDateTimeFormats(final String dateString, final Locale locale) {
+        // formats with a date and time and no zone/offset
+<span class="fc bfc" id="L212" title="All 2 branches covered.">        for (final DateTimeFormatter dtf : dateTimeFormats) {</span>
+            try {
+<span class="fc" id="L214">                return LocalDateTime.parse(dateString, dtf.withLocale(locale));</span>
+<span class="fc" id="L215">            } catch (DateTimeParseException ignored) {</span>
+                // ignore
+            }
+<span class="fc" id="L218">        }</span>
+<span class="fc" id="L219">        return null;</span>
+    }
+
+    /**
+     * Attempt to parse the string dateString with one of the OffsetDateTime patterns
+     *
+     * @param dateString the string to attempt to format
+     * @param locale the locale to use for textual date/time fields
+     * @return the LocalDateTime object if a formatter worked, or null otherwise
+     */
+    @Nullable
+    private static LocalDateTime tryParseWithDateTimeOffsetFormats(final String dateString, final Locale locale) {
+        // formats with a time zone offset
+<span class="fc bfc" id="L232" title="All 2 branches covered.">        for (final DateTimeFormatter dtf : dateTimeOffsetFormats) {</span>
+            try {
+<span class="fc" id="L234">                OffsetDateTime odt = OffsetDateTime.parse(dateString, dtf.withLocale(locale));</span>
+<span class="fc" id="L235">                return OffsetDateTime.ofInstant(odt.toInstant(), zone).toLocalDateTime();</span>
+<span class="fc" id="L236">            } catch (DateTimeParseException ignored) {</span>
+                // ignore
+            }
+<span class="fc" id="L239">        }</span>
+<span class="fc" id="L240">        return null;</span>
+    }
+
+    /**
+     * Attempt to parse the string dateString with one of the LocalDate patterns
+     *
+     * @param dateString the string to attempt to format
+     * @param locale the locale to use for textual date/time fields
+     * @return the LocalDateTime object if a formatter worked, or null otherwise
+     */
+    @Nullable
+    private static LocalDateTime tryParseWithDateFormats(final String dateString, final Locale locale) {
+        // formats with a date but no time
+<span class="fc bfc" id="L253" title="All 2 branches covered.">        for (final DateTimeFormatter dtf : dateFormats) {</span>
+            try {
+<span class="fc" id="L255">                LocalDate d = LocalDate.parse(dateString, dtf.withLocale(locale));</span>
+<span class="fc" id="L256">                return d.atStartOfDay();</span>
+<span class="fc" id="L257">            } catch (DateTimeParseException ignored) {</span>
+                // ignore
+            }
+<span class="fc" id="L260">        }</span>
+<span class="fc" id="L261">        return null;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

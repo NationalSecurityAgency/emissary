@@ -21,30 +21,46 @@
 <a class="jxr_linenumber" name="L13" href="#L13">13</a>  <strong class="jxr_keyword">class</strong> <a name="JDOMUtilTest" href="../../../emissary/util/xml/JDOMUtilTest.html#JDOMUtilTest">JDOMUtilTest</a> <strong class="jxr_keyword">extends</strong> <a name="UnitTest" href="../../../emissary/test/core/junit5/UnitTest.html#UnitTest">UnitTest</a> {
 <a class="jxr_linenumber" name="L14" href="#L14">14</a>  
 <a class="jxr_linenumber" name="L15" href="#L15">15</a>      <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> String PLIST_XML =
-<a class="jxr_linenumber" name="L16" href="#L16">16</a>              <span class="jxr_string">"&lt;?xml version=\&quot;1.0\&quot; encoding=\&quot;UTF-8\&quot;?&gt;\n"</span>
-<a class="jxr_linenumber" name="L17" href="#L17">17</a>                      + <span class="jxr_string">"&lt;!DOCTYPE plist PUBLIC \&quot;-//Apple//DTD PLIST 1.0//EN\&quot; \&quot;http://www.apple.com/DTDs/PropertyList-1.0.dtd\&quot;&gt;\n"</span>
-<a class="jxr_linenumber" name="L18" href="#L18">18</a>                      + <span class="jxr_string">"&lt;plist version=\&quot;1.0\&quot;&gt;\n"</span> + <span class="jxr_string">"&lt;dict&gt;\n"</span> + <span class="jxr_string">"   &lt;key&gt;Label&lt;/key&gt;\n"</span> + <span class="jxr_string">"   &lt;string&gt;com.apple.AOSNotification&lt;/string&gt;\n"</span>
-<a class="jxr_linenumber" name="L19" href="#L19">19</a>                      + <span class="jxr_string">"   &lt;key&gt;Program&lt;/key&gt;\n"</span> + <span class="jxr_string">"   &lt;string&gt;/usr/sbin/aosnotifyd&lt;/string&gt;\n"</span> + <span class="jxr_string">"   &lt;key&gt;MachServices&lt;/key&gt;\n"</span> + <span class="jxr_string">"   &lt;dict&gt;\n"</span>
-<a class="jxr_linenumber" name="L20" href="#L20">20</a>                      + <span class="jxr_string">"           &lt;key&gt;com.apple.AOSNotification&lt;/key&gt;\n"</span> + <span class="jxr_string">"           &lt;dict&gt;\n"</span>
-<a class="jxr_linenumber" name="L21" href="#L21">21</a>                      + <span class="jxr_string">"                   &lt;key&gt;ResetAtClose&lt;/key&gt;\n"</span> + <span class="jxr_string">"                   &lt;true/&gt;\n"</span> + <span class="jxr_string">"           &lt;/dict&gt;\n"</span> + <span class="jxr_string">"   &lt;/dict&gt;\n"</span>
-<a class="jxr_linenumber" name="L22" href="#L22">22</a>                      + <span class="jxr_string">"   &lt;key&gt;WorkingDirectory&lt;/key&gt;\n"</span> + <span class="jxr_string">"   &lt;string&gt;/tmp&lt;/string&gt;\n"</span> + <span class="jxr_string">"   &lt;key&gt;Umask&lt;/key&gt;\n"</span> + <span class="jxr_string">"   &lt;integer&gt;23&lt;/integer&gt;\n"</span>
-<a class="jxr_linenumber" name="L23" href="#L23">23</a>                      + <span class="jxr_string">"&lt;/dict&gt;\n"</span> + <span class="jxr_string">"&lt;/plist&gt;\n"</span>;
-<a class="jxr_linenumber" name="L24" href="#L24">24</a>  
-<a class="jxr_linenumber" name="L25" href="#L25">25</a>      @Test
-<a class="jxr_linenumber" name="L26" href="#L26">26</a>      <strong class="jxr_keyword">void</strong> testNonValidatingDTDRetrievalSuppression() {
-<a class="jxr_linenumber" name="L27" href="#L27">27</a>          <strong class="jxr_keyword">try</strong> {
-<a class="jxr_linenumber" name="L28" href="#L28">28</a>              <strong class="jxr_keyword">final</strong> Document doc = JDOMUtil.createDocument(PLIST_XML, <strong class="jxr_keyword">null</strong>, false);
-<a class="jxr_linenumber" name="L29" href="#L29">29</a>              assertNotNull(doc, <span class="jxr_string">"Document should be created"</span>);
-<a class="jxr_linenumber" name="L30" href="#L30">30</a>          } <strong class="jxr_keyword">catch</strong> (Throwable t) {
-<a class="jxr_linenumber" name="L31" href="#L31">31</a>              fail(<span class="jxr_string">"An exception should not be thrown here, perhaps the DTD validation is not fully disabled."</span>, t);
-<a class="jxr_linenumber" name="L32" href="#L32">32</a>          }
-<a class="jxr_linenumber" name="L33" href="#L33">33</a>      }
-<a class="jxr_linenumber" name="L34" href="#L34">34</a>  
-<a class="jxr_linenumber" name="L35" href="#L35">35</a>      @Test
-<a class="jxr_linenumber" name="L36" href="#L36">36</a>      <strong class="jxr_keyword">void</strong> testValidationFailedDTDRetrieval() {
-<a class="jxr_linenumber" name="L37" href="#L37">37</a>          assertThrows(JDOMParseException.<strong class="jxr_keyword">class</strong>, () -&gt; JDOMUtil.createDocument(PLIST_XML, <strong class="jxr_keyword">null</strong>, <strong class="jxr_keyword">true</strong>));
-<a class="jxr_linenumber" name="L38" href="#L38">38</a>      }
-<a class="jxr_linenumber" name="L39" href="#L39">39</a>  }
+<a class="jxr_linenumber" name="L16" href="#L16">16</a>              <span class="jxr_string">""</span><span class="jxr_string">"
+<a class="jxr_linenumber" name="L17" href="#L17">17</a>                      &lt;?xml version=<span class="jxr_string">"1.0"</span> encoding=<span class="jxr_string">"UTF-8"</span>?&gt;
+<a class="jxr_linenumber" name="L18" href="#L18">18</a>                      &lt;!DOCTYPE plist PUBLIC <span class="jxr_string">"-//Apple//DTD PLIST 1.0//EN"</span> <span class="jxr_string">"http://www.apple.com/DTDs/PropertyList-1.0.dtd"</span>&gt;
+<a class="jxr_linenumber" name="L19" href="#L19">19</a>                      &lt;plist version=<span class="jxr_string">"1.0"</span>&gt;
+<a class="jxr_linenumber" name="L20" href="#L20">20</a>                      &lt;dict&gt;
+<a class="jxr_linenumber" name="L21" href="#L21">21</a>                         &lt;key&gt;Label&lt;/key&gt;
+<a class="jxr_linenumber" name="L22" href="#L22">22</a>                         &lt;string&gt;com.apple.AOSNotification&lt;/string&gt;
+<a class="jxr_linenumber" name="L23" href="#L23">23</a>                         &lt;key&gt;Program&lt;/key&gt;
+<a class="jxr_linenumber" name="L24" href="#L24">24</a>                         &lt;string&gt;/usr/sbin/aosnotifyd&lt;/string&gt;
+<a class="jxr_linenumber" name="L25" href="#L25">25</a>                         &lt;key&gt;MachServices&lt;/key&gt;
+<a class="jxr_linenumber" name="L26" href="#L26">26</a>                         &lt;dict&gt;
+<a class="jxr_linenumber" name="L27" href="#L27">27</a>                                 &lt;key&gt;com.apple.AOSNotification&lt;/key&gt;
+<a class="jxr_linenumber" name="L28" href="#L28">28</a>                                 &lt;dict&gt;
+<a class="jxr_linenumber" name="L29" href="#L29">29</a>                                         &lt;key&gt;ResetAtClose&lt;/key&gt;
+<a class="jxr_linenumber" name="L30" href="#L30">30</a>                                         &lt;<strong class="jxr_keyword">true</strong>/&gt;
+<a class="jxr_linenumber" name="L31" href="#L31">31</a>                                 &lt;/dict&gt;
+<a class="jxr_linenumber" name="L32" href="#L32">32</a>                         &lt;/dict&gt;
+<a class="jxr_linenumber" name="L33" href="#L33">33</a>                         &lt;key&gt;WorkingDirectory&lt;/key&gt;
+<a class="jxr_linenumber" name="L34" href="#L34">34</a>                         &lt;string&gt;/tmp&lt;/string&gt;
+<a class="jxr_linenumber" name="L35" href="#L35">35</a>                         &lt;key&gt;Umask&lt;/key&gt;
+<a class="jxr_linenumber" name="L36" href="#L36">36</a>                         &lt;integer&gt;23&lt;/integer&gt;
+<a class="jxr_linenumber" name="L37" href="#L37">37</a>                      &lt;/dict&gt;
+<a class="jxr_linenumber" name="L38" href="#L38">38</a>                      &lt;/plist&gt;
+<a class="jxr_linenumber" name="L39" href="#L39">39</a>                      <span class="jxr_string">""</span><span class="jxr_string">";
+<a class="jxr_linenumber" name="L40" href="#L40">40</a>  
+<a class="jxr_linenumber" name="L41" href="#L41">41</a>      @Test
+<a class="jxr_linenumber" name="L42" href="#L42">42</a>      <strong class="jxr_keyword">void</strong> testNonValidatingDTDRetrievalSuppression() {
+<a class="jxr_linenumber" name="L43" href="#L43">43</a>          <strong class="jxr_keyword">try</strong> {
+<a class="jxr_linenumber" name="L44" href="#L44">44</a>              <strong class="jxr_keyword">final</strong> Document doc = JDOMUtil.createDocument(PLIST_XML, <strong class="jxr_keyword">null</strong>, false);
+<a class="jxr_linenumber" name="L45" href="#L45">45</a>              assertNotNull(doc, <span class="jxr_string">"Document should be created"</span>);
+<a class="jxr_linenumber" name="L46" href="#L46">46</a>          } <strong class="jxr_keyword">catch</strong> (Throwable t) {
+<a class="jxr_linenumber" name="L47" href="#L47">47</a>              fail(<span class="jxr_string">"An exception should not be thrown here, perhaps the DTD validation is not fully disabled."</span>, t);
+<a class="jxr_linenumber" name="L48" href="#L48">48</a>          }
+<a class="jxr_linenumber" name="L49" href="#L49">49</a>      }
+<a class="jxr_linenumber" name="L50" href="#L50">50</a>  
+<a class="jxr_linenumber" name="L51" href="#L51">51</a>      @Test
+<a class="jxr_linenumber" name="L52" href="#L52">52</a>      <strong class="jxr_keyword">void</strong> testValidationFailedDTDRetrieval() {
+<a class="jxr_linenumber" name="L53" href="#L53">53</a>          assertThrows(JDOMParseException.<strong class="jxr_keyword">class</strong>, () -&gt; JDOMUtil.createDocument(PLIST_XML, <strong class="jxr_keyword">null</strong>, <strong class="jxr_keyword">true</strong>));
+<a class="jxr_linenumber" name="L54" href="#L54">54</a>      }
+<a class="jxr_linenumber" name="L55" href="#L55">55</a>  }
 </pre>
 <hr/>
 <div id="footer">© 2026 <a href="https://code.nsa.gov">National Security Agency</a></div>

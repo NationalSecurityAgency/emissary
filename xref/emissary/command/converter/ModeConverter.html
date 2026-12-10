@@ -18,16 +18,13 @@
 <a class="jxr_linenumber" name="L10" href="#L10">10</a>  
 <a class="jxr_linenumber" name="L11" href="#L11">11</a>      @Override
 <a class="jxr_linenumber" name="L12" href="#L12">12</a>      <strong class="jxr_keyword">public</strong> EmissaryNode.Mode convert(String s) <strong class="jxr_keyword">throws</strong> Exception {
-<a class="jxr_linenumber" name="L13" href="#L13">13</a>          <strong class="jxr_keyword">switch</strong> (s.toLowerCase(Locale.getDefault())) {
-<a class="jxr_linenumber" name="L14" href="#L14">14</a>              <strong class="jxr_keyword">case</strong> <span class="jxr_string">"cluster"</span>:
-<a class="jxr_linenumber" name="L15" href="#L15">15</a>                  <strong class="jxr_keyword">return</strong> EmissaryNode.Mode.CLUSTER;
-<a class="jxr_linenumber" name="L16" href="#L16">16</a>              <strong class="jxr_keyword">case</strong> <span class="jxr_string">"standalone"</span>:
-<a class="jxr_linenumber" name="L17" href="#L17">17</a>                  <strong class="jxr_keyword">return</strong> EmissaryNode.Mode.STANDALONE;
-<a class="jxr_linenumber" name="L18" href="#L18">18</a>              <strong class="jxr_keyword">default</strong>:
-<a class="jxr_linenumber" name="L19" href="#L19">19</a>                  <strong class="jxr_keyword">throw</strong> <strong class="jxr_keyword">new</strong> IllegalArgumentException(<span class="jxr_string">"Unknown mode: "</span> + s);
-<a class="jxr_linenumber" name="L20" href="#L20">20</a>          }
-<a class="jxr_linenumber" name="L21" href="#L21">21</a>      }
-<a class="jxr_linenumber" name="L22" href="#L22">22</a>  }
+<a class="jxr_linenumber" name="L13" href="#L13">13</a>          <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">switch</strong> (s.toLowerCase(Locale.ROOT)) {
+<a class="jxr_linenumber" name="L14" href="#L14">14</a>              <strong class="jxr_keyword">case</strong> <span class="jxr_string">"cluster"</span> -&gt; EmissaryNode.Mode.CLUSTER;
+<a class="jxr_linenumber" name="L15" href="#L15">15</a>              <strong class="jxr_keyword">case</strong> <span class="jxr_string">"standalone"</span> -&gt; EmissaryNode.Mode.STANDALONE;
+<a class="jxr_linenumber" name="L16" href="#L16">16</a>              <strong class="jxr_keyword">default</strong> -&gt; <strong class="jxr_keyword">throw</strong> <strong class="jxr_keyword">new</strong> IllegalArgumentException(<span class="jxr_string">"Unknown mode: "</span> + s);
+<a class="jxr_linenumber" name="L17" href="#L17">17</a>          };
+<a class="jxr_linenumber" name="L18" href="#L18">18</a>      }
+<a class="jxr_linenumber" name="L19" href="#L19">19</a>  }
 </pre>
 <hr/>
 <div id="footer">© 2026 <a href="https://code.nsa.gov">National Security Agency</a></div>

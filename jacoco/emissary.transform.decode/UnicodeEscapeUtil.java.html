@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>UnicodeEscapeUtil.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Emissary</a> &gt; <a href="index.source.html" class="el_package">emissary.transform.decode</a> &gt; <span class="el_source">UnicodeEscapeUtil.java</span></div><h1>UnicodeEscapeUtil.java</h1><pre class="source lang-java linenums">package emissary.transform.decode;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+
+import static java.nio.charset.StandardCharsets.UTF_8;
+
+/**
+ * &lt;p&gt;
+ * This class decodes the four hexadecimal digits following a {@code \\u} escape sequence and writes the resulting UTF-8
+ * character bytes to a caller-supplied output stream. Callers remain responsible for recognizing the escape prefix and
+ * advancing their input position after a successful decode.
+ * &lt;/p&gt;
+ */
+final class UnicodeEscapeUtil {
+
+    /** This class is not meant to be instantiated. */
+    private UnicodeEscapeUtil() {}
+
+    /**
+     * Decodes a {@code \\uXXXX} escape sequence at the supplied offset.
+     *
+     * @param data the source bytes containing the escape sequence
+     * @param offset the index of the backslash in the source bytes
+     * @param output the destination for the decoded UTF-8 character bytes
+     * @return {@code true} if the hexadecimal digits form a valid Unicode character; otherwise {@code false} and no decoded
+     *         bytes are written
+     */
+    static boolean unescapeUnicodeEscape(byte[] data, int offset, ByteArrayOutputStream output) {
+        try {
+<span class="fc" id="L31">            final String encodedCharacter = new String(data, offset + 2, 4, UTF_8);</span>
+<span class="fc" id="L32">            final char[] character = HtmlEscape.unescapeHtmlChar(encodedCharacter, true);</span>
+<span class="pc bpc" id="L33" title="1 of 4 branches missed.">            if (character == null || character.length == 0) {</span>
+<span class="fc" id="L34">                return false;</span>
+            }
+<span class="fc" id="L36">            output.write(new String(character).getBytes(UTF_8));</span>
+<span class="fc" id="L37">            return true;</span>
+<span class="nc" id="L38">        } catch (IOException e) {</span>
+<span class="nc" id="L39">            return false;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

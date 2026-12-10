@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>NavAction.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Emissary</a> &gt; <a href="index.source.html" class="el_package">emissary.server.mvc</a> &gt; <span class="el_source">NavAction.java</span></div><h1>NavAction.java</h1><pre class="source lang-java linenums">package emissary.server.mvc;
+
+import emissary.config.ConfigUtil;
+import emissary.config.Configurator;
+
+import com.google.common.base.CharMatcher;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.MediaType;
+import org.glassfish.jersey.server.mvc.Template;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+
+@Path(&quot;&quot;)
+// context is emissary
+public class NavAction {
+
+<span class="fc" id="L27">    private static final Logger logger = LoggerFactory.getLogger(NavAction.class);</span>
+
+    EmissaryNav nav;
+
+<span class="nc" id="L31">    public NavAction() throws IOException {</span>
+<span class="nc" id="L32">        Configurator config = ConfigUtil.getConfigInfo(this.getClass());</span>
+<span class="nc" id="L33">        nav = new EmissaryNav();</span>
+<span class="nc" id="L34">        nav.setAppName(config.findStringEntry(&quot;APP_NAME&quot;, &quot;Emissary&quot;));</span>
+<span class="nc" id="L35">        nav.setAppVersion(config.findStringEntry(&quot;APP_VERSION&quot;, &quot;&quot;));</span>
+<span class="nc" id="L36">        nav.setNavItems(config.findStringMatchMap(&quot;NAV_ITEM_&quot;, true, true));</span>
+<span class="nc" id="L37">        nav.setNavButtons(config.findStringMatchMap(&quot;NAV_BUTTON_&quot;, true, true));</span>
+<span class="nc" id="L38">    }</span>
+
+    @GET
+    @Path(&quot;/Nav.action&quot;)
+    @Produces(MediaType.TEXT_HTML)
+    @Template(name = &quot;/nav&quot;)
+    public EmissaryNav nav() {
+<span class="nc" id="L45">        return nav;</span>
+    }
+
+<span class="fc" id="L48">    public static class EmissaryNav {</span>
+
+<span class="fc" id="L50">        private static final CharMatcher SAFE_LINK_CHARS = CharMatcher.inRange('a', 'z')</span>
+<span class="fc" id="L51">                .or(CharMatcher.inRange('A', 'Z'))</span>
+<span class="fc" id="L52">                .or(CharMatcher.inRange('0', '9'))</span>
+<span class="fc" id="L53">                .or(CharMatcher.anyOf(&quot;/.=?&amp;-_&quot;));</span>
+
+        String appName;
+        String appVersion;
+        List&lt;NavItem&gt; navItems;
+        List&lt;NavItem&gt; navButtons;
+
+        public String getAppName() {
+<span class="nc" id="L61">            return appName;</span>
+        }
+
+        public void setAppName(String appName) {
+<span class="nc" id="L65">            this.appName = appName;</span>
+<span class="nc" id="L66">        }</span>
+
+        public String getAppVersion() {
+<span class="nc" id="L69">            return appVersion;</span>
+        }
+
+        public void setAppVersion(String appVersion) {
+<span class="nc" id="L73">            this.appVersion = appVersion;</span>
+<span class="nc" id="L74">        }</span>
+
+        public List&lt;NavItem&gt; getNavItems() {
+<span class="fc" id="L77">            return navItems;</span>
+        }
+
+        public void setNavItems(Map&lt;String, String&gt; navItems) {
+<span class="fc" id="L81">            this.navItems = convert(navItems);</span>
+<span class="fc" id="L82">        }</span>
+
+        public List&lt;NavItem&gt; getNavButtons() {
+<span class="nc" id="L85">            return navButtons;</span>
+        }
+
+        public void setNavButtons(Map&lt;String, String&gt; navButtons) {
+<span class="nc" id="L89">            this.navButtons = convert(navButtons);</span>
+<span class="nc" id="L90">        }</span>
+
+        protected static List&lt;NavItem&gt; convert(Map&lt;String, String&gt; map) {
+<span class="fc" id="L93">            return map.entrySet().stream()</span>
+<span class="fc" id="L94">                    .filter(e -&gt; isValidLink(e.getValue()))</span>
+                    // TODO: Remove the following map once all necessary integrations are complete, and backwards compatibility is no longer
+                    // required.
+<span class="pc bpc" id="L97" title="1 of 2 branches missed.">                    .map(e -&gt; Map.entry(e.getKey(), e.getValue().startsWith(&quot;/&quot;) ? &quot;.&quot; + e.getValue() : e.getValue()))</span>
+<span class="fc" id="L98">                    .map(e -&gt; new NavItem(e.getKey(), e.getValue()))</span>
+<span class="fc" id="L99">                    .toList();</span>
+        }
+
+        protected static boolean isValidLink(String link) {
+<span class="fc bfc" id="L103" title="All 4 branches covered.">            if (link == null || link.isBlank()) {</span>
+<span class="fc" id="L104">                logInvalidLink(link);</span>
+<span class="fc" id="L105">                return false;</span>
+            }
+
+            try {
+<span class="fc bfc" id="L109" title="All 2 branches covered.">                var decoded = link.indexOf('%') == -1 ? link : URLDecoder.decode(link, StandardCharsets.UTF_8);</span>
+
+                // Check basic character safety and obvious bad patterns first
+<span class="pc bpc" id="L112" title="1 of 8 branches missed.">                if (decoded.isEmpty() || decoded.contains(&quot;//&quot;) || decoded.contains(&quot;:/&quot;) || !SAFE_LINK_CHARS.matchesAllOf(decoded)) {</span>
+<span class="fc" id="L113">                    logInvalidLink(link);</span>
+<span class="fc" id="L114">                    return false;</span>
+                }
+
+                // Allow starting with either '/' or './'
+<span class="fc bfc" id="L118" title="All 2 branches covered.">                boolean startsWithSlash = decoded.charAt(0) == '/';</span>
+<span class="fc" id="L119">                boolean startsWithDotSlash = decoded.startsWith(&quot;./&quot;);</span>
+<span class="pc bpc" id="L120" title="1 of 4 branches missed.">                if (!startsWithSlash &amp;&amp; !startsWithDotSlash) {</span>
+<span class="fc" id="L121">                    logInvalidLink(link);</span>
+<span class="fc" id="L122">                    return false;</span>
+                }
+
+                // Block directory traversal (../) or hidden files (/.)
+<span class="pc bpc" id="L126" title="1 of 2 branches missed.">                String pathToCheck = startsWithDotSlash ? decoded.substring(2) : decoded;</span>
+<span class="fc bfc" id="L127" title="All 2 branches covered.">                if (pathToCheck.contains(&quot;/.&quot;)) {</span>
+<span class="fc" id="L128">                    logInvalidLink(link);</span>
+<span class="fc" id="L129">                    return false;</span>
+                }
+
+                // Normalize and validate using URI
+<span class="fc" id="L133">                var uri = new URI(decoded).normalize();</span>
+
+                // Ensure normalization didn't escape the intended directory scope (e.g., if someone snuck a relative path in)
+<span class="pc bpc" id="L136" title="1 of 2 branches missed.">                if (uri.toString().contains(&quot;..&quot;)) {</span>
+<span class="nc" id="L137">                    logInvalidLink(link);</span>
+<span class="nc" id="L138">                    return false;</span>
+                }
+
+<span class="pc bpc" id="L141" title="2 of 4 branches missed.">                if (uri.isAbsolute() || uri.getScheme() != null) {</span>
+<span class="nc" id="L142">                    logInvalidLink(link);</span>
+<span class="nc" id="L143">                    return false;</span>
+                }
+
+<span class="fc" id="L146">                logger.trace(&quot;Valid navigation link {}&quot;, decoded);</span>
+<span class="fc" id="L147">                return true;</span>
+<span class="nc" id="L148">            } catch (URISyntaxException | IllegalArgumentException e) {</span>
+<span class="nc" id="L149">                logInvalidLink(link);</span>
+<span class="nc" id="L150">                return false;</span>
+            }
+        }
+
+        private static void logInvalidLink(String link) {
+<span class="pc bpc" id="L155" title="1 of 2 branches missed.">            if (logger.isWarnEnabled()) {</span>
+<span class="fc bfc" id="L156" title="All 2 branches covered.">                var cleaned = link == null ? null : SAFE_LINK_CHARS.negate().replaceFrom(link.substring(0, Math.min(link.length(), 300)), '*');</span>
+<span class="fc" id="L157">                logger.warn(&quot;Rejecting invalid navigation link '{}'&quot;, cleaned);</span>
+            }
+<span class="fc" id="L159">        }</span>
+
+        public static class NavItem {
+
+            String display;
+            String link;
+
+<span class="fc" id="L166">            public NavItem(String display, String link) {</span>
+<span class="fc" id="L167">                this.display = display;</span>
+<span class="fc" id="L168">                this.link = link;</span>
+<span class="fc" id="L169">            }</span>
+
+            public String getDisplay() {
+<span class="fc" id="L172">                return display;</span>
+            }
+
+            public void setDisplay(String display) {
+<span class="nc" id="L176">                this.display = display;</span>
+<span class="nc" id="L177">            }</span>
+
+            public String getLink() {
+<span class="fc" id="L180">                return link;</span>
+            }
+
+            public void setLink(String link) {
+<span class="nc" id="L184">                this.link = link;</span>
+<span class="nc" id="L185">            }</span>
+        }
+    }
+
+
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

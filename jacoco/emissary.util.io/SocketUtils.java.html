@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SocketUtils.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Emissary</a> &gt; <a href="index.source.html" class="el_package">emissary.util.io</a> &gt; <span class="el_source">SocketUtils.java</span></div><h1>SocketUtils.java</h1><pre class="source lang-java linenums">package emissary.util.io;
+
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+
+import static java.nio.charset.StandardCharsets.UTF_8;
+
+public class SocketUtils {
+
+    public static final String RCS_ID = &quot;$Id$&quot;;
+
+    public static void sendString(String str, DataOutputStream os) throws IOException {
+<span class="nc" id="L14">        os.writeInt(str.length());</span>
+<span class="nc" id="L15">        os.write(str.getBytes(UTF_8), 0, str.length());</span>
+<span class="nc" id="L16">    }</span>
+
+    public static String readString(DataInputStream is) throws IOException {
+<span class="nc" id="L19">        int contentSize = is.readInt();</span>
+<span class="nc" id="L20">        byte[] theContent = new byte[contentSize];</span>
+<span class="nc" id="L21">        is.readFully(theContent);</span>
+<span class="nc" id="L22">        return new String(theContent, UTF_8);</span>
+    }
+
+    public static void sendByteArray(byte[] bb, DataOutputStream os) throws IOException {
+<span class="nc" id="L26">        os.writeInt(bb.length);</span>
+<span class="nc" id="L27">        os.write(bb, 0, bb.length);</span>
+<span class="nc" id="L28">    }</span>
+
+    public static byte[] readByteArray(DataInputStream theStream) throws IOException {
+<span class="nc" id="L31">        int contentSize = theStream.readInt();</span>
+<span class="nc" id="L32">        byte[] theContent = new byte[contentSize];</span>
+<span class="nc" id="L33">        theStream.readFully(theContent);</span>
+<span class="nc" id="L34">        return theContent;</span>
+    }
+
+    /** This class is not meant to be instantiated. */
+    private SocketUtils() {}
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

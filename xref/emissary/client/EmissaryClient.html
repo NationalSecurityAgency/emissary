@@ -29,7 +29,7 @@
 <a class="jxr_linenumber" name="L21" href="#L21">21</a>  <strong class="jxr_keyword">import</strong> org.apache.hc.client5.http.impl.auth.BasicAuthCache;
 <a class="jxr_linenumber" name="L22" href="#L22">22</a>  <strong class="jxr_keyword">import</strong> org.apache.hc.client5.http.impl.auth.BasicCredentialsProvider;
 <a class="jxr_linenumber" name="L23" href="#L23">23</a>  <strong class="jxr_keyword">import</strong> org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
-<a class="jxr_linenumber" name="L24" href="#L24">24</a>  <strong class="jxr_keyword">import</strong> org.apache.hc.client5.http.impl.classic.HttpClientBuilder;
+<a class="jxr_linenumber" name="L24" href="#L24">24</a>  <strong class="jxr_keyword">import</strong> org.apache.hc.client5.http.impl.classic.HttpClients;
 <a class="jxr_linenumber" name="L25" href="#L25">25</a>  <strong class="jxr_keyword">import</strong> org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager;
 <a class="jxr_linenumber" name="L26" href="#L26">26</a>  <strong class="jxr_keyword">import</strong> org.apache.hc.client5.http.protocol.HttpClientContext;
 <a class="jxr_linenumber" name="L27" href="#L27">27</a>  <strong class="jxr_keyword">import</strong> org.apache.hc.core5.http.HttpStatus;
@@ -164,7 +164,7 @@
 <a class="jxr_linenumber" name="L156" href="#L156">156</a>         CONNECTION_MANAGER.setDefaultConnectionConfig(staticConnectionConfig);
 <a class="jxr_linenumber" name="L157" href="#L157">157</a> 
 <a class="jxr_linenumber" name="L158" href="#L158">158</a>         staticClient =
-<a class="jxr_linenumber" name="L159" href="#L159">159</a>                 HttpClientBuilder.create().setConnectionManager(CONNECTION_MANAGER).setDefaultCredentialsProvider(CRED_PROV)
+<a class="jxr_linenumber" name="L159" href="#L159">159</a>                 HttpClients.custom().setConnectionManager(CONNECTION_MANAGER).setDefaultCredentialsProvider(CRED_PROV)
 <a class="jxr_linenumber" name="L160" href="#L160">160</a>                         .setDefaultRequestConfig(staticRequestConfig).build();
 <a class="jxr_linenumber" name="L161" href="#L161">161</a> 
 <a class="jxr_linenumber" name="L162" href="#L162">162</a>     }
@@ -205,76 +205,77 @@
 <a class="jxr_linenumber" name="L197" href="#L197">197</a>         }
 <a class="jxr_linenumber" name="L198" href="#L198">198</a> 
 <a class="jxr_linenumber" name="L199" href="#L199">199</a>         HttpClientContext localContext = HttpClientContext.create();
-<a class="jxr_linenumber" name="L200" href="#L200">200</a>         localContext.setAttribute(HttpClientContext.AUTH_CACHE, EmissaryClient.AUTH_CACHE);
+<a class="jxr_linenumber" name="L200" href="#L200">200</a>         localContext.setAuthCache(EmissaryClient.AUTH_CACHE);
 <a class="jxr_linenumber" name="L201" href="#L201">201</a> 
 <a class="jxr_linenumber" name="L202" href="#L202">202</a>         <strong class="jxr_keyword">if</strong> (cookie != <strong class="jxr_keyword">null</strong>) {
-<a class="jxr_linenumber" name="L203" href="#L203">203</a>             localContext.getCookieStore().addCookie(cookie);
-<a class="jxr_linenumber" name="L204" href="#L204">204</a>         }
-<a class="jxr_linenumber" name="L205" href="#L205">205</a> 
-<a class="jxr_linenumber" name="L206" href="#L206">206</a>         <strong class="jxr_keyword">try</strong> {
-<a class="jxr_linenumber" name="L207" href="#L207">207</a>             <em class="jxr_comment">// This is thread safe. The client is instantiated in a static block above</em>
-<a class="jxr_linenumber" name="L208" href="#L208">208</a>             <em class="jxr_comment">// with a connection pool. Calling new EmissaryClient().send allows you</em>
-<a class="jxr_linenumber" name="L209" href="#L209">209</a>             <em class="jxr_comment">// to use a different context and request config per request</em>
-<a class="jxr_linenumber" name="L210" href="#L210">210</a>             method.setConfig(requestConfig);
-<a class="jxr_linenumber" name="L211" href="#L211">211</a>             CloseableHttpClient thisClient = getHttpClient();
-<a class="jxr_linenumber" name="L212" href="#L212">212</a>             <strong class="jxr_keyword">return</strong> thisClient.execute(method, localContext, <strong class="jxr_keyword">new</strong> EmissaryResponseHandler());
-<a class="jxr_linenumber" name="L213" href="#L213">213</a>         } <strong class="jxr_keyword">catch</strong> (IOException e) {
-<a class="jxr_linenumber" name="L214" href="#L214">214</a>             LOGGER.debug(<span class="jxr_string">"Problem processing request:"</span>, e);
-<a class="jxr_linenumber" name="L215" href="#L215">215</a>             BasicClassicHttpResponse response = <strong class="jxr_keyword">new</strong> BasicClassicHttpResponse(HttpStatus.SC_INTERNAL_SERVER_ERROR, e.getMessage());
-<a class="jxr_linenumber" name="L216" href="#L216">216</a>             response.setEntity(EntityBuilder.create().setText(e.getClass() + <span class="jxr_string">": "</span> + e.getMessage()).setContentEncoding(MediaType.TEXT_PLAIN).build());
-<a class="jxr_linenumber" name="L217" href="#L217">217</a>             <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">new</strong> <a name="EmissaryResponse" href="../../emissary/client/EmissaryResponse.html#EmissaryResponse">EmissaryResponse</a>(response);
-<a class="jxr_linenumber" name="L218" href="#L218">218</a>         }
-<a class="jxr_linenumber" name="L219" href="#L219">219</a>     }
-<a class="jxr_linenumber" name="L220" href="#L220">220</a> 
-<a class="jxr_linenumber" name="L221" href="#L221">221</a>     <strong class="jxr_keyword">protected</strong> CloseableHttpClient getHttpClient() {
-<a class="jxr_linenumber" name="L222" href="#L222">222</a>         <strong class="jxr_keyword">return</strong> client;
-<a class="jxr_linenumber" name="L223" href="#L223">223</a>     }
-<a class="jxr_linenumber" name="L224" href="#L224">224</a> 
-<a class="jxr_linenumber" name="L225" href="#L225">225</a>     <strong class="jxr_keyword">protected</strong> RequestConfig getRequestConfig() {
-<a class="jxr_linenumber" name="L226" href="#L226">226</a>         <strong class="jxr_keyword">return</strong> requestConfig;
-<a class="jxr_linenumber" name="L227" href="#L227">227</a>     }
-<a class="jxr_linenumber" name="L228" href="#L228">228</a> 
-<a class="jxr_linenumber" name="L229" href="#L229">229</a>     <strong class="jxr_keyword">protected</strong> ConnectionConfig getConnectionConfig() {
-<a class="jxr_linenumber" name="L230" href="#L230">230</a>         <strong class="jxr_keyword">return</strong> connectionConfig;
-<a class="jxr_linenumber" name="L231" href="#L231">231</a>     }
-<a class="jxr_linenumber" name="L232" href="#L232">232</a> 
+<a class="jxr_linenumber" name="L203" href="#L203">203</a>             <em class="jxr_comment">// Request cookies do not expose Set-Cookie response attributes to a browser.</em>
+<a class="jxr_linenumber" name="L204" href="#L204">204</a>             localContext.getCookieStore().addCookie(cookie); <em class="jxr_comment">// nosemgrep</em>
+<a class="jxr_linenumber" name="L205" href="#L205">205</a>         }
+<a class="jxr_linenumber" name="L206" href="#L206">206</a> 
+<a class="jxr_linenumber" name="L207" href="#L207">207</a>         <strong class="jxr_keyword">try</strong> {
+<a class="jxr_linenumber" name="L208" href="#L208">208</a>             <em class="jxr_comment">// This is thread safe. The client is instantiated in a static block above</em>
+<a class="jxr_linenumber" name="L209" href="#L209">209</a>             <em class="jxr_comment">// with a connection pool. Calling new EmissaryClient().send allows you</em>
+<a class="jxr_linenumber" name="L210" href="#L210">210</a>             <em class="jxr_comment">// to use a different context and request config per request</em>
+<a class="jxr_linenumber" name="L211" href="#L211">211</a>             method.setConfig(requestConfig);
+<a class="jxr_linenumber" name="L212" href="#L212">212</a>             CloseableHttpClient thisClient = getHttpClient();
+<a class="jxr_linenumber" name="L213" href="#L213">213</a>             <strong class="jxr_keyword">return</strong> thisClient.execute(method, localContext, response -&gt; <strong class="jxr_keyword">new</strong> EmissaryResponseHandler().handleResponse(response));
+<a class="jxr_linenumber" name="L214" href="#L214">214</a>         } <strong class="jxr_keyword">catch</strong> (IOException e) {
+<a class="jxr_linenumber" name="L215" href="#L215">215</a>             LOGGER.debug(<span class="jxr_string">"Problem processing request:"</span>, e);
+<a class="jxr_linenumber" name="L216" href="#L216">216</a>             BasicClassicHttpResponse response = <strong class="jxr_keyword">new</strong> BasicClassicHttpResponse(HttpStatus.SC_INTERNAL_SERVER_ERROR, e.getMessage());
+<a class="jxr_linenumber" name="L217" href="#L217">217</a>             response.setEntity(EntityBuilder.create().setText(e.getClass() + <span class="jxr_string">": "</span> + e.getMessage()).setContentEncoding(MediaType.TEXT_PLAIN).build());
+<a class="jxr_linenumber" name="L218" href="#L218">218</a>             <strong class="jxr_keyword">return</strong> <strong class="jxr_keyword">new</strong> <a name="EmissaryResponse" href="../../emissary/client/EmissaryResponse.html#EmissaryResponse">EmissaryResponse</a>(response);
+<a class="jxr_linenumber" name="L219" href="#L219">219</a>         }
+<a class="jxr_linenumber" name="L220" href="#L220">220</a>     }
+<a class="jxr_linenumber" name="L221" href="#L221">221</a> 
+<a class="jxr_linenumber" name="L222" href="#L222">222</a>     <strong class="jxr_keyword">protected</strong> CloseableHttpClient getHttpClient() {
+<a class="jxr_linenumber" name="L223" href="#L223">223</a>         <strong class="jxr_keyword">return</strong> client;
+<a class="jxr_linenumber" name="L224" href="#L224">224</a>     }
+<a class="jxr_linenumber" name="L225" href="#L225">225</a> 
+<a class="jxr_linenumber" name="L226" href="#L226">226</a>     <strong class="jxr_keyword">protected</strong> RequestConfig getRequestConfig() {
+<a class="jxr_linenumber" name="L227" href="#L227">227</a>         <strong class="jxr_keyword">return</strong> requestConfig;
+<a class="jxr_linenumber" name="L228" href="#L228">228</a>     }
+<a class="jxr_linenumber" name="L229" href="#L229">229</a> 
+<a class="jxr_linenumber" name="L230" href="#L230">230</a>     <strong class="jxr_keyword">protected</strong> ConnectionConfig getConnectionConfig() {
+<a class="jxr_linenumber" name="L231" href="#L231">231</a>         <strong class="jxr_keyword">return</strong> connectionConfig;
+<a class="jxr_linenumber" name="L232" href="#L232">232</a>     }
 <a class="jxr_linenumber" name="L233" href="#L233">233</a> 
-<a class="jxr_linenumber" name="L234" href="#L234">234</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">void</strong> setConnectionTimeout(<strong class="jxr_keyword">int</strong> timeout) {
-<a class="jxr_linenumber" name="L235" href="#L235">235</a>         <strong class="jxr_keyword">if</strong> (timeout &gt; 0) {
-<a class="jxr_linenumber" name="L236" href="#L236">236</a>             connectionConfig = ConnectionConfig.copy(connectionConfig).setConnectTimeout(Timeout.ofMilliseconds(timeout)).build();
-<a class="jxr_linenumber" name="L237" href="#L237">237</a>         } <strong class="jxr_keyword">else</strong> {
-<a class="jxr_linenumber" name="L238" href="#L238">238</a>             LOGGER.warn(<span class="jxr_string">"Tried to set timeout to {}"</span>, timeout);
-<a class="jxr_linenumber" name="L239" href="#L239">239</a>         }
-<a class="jxr_linenumber" name="L240" href="#L240">240</a>     }
-<a class="jxr_linenumber" name="L241" href="#L241">241</a> 
-<a class="jxr_linenumber" name="L242" href="#L242">242</a>     <strong class="jxr_keyword">protected</strong> String getCsrfToken() {
-<a class="jxr_linenumber" name="L243" href="#L243">243</a>         <strong class="jxr_keyword">return</strong> DEFAULT_CONTEXT;
-<a class="jxr_linenumber" name="L244" href="#L244">244</a>     }
-<a class="jxr_linenumber" name="L245" href="#L245">245</a> 
-<a class="jxr_linenumber" name="L246" href="#L246">246</a>     <strong class="jxr_keyword">public</strong> HttpPost createHttpPost(String uri, String context, String endpoint) {
-<a class="jxr_linenumber" name="L247" href="#L247">247</a>         <strong class="jxr_keyword">return</strong> createHttpPost(uri + context + endpoint, getCsrfToken());
-<a class="jxr_linenumber" name="L248" href="#L248">248</a>     }
-<a class="jxr_linenumber" name="L249" href="#L249">249</a> 
-<a class="jxr_linenumber" name="L250" href="#L250">250</a>     <strong class="jxr_keyword">public</strong> HttpPost createHttpPost(String uri) {
-<a class="jxr_linenumber" name="L251" href="#L251">251</a>         <strong class="jxr_keyword">return</strong> createHttpPost(uri, getCsrfToken());
-<a class="jxr_linenumber" name="L252" href="#L252">252</a>     }
-<a class="jxr_linenumber" name="L253" href="#L253">253</a> 
-<a class="jxr_linenumber" name="L254" href="#L254">254</a>     <strong class="jxr_keyword">public</strong> HttpPost createHttpPost(String uri, String csrfToken) {
-<a class="jxr_linenumber" name="L255" href="#L255">255</a>         HttpPost method = <strong class="jxr_keyword">new</strong> HttpPost(uri);
-<a class="jxr_linenumber" name="L256" href="#L256">256</a>         setCsrfHeader(method, csrfToken);
-<a class="jxr_linenumber" name="L257" href="#L257">257</a>         <strong class="jxr_keyword">return</strong> method;
-<a class="jxr_linenumber" name="L258" href="#L258">258</a>     }
-<a class="jxr_linenumber" name="L259" href="#L259">259</a> 
-<a class="jxr_linenumber" name="L260" href="#L260">260</a>     <strong class="jxr_keyword">public</strong> HttpUriRequestBase setCsrfHeader(HttpUriRequestBase request, String csrfToken) {
-<a class="jxr_linenumber" name="L261" href="#L261">261</a>         <strong class="jxr_keyword">return</strong> setCsrfHeader(request, CSRF_HEADER_PARAM, csrfToken);
-<a class="jxr_linenumber" name="L262" href="#L262">262</a>     }
-<a class="jxr_linenumber" name="L263" href="#L263">263</a> 
-<a class="jxr_linenumber" name="L264" href="#L264">264</a>     <strong class="jxr_keyword">public</strong> HttpUriRequestBase setCsrfHeader(HttpUriRequestBase request, String csrfParam, String csrfToken) {
-<a class="jxr_linenumber" name="L265" href="#L265">265</a>         request.addHeader(csrfParam, csrfToken);
-<a class="jxr_linenumber" name="L266" href="#L266">266</a>         <strong class="jxr_keyword">return</strong> request;
-<a class="jxr_linenumber" name="L267" href="#L267">267</a>     }
-<a class="jxr_linenumber" name="L268" href="#L268">268</a> 
-<a class="jxr_linenumber" name="L269" href="#L269">269</a> }
+<a class="jxr_linenumber" name="L234" href="#L234">234</a> 
+<a class="jxr_linenumber" name="L235" href="#L235">235</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">void</strong> setConnectionTimeout(<strong class="jxr_keyword">int</strong> timeout) {
+<a class="jxr_linenumber" name="L236" href="#L236">236</a>         <strong class="jxr_keyword">if</strong> (timeout &gt; 0) {
+<a class="jxr_linenumber" name="L237" href="#L237">237</a>             connectionConfig = ConnectionConfig.copy(connectionConfig).setConnectTimeout(Timeout.ofMilliseconds(timeout)).build();
+<a class="jxr_linenumber" name="L238" href="#L238">238</a>         } <strong class="jxr_keyword">else</strong> {
+<a class="jxr_linenumber" name="L239" href="#L239">239</a>             LOGGER.warn(<span class="jxr_string">"Tried to set timeout to {}"</span>, timeout);
+<a class="jxr_linenumber" name="L240" href="#L240">240</a>         }
+<a class="jxr_linenumber" name="L241" href="#L241">241</a>     }
+<a class="jxr_linenumber" name="L242" href="#L242">242</a> 
+<a class="jxr_linenumber" name="L243" href="#L243">243</a>     <strong class="jxr_keyword">protected</strong> String getCsrfToken() {
+<a class="jxr_linenumber" name="L244" href="#L244">244</a>         <strong class="jxr_keyword">return</strong> DEFAULT_CONTEXT;
+<a class="jxr_linenumber" name="L245" href="#L245">245</a>     }
+<a class="jxr_linenumber" name="L246" href="#L246">246</a> 
+<a class="jxr_linenumber" name="L247" href="#L247">247</a>     <strong class="jxr_keyword">public</strong> HttpPost createHttpPost(String uri, String context, String endpoint) {
+<a class="jxr_linenumber" name="L248" href="#L248">248</a>         <strong class="jxr_keyword">return</strong> createHttpPost(uri + context + endpoint, getCsrfToken());
+<a class="jxr_linenumber" name="L249" href="#L249">249</a>     }
+<a class="jxr_linenumber" name="L250" href="#L250">250</a> 
+<a class="jxr_linenumber" name="L251" href="#L251">251</a>     <strong class="jxr_keyword">public</strong> HttpPost createHttpPost(String uri) {
+<a class="jxr_linenumber" name="L252" href="#L252">252</a>         <strong class="jxr_keyword">return</strong> createHttpPost(uri, getCsrfToken());
+<a class="jxr_linenumber" name="L253" href="#L253">253</a>     }
+<a class="jxr_linenumber" name="L254" href="#L254">254</a> 
+<a class="jxr_linenumber" name="L255" href="#L255">255</a>     <strong class="jxr_keyword">public</strong> HttpPost createHttpPost(String uri, String csrfToken) {
+<a class="jxr_linenumber" name="L256" href="#L256">256</a>         HttpPost method = <strong class="jxr_keyword">new</strong> HttpPost(uri);
+<a class="jxr_linenumber" name="L257" href="#L257">257</a>         setCsrfHeader(method, csrfToken);
+<a class="jxr_linenumber" name="L258" href="#L258">258</a>         <strong class="jxr_keyword">return</strong> method;
+<a class="jxr_linenumber" name="L259" href="#L259">259</a>     }
+<a class="jxr_linenumber" name="L260" href="#L260">260</a> 
+<a class="jxr_linenumber" name="L261" href="#L261">261</a>     <strong class="jxr_keyword">public</strong> HttpUriRequestBase setCsrfHeader(HttpUriRequestBase request, String csrfToken) {
+<a class="jxr_linenumber" name="L262" href="#L262">262</a>         <strong class="jxr_keyword">return</strong> setCsrfHeader(request, CSRF_HEADER_PARAM, csrfToken);
+<a class="jxr_linenumber" name="L263" href="#L263">263</a>     }
+<a class="jxr_linenumber" name="L264" href="#L264">264</a> 
+<a class="jxr_linenumber" name="L265" href="#L265">265</a>     <strong class="jxr_keyword">public</strong> HttpUriRequestBase setCsrfHeader(HttpUriRequestBase request, String csrfParam, String csrfToken) {
+<a class="jxr_linenumber" name="L266" href="#L266">266</a>         request.addHeader(csrfParam, csrfToken);
+<a class="jxr_linenumber" name="L267" href="#L267">267</a>         <strong class="jxr_keyword">return</strong> request;
+<a class="jxr_linenumber" name="L268" href="#L268">268</a>     }
+<a class="jxr_linenumber" name="L269" href="#L269">269</a> 
+<a class="jxr_linenumber" name="L270" href="#L270">270</a> }
 </pre>
 <hr/>
 <div id="footer">© 2026 <a href="https://code.nsa.gov">National Security Agency</a></div>

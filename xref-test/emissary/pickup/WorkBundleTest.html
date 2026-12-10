@@ -171,7 +171,7 @@
 <a class="jxr_linenumber" name="L163" href="#L163">163</a>         List&lt;String&gt; w2l = w2.getFileNameList();
 <a class="jxr_linenumber" name="L164" href="#L164">164</a>         assertNotNull(w2l, <span class="jxr_string">"File list from xml"</span>);
 <a class="jxr_linenumber" name="L165" href="#L165">165</a>         assertEquals(2, w2l.size(), <span class="jxr_string">"Size of file list from xml"</span>);
-<a class="jxr_linenumber" name="L166" href="#L166">166</a>         assertEquals(<span class="jxr_string">"file1.txt"</span>, w2l.get(0), <span class="jxr_string">"File values from xml"</span>);
+<a class="jxr_linenumber" name="L166" href="#L166">166</a>         assertEquals(<span class="jxr_string">"file1.txt"</span>, w2l.getFirst(), <span class="jxr_string">"File values from xml"</span>);
 <a class="jxr_linenumber" name="L167" href="#L167">167</a>         assertEquals(<span class="jxr_string">"&lt;file2.txt&amp;foo=bar&gt;"</span>, w2l.get(1), <span class="jxr_string">"File values from xml"</span>);
 <a class="jxr_linenumber" name="L168" href="#L168">168</a>     }
 <a class="jxr_linenumber" name="L169" href="#L169">169</a> 
@@ -205,7 +205,7 @@
 <a class="jxr_linenumber" name="L197" href="#L197">197</a>         List&lt;String&gt; w2l = w2.getFileNameList();
 <a class="jxr_linenumber" name="L198" href="#L198">198</a>         assertNotNull(w2l, <span class="jxr_string">"File list from xml"</span>);
 <a class="jxr_linenumber" name="L199" href="#L199">199</a>         assertEquals(2, w2l.size(), <span class="jxr_string">"Size of file list from xml"</span>);
-<a class="jxr_linenumber" name="L200" href="#L200">200</a>         assertEquals(<span class="jxr_string">"file1.txt"</span>, w2l.get(0), <span class="jxr_string">"File values from xml"</span>);
+<a class="jxr_linenumber" name="L200" href="#L200">200</a>         assertEquals(<span class="jxr_string">"file1.txt"</span>, w2l.getFirst(), <span class="jxr_string">"File values from xml"</span>);
 <a class="jxr_linenumber" name="L201" href="#L201">201</a>         assertEquals(<span class="jxr_string">"&lt;file2.txt&amp;foo=bar&gt;"</span>, w2l.get(1), <span class="jxr_string">"File values from xml"</span>);
 <a class="jxr_linenumber" name="L202" href="#L202">202</a>     }
 <a class="jxr_linenumber" name="L203" href="#L203">203</a> 

@@ -1,0 +1,330 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PayloadUtil.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Emissary</a> &gt; <a href="index.source.html" class="el_package">emissary.util</a> &gt; <span class="el_source">PayloadUtil.java</span></div><h1>PayloadUtil.java</h1><pre class="source lang-java linenums">package emissary.util;
+
+import emissary.config.ConfigUtil;
+import emissary.config.Configurator;
+import emissary.core.Family;
+import emissary.core.IBaseDataObject;
+import emissary.core.TransformHistory;
+import emissary.util.xml.JDOMUtil;
+
+import org.jdom2.Document;
+import org.jdom2.Element;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.IOException;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
+
+/**
+ * Utilities for dealing with IBaseDataObject and Lists thereof
+ */
+public class PayloadUtil {
+<span class="fc" id="L29">    public static final Logger logger = LoggerFactory.getLogger(PayloadUtil.class);</span>
+
+<span class="fc" id="L31">    private static final String LS = System.lineSeparator();</span>
+<span class="fc" id="L32">    private static final Pattern validFormRegex = Pattern.compile(&quot;^[\\w-)(/+]+$&quot;);</span>
+
+<span class="fc" id="L34">    protected static final Map&lt;String, String&gt; historyPreference = new HashMap&lt;&gt;();</span>
+
+    protected static final String REDUCED_HISTORY = &quot;REDUCED_HISTORY&quot;;
+    protected static final String NO_URL = &quot;NO_URL&quot;;
+
+    @SuppressWarnings(&quot;NonFinalStaticField&quot;)
+    protected static boolean compactHistory;
+
+    @SuppressWarnings(&quot;NonFinalStaticField&quot;)
+    protected static boolean showCompletionInfo;
+
+    static {
+<span class="fc" id="L46">        configure();</span>
+<span class="fc" id="L47">    }</span>
+
+    protected static void configure() {
+<span class="fc" id="L50">        Configurator configG = null;</span>
+        try {
+<span class="fc" id="L52">            configG = ConfigUtil.getConfigInfo(PayloadUtil.class);</span>
+<span class="fc" id="L53">            compactHistory = configG.findBooleanEntry(&quot;COMPACT_HISTORY&quot;, false);</span>
+<span class="fc" id="L54">            showCompletionInfo = configG.findBooleanEntry(&quot;SHOW_COMPLETION_INFO&quot;, false);</span>
+<span class="nc" id="L55">        } catch (IOException e) {</span>
+<span class="nc" id="L56">            logger.error(&quot;Cannot open default config file&quot;, e);</span>
+<span class="fc" id="L57">        }</span>
+
+        // fill lists with data from PayloadUtil.cfg for transform itinerary/history
+<span class="pc bpc" id="L60" title="1 of 2 branches missed.">        if (configG != null) {</span>
+<span class="pc bpc" id="L61" title="1 of 2 branches missed.">            for (String fileType : configG.findEntries(REDUCED_HISTORY)) {</span>
+<span class="nc" id="L62">                setFileTypeHistoryPreference(fileType, REDUCED_HISTORY);</span>
+<span class="nc" id="L63">            }</span>
+<span class="pc bpc" id="L64" title="1 of 2 branches missed.">            for (String fileType : configG.findEntries(NO_URL)) {</span>
+<span class="nc" id="L65">                setFileTypeHistoryPreference(fileType, NO_URL);</span>
+<span class="nc" id="L66">            }</span>
+        }
+<span class="fc" id="L68">    }</span>
+
+    /**
+     * Check if fileType is already mapped to history preference. If not, set fileType -&amp;gt; preference in map
+     *
+     * @param fileType current fileType pulled from cfg
+     * @param preference preference associated with current cfg fileType
+     */
+    protected static void setFileTypeHistoryPreference(String fileType, String preference) {
+<span class="nc bnc" id="L77" title="All 2 branches missed.">        if (historyPreference.containsKey(fileType)) {</span>
+<span class="nc bnc" id="L78" title="All 2 branches missed.">            if (historyPreference.get(fileType).equals(preference)) {</span>
+                // log if filetype is assigned in the same preference more than once
+<span class="nc" id="L80">                logger.warn(&quot;FileType {} is assigned to {} in cfg more than once.&quot;, fileType, preference);</span>
+            } else {
+                // log if filetype already has previous preference assignment
+<span class="nc bnc" id="L83" title="All 2 branches missed.">                if (logger.isWarnEnabled()) {</span>
+<span class="nc" id="L84">                    logger.warn(&quot;FileType {} already has history preference {} assigned. {} will be ignored.&quot;, fileType,</span>
+<span class="nc" id="L85">                            historyPreference.get(fileType), preference);</span>
+                }
+            }
+        } else {
+<span class="nc" id="L89">            historyPreference.put(fileType, preference);</span>
+        }
+<span class="nc" id="L91">    }</span>
+
+    /**
+     * Try really hard to get a meaningful name for a payload object
+     */
+    public static String getName(final Object o) {
+<span class="fc" id="L97">        String payloadName = o.getClass().getName();</span>
+<span class="fc bfc" id="L98" title="All 2 branches covered.">        if (o instanceof IBaseDataObject ibdo) {</span>
+<span class="fc" id="L99">            payloadName = ibdo.shortName();</span>
+<span class="fc bfc" id="L100" title="All 2 branches covered.">        } else if (o instanceof Collection&lt;?&gt; collection) {</span>
+<span class="fc" id="L101">            final Iterator&lt;?&gt; pi = collection.iterator();</span>
+<span class="fc bfc" id="L102" title="All 2 branches covered.">            if (pi.hasNext()) {</span>
+<span class="fc" id="L103">                payloadName = ((IBaseDataObject) pi.next()).shortName() + &quot;(&quot; + collection.size() + &quot;)&quot;;</span>
+            }
+        }
+<span class="fc" id="L106">        return payloadName;</span>
+    }
+
+    /**
+     * Generate a string about the payload object
+     * 
+     * @param payload the payload to describe
+     * @param oneLine true for a condensed one-line string
+     */
+    public static String getPayloadDisplayString(final IBaseDataObject payload, final boolean oneLine) {
+<span class="fc bfc" id="L116" title="All 2 branches covered.">        return oneLine ? getPayloadOneLineString(payload) : getPayloadDisplayString(payload);</span>
+    }
+
+    /**
+     * Generate a string about the payload object
+     * 
+     * @param payload the payload to describe
+     */
+    public static String getPayloadDisplayString(final IBaseDataObject payload) {
+<span class="fc" id="L125">        final StringBuilder sb = new StringBuilder();</span>
+<span class="fc" id="L126">        final TransformHistory th = payload.getTransformHistory();</span>
+<span class="fc" id="L127">        final String fileName = payload.getFilename();</span>
+<span class="fc" id="L128">        final String fileType = payload.getFileType();</span>
+<span class="fc" id="L129">        final List&lt;String&gt; currentForms = payload.getAllCurrentForms();</span>
+<span class="fc" id="L130">        final Instant creationTimestamp = payload.getCreationTimestamp();</span>
+
+<span class="fc" id="L132">        sb.append(&quot;\n&quot;).append(&quot;filename: &quot;).append(fileName).append(&quot;\n&quot;);</span>
+<span class="fc bfc" id="L133" title="All 2 branches covered.">        if (showCompletionInfo) {</span>
+<span class="fc" id="L134">            sb.append(&quot;   internal id: &quot;).append(payload.getInternalId()).append(&quot;\n&quot;)</span>
+<span class="fc" id="L135">                    .append(&quot;   processingTime: &quot;).append(Duration.between(creationTimestamp, Instant.now()).toMillis()).append(&quot;ms\n&quot;);</span>
+        }
+<span class="fc" id="L137">        sb.append(&quot;   creationTimestamp: &quot;).append(creationTimestamp).append(&quot;\n&quot;)</span>
+<span class="fc" id="L138">                .append(&quot;   currentForms: &quot;).append(currentForms).append(&quot;\n&quot;).append(&quot;   filetype: &quot;).append(fileType).append(&quot;\n&quot;)</span>
+<span class="fc" id="L139">                .append(&quot;   transform history (&quot;).append(th.size(true)).append(&quot;) :&quot;).append(&quot;\n&quot;);</span>
+
+        // transform history output
+<span class="fc" id="L142">        String historyCase = configureHistoryCase(fileType);</span>
+<span class="fc bfc" id="L143" title="All 2 branches covered.">        if (historyCase.equals(REDUCED_HISTORY)) {</span>
+            // found reduced history match, output only dropoff
+<span class="fc" id="L145">            sb.append(&quot;   ** reduced transform history **&quot;).append(&quot;\n&quot;).append(&quot;     dropOff -&gt; &quot;)</span>
+<span class="fc" id="L146">                    .append(payload.getLastPlaceVisited())</span>
+<span class="fc" id="L147">                    .append(&quot;\n&quot;);</span>
+<span class="fc bfc" id="L148" title="All 2 branches covered.">        } else if (compactHistory) {</span>
+<span class="fc bfc" id="L149" title="All 2 branches covered.">            for (String history : th.format()) {</span>
+<span class="fc" id="L150">                sb.append(&quot;     &quot;).append(history).append(&quot;\n&quot;);</span>
+<span class="fc" id="L151">            }</span>
+        } else {
+<span class="fc bfc" id="L153" title="All 2 branches covered.">            for (final TransformHistory.History h : th.getHistory()) {</span>
+<span class="fc" id="L154">                sb.append(&quot;     &quot;).append(h.getKey(historyCase.equals(NO_URL))).append(&quot;\n&quot;);</span>
+<span class="pc bpc" id="L155" title="1 of 2 branches missed.">                for (final String coord : h.getCoordinated(historyCase.equals(NO_URL))) {</span>
+<span class="nc" id="L156">                    sb.append(&quot;      &quot;).append(coord).append(&quot;\n&quot;);</span>
+<span class="nc" id="L157">                }</span>
+<span class="fc" id="L158">            }</span>
+        }
+
+<span class="fc" id="L161">        return sb.toString();</span>
+    }
+
+    /**
+     * Check if fileType in PayloadUtil.cfg matches current payload fileType
+     *
+     * @param fileType current payload fileType
+     * @return string for output case
+     */
+    public static String configureHistoryCase(String fileType) {
+<span class="fc bfc" id="L171" title="All 2 branches covered.">        if (historyPreference.containsKey(fileType)) {</span>
+<span class="fc" id="L172">            return historyPreference.get(fileType);</span>
+        }
+        // no match for current fileType, return empty string
+<span class="fc" id="L175">        return &quot;&quot;;</span>
+    }
+
+    /**
+     * Generate a one-line string about the payload object
+     * 
+     * @param payload the payload to describe
+     */
+    public static String getPayloadOneLineString(final IBaseDataObject payload) {
+<span class="fc" id="L184">        final StringBuilder sb = new StringBuilder();</span>
+<span class="fc" id="L185">        final String fn = payload.getFilename();</span>
+<span class="fc" id="L186">        final int attPos = fn.indexOf(Family.SEP);</span>
+<span class="fc bfc" id="L187" title="All 2 branches covered.">        if (attPos != -1) {</span>
+<span class="fc" id="L188">            sb.append(fn.substring(attPos + 1)).append(&quot; &quot;);</span>
+        }
+<span class="fc" id="L190">        final List&lt;String&gt; th = payload.transformHistory(true);</span>
+<span class="fc" id="L191">        String prev = &quot;&quot;;</span>
+<span class="fc bfc" id="L192" title="All 2 branches covered.">        for (final String h : th) {</span>
+<span class="fc" id="L193">            final int pos = h.indexOf(&quot;.&quot;);</span>
+<span class="fc bfc" id="L194" title="All 2 branches covered.">            if (pos &gt; 0) {</span>
+<span class="fc" id="L195">                final String prefix = h.substring(0, pos);</span>
+<span class="fc bfc" id="L196" title="All 2 branches covered.">                if (!prev.equals(prefix)) {</span>
+<span class="fc bfc" id="L197" title="All 2 branches covered.">                    if (!prev.isEmpty()) {</span>
+<span class="fc" id="L198">                        sb.append(&quot;,&quot;);</span>
+                    }
+<span class="fc" id="L200">                    sb.append(prefix);</span>
+<span class="fc" id="L201">                    prev = prefix;</span>
+                }
+            }
+<span class="fc" id="L204">        }</span>
+<span class="fc" id="L205">        sb.append(&quot;&gt;&gt;&quot;).append(payload.getAllCurrentForms());</span>
+<span class="fc" id="L206">        sb.append(&quot;//&quot;).append(payload.getFileType());</span>
+<span class="fc" id="L207">        sb.append(&quot;//&quot;).append(payload.getCreationTimestamp());</span>
+<span class="fc" id="L208">        return sb.toString();</span>
+    }
+
+    /**
+     * Turn the payload into an xml jdom document
+     * 
+     * @param d the payload
+     */
+    public static Document toXml(final IBaseDataObject d) {
+<span class="fc" id="L217">        final Element root = new Element(&quot;payload&quot;);</span>
+<span class="fc" id="L218">        root.addContent(JDOMUtil.protectedElement(&quot;name&quot;, d.getFilename()));</span>
+<span class="fc" id="L219">        final Element cf = new Element(&quot;current-forms&quot;);</span>
+<span class="fc bfc" id="L220" title="All 2 branches covered.">        for (final String c : d.getAllCurrentForms()) {</span>
+<span class="fc" id="L221">            cf.addContent(JDOMUtil.simpleElement(&quot;current-form&quot;, c));</span>
+<span class="fc" id="L222">        }</span>
+<span class="fc" id="L223">        root.addContent(cf);</span>
+<span class="fc" id="L224">        root.addContent(JDOMUtil.simpleElement(&quot;encoding&quot;, d.getFontEncoding()));</span>
+<span class="fc" id="L225">        root.addContent(JDOMUtil.simpleElement(&quot;filetype&quot;, d.getFileType()));</span>
+<span class="fc" id="L226">        root.addContent(JDOMUtil.simpleElement(&quot;classification&quot;, d.getClassification()));</span>
+<span class="fc" id="L227">        final Element th = new Element(&quot;transform-history&quot;);</span>
+<span class="fc bfc" id="L228" title="All 2 branches covered.">        for (final String s : d.transformHistory(true)) {</span>
+<span class="fc" id="L229">            th.addContent(JDOMUtil.simpleElement(&quot;itinerary-step&quot;, s));</span>
+<span class="fc" id="L230">        }</span>
+<span class="fc" id="L231">        root.addContent(th);</span>
+<span class="fc bfc" id="L232" title="All 2 branches covered.">        if (d.getProcessingError() != null) {</span>
+<span class="fc" id="L233">            root.addContent(JDOMUtil.simpleElement(&quot;processing-error&quot;, d.getProcessingError()));</span>
+        }
+<span class="fc" id="L235">        final Element meta = new Element(&quot;metadata&quot;);</span>
+<span class="fc bfc" id="L236" title="All 2 branches covered.">        for (final String key : d.getParameters().keySet()) {</span>
+<span class="fc" id="L237">            final Element m = JDOMUtil.protectedElement(&quot;param&quot;, d.getParameterAsString(key));</span>
+<span class="fc" id="L238">            m.setAttribute(&quot;name&quot;, key);</span>
+<span class="fc" id="L239">            meta.addContent(m);</span>
+<span class="fc" id="L240">        }</span>
+<span class="fc" id="L241">        root.addContent(meta);</span>
+
+<span class="fc bfc" id="L243" title="All 2 branches covered.">        if (d.header() != null) {</span>
+<span class="fc" id="L244">            root.addContent(JDOMUtil.protectedElement(&quot;header&quot;, d.header()));</span>
+        }
+<span class="pc bpc" id="L246" title="1 of 2 branches missed.">        if (d.dataLength() &gt; 0) {</span>
+<span class="fc" id="L247">            root.addContent(JDOMUtil.protectedElement(&quot;data&quot;, d.data()));</span>
+        }
+<span class="fc bfc" id="L249" title="All 2 branches covered.">        if (d.footer() != null) {</span>
+<span class="fc" id="L250">            root.addContent(JDOMUtil.protectedElement(&quot;footer&quot;, d.footer()));</span>
+        }
+
+        // Alt views
+<span class="fc bfc" id="L254" title="All 2 branches covered.">        if (d.getNumAlternateViews() &gt; 0) {</span>
+<span class="fc" id="L255">            final Element views = new Element(&quot;views&quot;);</span>
+<span class="fc bfc" id="L256" title="All 2 branches covered.">            for (final String av : d.getAlternateViewNames()) {</span>
+<span class="fc" id="L257">                final Element v = JDOMUtil.protectedElement(&quot;view&quot;, d.getAlternateView(av));</span>
+<span class="fc" id="L258">                v.setAttribute(&quot;name&quot;, av);</span>
+<span class="fc" id="L259">                views.addContent(v);</span>
+<span class="fc" id="L260">            }</span>
+<span class="fc" id="L261">            root.addContent(views);</span>
+        }
+
+<span class="fc" id="L264">        logger.debug(&quot;Produced xml document for {}&quot;, d.shortName());</span>
+<span class="fc" id="L265">        return new Document(root);</span>
+    }
+
+    /**
+     * Turn a list of payload into an xml jdom ocument
+     * 
+     * @param list the payload list
+     */
+    public static Document toXml(final List&lt;IBaseDataObject&gt; list) {
+<span class="fc" id="L274">        final Element root = new Element(&quot;payload-list&quot;);</span>
+<span class="fc bfc" id="L275" title="All 2 branches covered.">        for (final IBaseDataObject d : list) {</span>
+<span class="fc" id="L276">            final Document doc = toXml(d);</span>
+<span class="fc" id="L277">            root.addContent(doc.detachRootElement());</span>
+<span class="fc" id="L278">            logger.debug(&quot;Adding xml content for {} to document&quot;, d.shortName());</span>
+<span class="fc" id="L279">        }</span>
+<span class="fc" id="L280">        return new Document(root);</span>
+    }
+
+    /**
+     * Turn the payload into an xml string
+     * 
+     * @param d the payload
+     */
+    public static String toXmlString(final IBaseDataObject d) {
+<span class="fc" id="L289">        return JDOMUtil.toString(toXml(d));</span>
+    }
+
+    /**
+     * Turn the payload list into an xml string
+     * 
+     * @param list the payload list
+     */
+    public static String toXmlString(final List&lt;IBaseDataObject&gt; list) {
+<span class="fc" id="L298">        return JDOMUtil.toString(toXml(list));</span>
+    }
+
+    /**
+     * Print formatted metadata key:value pairs
+     */
+    private static final String SEP = &quot;: &quot;;
+
+    public static String printFormattedMetadata(final IBaseDataObject payload) {
+<span class="fc" id="L307">        final StringBuilder out = new StringBuilder();</span>
+<span class="fc" id="L308">        out.append(LS);</span>
+<span class="fc bfc" id="L309" title="All 2 branches covered.">        for (final Map.Entry&lt;String, Collection&lt;Object&gt;&gt; entry : payload.getParameters().entrySet()) {</span>
+<span class="fc" id="L310">            out.append(entry.getKey()).append(SEP).append(entry.getValue()).append(LS);</span>
+<span class="fc" id="L311">        }</span>
+<span class="fc" id="L312">        return out.toString();</span>
+    }
+
+    /**
+     * Checks whether the form complies with form rules established by a regex
+     * &lt;p&gt;
+     * Approved forms can contain alpha-numerics, '-', '_', '()', '/', '+'
+     *
+     * @param form The form to be tested
+     * @return Whether the form is Emissary compliant
+     */
+    public static boolean isValidForm(String form) {
+<span class="fc" id="L324">        return validFormRegex.matcher(form).find();</span>
+    }
+
+    /** This class is not meant to be instantiated. */
+    private PayloadUtil() {}
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

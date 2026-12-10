@@ -13,7 +13,7 @@
 <a class="jxr_linenumber" name="L5" href="#L5">5</a>   
 <a class="jxr_linenumber" name="L6" href="#L6">6</a>   <strong class="jxr_keyword">import</strong> org.junit.jupiter.api.Test;
 <a class="jxr_linenumber" name="L7" href="#L7">7</a>   
-<a class="jxr_linenumber" name="L8" href="#L8">8</a>   <strong class="jxr_keyword">import</strong> java.nio.file.Paths;
+<a class="jxr_linenumber" name="L8" href="#L8">8</a>   <strong class="jxr_keyword">import</strong> java.nio.file.Path;
 <a class="jxr_linenumber" name="L9" href="#L9">9</a>   
 <a class="jxr_linenumber" name="L10" href="#L10">10</a>  <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> org.junit.jupiter.api.Assertions.assertEquals;
 <a class="jxr_linenumber" name="L11" href="#L11">11</a>  <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> org.junit.jupiter.api.Assertions.assertThrows;
@@ -25,13 +25,13 @@
 <a class="jxr_linenumber" name="L17" href="#L17">17</a>      @Test
 <a class="jxr_linenumber" name="L18" href="#L18">18</a>      <strong class="jxr_keyword">void</strong> testGetConfig() <strong class="jxr_keyword">throws</strong> Exception {
 <a class="jxr_linenumber" name="L19" href="#L19">19</a>          ServerCommand cmd = ServerCommand.parse(ServerCommand.<strong class="jxr_keyword">class</strong>, <span class="jxr_string">"-b"</span>, PROJECT_BASE, <span class="jxr_string">"-m"</span>, <span class="jxr_string">"standalone"</span>);
-<a class="jxr_linenumber" name="L20" href="#L20">20</a>          assertEquals(Paths.get(PROJECT_BASE + <span class="jxr_string">"/config"</span>), cmd.getConfig());
+<a class="jxr_linenumber" name="L20" href="#L20">20</a>          assertEquals(Path.of(PROJECT_BASE + <span class="jxr_string">"/config"</span>), cmd.getConfig());
 <a class="jxr_linenumber" name="L21" href="#L21">21</a>      }
 <a class="jxr_linenumber" name="L22" href="#L22">22</a>  
 <a class="jxr_linenumber" name="L23" href="#L23">23</a>      @Test
 <a class="jxr_linenumber" name="L24" href="#L24">24</a>      <strong class="jxr_keyword">void</strong> testGetConfigWithTrailingSlash() <strong class="jxr_keyword">throws</strong> Exception {
 <a class="jxr_linenumber" name="L25" href="#L25">25</a>          ServerCommand cmd = ServerCommand.parse(ServerCommand.<strong class="jxr_keyword">class</strong>, <span class="jxr_string">"-b "</span>, PROJECT_BASE_SLASH + <span class="jxr_string">"/"</span>, <span class="jxr_string">"-m"</span>, <span class="jxr_string">"standalone"</span>);
-<a class="jxr_linenumber" name="L26" href="#L26">26</a>          assertEquals(Paths.get(PROJECT_BASE_SLASH + <span class="jxr_string">"/config"</span>), cmd.getConfig());
+<a class="jxr_linenumber" name="L26" href="#L26">26</a>          assertEquals(Path.of(PROJECT_BASE_SLASH + <span class="jxr_string">"/config"</span>), cmd.getConfig());
 <a class="jxr_linenumber" name="L27" href="#L27">27</a>      }
 <a class="jxr_linenumber" name="L28" href="#L28">28</a>  
 <a class="jxr_linenumber" name="L29" href="#L29">29</a>      @Test

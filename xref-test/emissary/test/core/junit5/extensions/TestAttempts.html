@@ -98,13 +98,13 @@
 <a class="jxr_linenumber" name="L90" href="#L90">90</a>              <strong class="jxr_keyword">if</strong> (testAttempt.hasNext()) {
 <a class="jxr_linenumber" name="L91" href="#L91">91</a>                  <em class="jxr_comment">// trick junit into not failing the test by aborting the attempt</em>
 <a class="jxr_linenumber" name="L92" href="#L92">92</a>                  <strong class="jxr_keyword">throw</strong> <strong class="jxr_keyword">new</strong> TestAbortedException(
-<a class="jxr_linenumber" name="L93" href="#L93">93</a>                          String.format(Locale.getDefault(), <span class="jxr_string">"Test attempt %d of %d failed, retrying..."</span>, testAttempt.exceptions,
+<a class="jxr_linenumber" name="L93" href="#L93">93</a>                          String.format(Locale.ROOT, <span class="jxr_string">"Test attempt %d of %d failed, retrying..."</span>, testAttempt.exceptions,
 <a class="jxr_linenumber" name="L94" href="#L94">94</a>                                  testAttempt.maxAttempts),
 <a class="jxr_linenumber" name="L95" href="#L95">95</a>                          throwable);
 <a class="jxr_linenumber" name="L96" href="#L96">96</a>              } <strong class="jxr_keyword">else</strong> {
 <a class="jxr_linenumber" name="L97" href="#L97">97</a>                  <em class="jxr_comment">// all attempts failed, so fail the test</em>
 <a class="jxr_linenumber" name="L98" href="#L98">98</a>                  <strong class="jxr_keyword">throw</strong> <strong class="jxr_keyword">new</strong> AssertionError(
-<a class="jxr_linenumber" name="L99" href="#L99">99</a>                          String.format(Locale.getDefault(), <span class="jxr_string">"Test attempt %d of %d failed"</span>, testAttempt.exceptions, testAttempt.maxAttempts),
+<a class="jxr_linenumber" name="L99" href="#L99">99</a>                          String.format(Locale.ROOT, <span class="jxr_string">"Test attempt %d of %d failed"</span>, testAttempt.exceptions, testAttempt.maxAttempts),
 <a class="jxr_linenumber" name="L100" href="#L100">100</a>                         throwable);
 <a class="jxr_linenumber" name="L101" href="#L101">101</a>             }
 <a class="jxr_linenumber" name="L102" href="#L102">102</a>         }

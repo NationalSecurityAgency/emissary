@@ -1,0 +1,716 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ConfigUtil.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Emissary</a> &gt; <a href="index.source.html" class="el_package">emissary.config</a> &gt; <span class="el_source">ConfigUtil.java</span></div><h1>ConfigUtil.java</h1><pre class="source lang-java linenums">package emissary.config;
+
+import emissary.core.EmissaryException;
+import emissary.util.io.ResourceReader;
+
+import jakarta.annotation.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.Properties;
+import java.util.Set;
+
+/**
+ * This configuration utility collection helps to find configuration for various classes and objects. It responds to
+ * -Demissary.config.dir=value and treats it as a local directory in which to find configuration files. Failing to find
+ * a local file, many of these methods will try to retrieve config data from a resource stream (i.e. the classpath). The
+ * package name to use can be prefixed with some package of your choosing by setting -Demissary.config.pkg=value.
+ */
+@SuppressWarnings(&quot;NonFinalStaticField&quot;)
+public class ConfigUtil {
+    /** Our logger */
+<span class="fc" id="L33">    protected static final Logger logger = LoggerFactory.getLogger(ConfigUtil.class);</span>
+
+    /** Constant string for files that end with {@value} */
+    public static final String CONFIG_FILE_ENDING = ResourceReader.CONFIG_SUFFIX;
+
+    /** Constant string for files that end with {@value} */
+    public static final String PROP_FILE_ENDING = ResourceReader.PROP_SUFFIX;
+
+    /** Constant string for files that end with {@value} */
+    public static final String XML_FILE_ENDING = ResourceReader.XML_SUFFIX;
+
+    /** Constant string for files that end with {@value} */
+    public static final String JS_FILE_ENDING = ResourceReader.JS_SUFFIX;
+
+    /** Constant string for inventory files name prefix */
+    public static final String INVENTORY_FILE_PREFIX = &quot;emissary.admin.ClassNameInventory&quot;;
+
+    /**
+     * This property specifies the config override directory. When present, we look here first for config info. If not
+     * present, we try and load from the classpath as a resource. The property is set with -D{@value}
+     */
+    public static final String CONFIG_DIR_PROPERTY = &quot;emissary.config.dir&quot;;
+
+    /**
+     * This property specifies the config class package prefix specifier Use -D{@value} to change the class value
+     */
+    public static final String CONFIG_PKG_PROPERTY = &quot;emissary.config.pkg&quot;;
+
+    /**
+     * This property specified the install/config flavor to run. This will opt-import and merge config files special to the
+     * desired flavor allowing multiple configurations to be kept in the same configuration package
+     */
+    public static final String CONFIG_FLAVOR_PROPERTY = &quot;emissary.config.flavor&quot;;
+
+    /**
+     * This property is the BIN_DIR, the root directory of all binary scripts and executables used by places.
+     */
+    public static final String CONFIG_BIN_PROPERTY = &quot;emissary.bin.dir&quot;;
+
+    /**
+     * This property is the OUTPUT_ROOT, the root directory of local output
+     */
+    public static final String CONFIG_OUTPUT_ROOT_PROPERTY = &quot;emissary.output.root&quot;;
+
+    public static final String PROJECT_BASE_ENV = &quot;PROJECT_BASE&quot;;
+
+    public static final String CLASS_NAME = &quot;CLASS_NAME&quot;;
+
+    /** The package name where config stuff may be found */
+    @Nullable
+<span class="fc" id="L83">    private static String configPkg = null;</span>
+
+    /** The directory where config stuff may be found */
+    @Nullable
+<span class="fc" id="L87">    private static String configDirProperty = null;</span>
+
+    /** The directories where config stuff may be found, searched in order */
+    @Nullable
+<span class="fc" id="L91">    private static List&lt;String&gt; configDirs = null;</span>
+
+    /** The project root directory */
+    @Nullable
+<span class="fc" id="L95">    private static String projectRoot = null;</span>
+
+    /** The output root */
+    @Nullable
+<span class="fc" id="L99">    private static String outputRoot = null;</span>
+
+    /** The bin dir */
+    @Nullable
+<span class="fc" id="L103">    private static String binDir = null;</span>
+
+    /**
+     * The configuration flavor, allows multiple layers of config stuff to be stored together in one package or directory,
+     * sort of like a mini single inheritance model. It is a comma separated, ordered list of subtypes to try to merge into
+     * the current config.
+     */
+    @Nullable
+<span class="fc" id="L111">    private static String configFlavors = null;</span>
+
+    /*
+     * Perform initialization
+     */
+    static {
+        try {
+<span class="fc" id="L118">            initialize();</span>
+<span class="nc" id="L119">        } catch (EmissaryException e) {</span>
+<span class="nc" id="L120">            logger.error(&quot;Error in ConfigUtil static&quot;, e);</span>
+<span class="fc" id="L121">        }</span>
+<span class="fc" id="L122">    }</span>
+
+    /**
+     * Remove the trailing slash from a string, if present.
+     *
+     * @param in The input string.
+     * @return If {@code in} ends with a slash, this returns a string with the same content except without the trailing
+     *         slash. Otherwise, this returns a string with the same content as {@code in}.
+     */
+    private static String removeTrailingSlash(final String in) {
+<span class="fc bfc" id="L132" title="All 2 branches covered.">        if (in.endsWith(&quot;/&quot;)) {</span>
+<span class="fc" id="L133">            return in.substring(0, in.length() - 1);</span>
+        } else {
+<span class="fc" id="L135">            return in;</span>
+        }
+    }
+
+    /**
+     * Initialize system properties for this class, but make it so that test cases (and other interested parties) can reset
+     * system properties and re-call this method when they need to.
+     */
+    public static void initialize() throws EmissaryException {
+        // throws NPE if not defined
+<span class="fc" id="L145">        projectRoot = System.getenv(ConfigUtil.PROJECT_BASE_ENV);</span>
+
+<span class="fc" id="L147">        configDirProperty = System.getProperty(CONFIG_DIR_PROPERTY, &quot;&quot;).replace('\\', '/');</span>
+<span class="pc bpc" id="L148" title="1 of 2 branches missed.">        if (configDirProperty.equals(&quot;&quot;)) {</span>
+<span class="nc" id="L149">            logger.error(&quot;You must set -Demissary.config.dir, it was empty&quot;);</span>
+<span class="nc" id="L150">            throw new EmissaryException(&quot;-Demissary.config.dir was not set&quot;);</span>
+<span class="pc bpc" id="L151" title="1 of 2 branches missed.">        } else if (configDirProperty.equals(&quot;/tmp&quot;)) {</span>
+<span class="nc" id="L152">            logger.error(&quot;You probably don't want to use /tmp as the emissary.config.dir&quot;);</span>
+<span class="nc" id="L153">            throw new EmissaryException(&quot;-Demissary.config.dir was /tmp&quot;);</span>
+        }
+<span class="fc" id="L155">        logger.debug(&quot;Configured configDirProperty {}&quot;, configDirProperty);</span>
+<span class="fc" id="L156">        outputRoot = System.getProperty(CONFIG_OUTPUT_ROOT_PROPERTY);</span>
+<span class="fc" id="L157">        binDir = System.getProperty(CONFIG_BIN_PROPERTY);</span>
+
+<span class="fc" id="L159">        configFlavors = System.getProperty(CONFIG_FLAVOR_PROPERTY, null);</span>
+<span class="fc" id="L160">        configPkg = System.getProperty(CONFIG_PKG_PROPERTY, configPkg);</span>
+
+<span class="fc" id="L162">        configDirs = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L163">        final String[] dirs = configDirProperty.split(&quot;,&quot;);</span>
+<span class="fc bfc" id="L164" title="All 2 branches covered.">        for (final String dir : dirs) {</span>
+<span class="fc" id="L165">            final String dirNoTrailingSlash = removeTrailingSlash(dir);</span>
+            // only add directories that exist
+<span class="fc bfc" id="L167" title="All 2 branches covered.">            if (Files.exists(Path.of(dirNoTrailingSlash))) {</span>
+<span class="fc" id="L168">                configDirs.add(dirNoTrailingSlash);</span>
+            } else {
+<span class="fc" id="L170">                logger.warn(&quot;Directory configured but didn't exist: {}&quot;, dirNoTrailingSlash);</span>
+            }
+        }
+<span class="fc" id="L173">    }</span>
+
+    /**
+     * Give the project root directory
+     */
+    public static String projectRootDirectory() {
+<span class="nc" id="L179">        return projectRoot;</span>
+    }
+
+    /**
+     * Return project base
+     */
+    public static String getProjectBase() {
+<span class="fc" id="L186">        return projectRoot;</span>
+    }
+
+    /**
+     * Return output root
+     */
+    public static String getOutputRoot() {
+<span class="fc" id="L193">        return outputRoot;</span>
+    }
+
+    /**
+     * Return bin dir
+     */
+    public static String getBinDir() {
+<span class="fc" id="L200">        return binDir;</span>
+    }
+
+    /**
+     * Get a List of config directories.
+     */
+    public static List&lt;String&gt; getConfigDirs() {
+<span class="pc bpc" id="L207" title="1 of 2 branches missed.">        if (configDirs == null) {</span>
+<span class="nc" id="L208">            throw new IllegalStateException(&quot;No config directory specified&quot;);</span>
+        }
+<span class="fc" id="L210">        return configDirs;</span>
+    }
+
+    /**
+     * Get the first config dir.
+     * &lt;p&gt;
+     * If there is only one config dir, it just returned
+     */
+    public static String getFirstConfigDir() {
+<span class="fc" id="L219">        return getConfigDirs().getFirst();</span>
+    }
+
+    /**
+     * Get the named config file from the config directory
+     *
+     * @param file the config file name to get, path part ignored and replace with normal config dir if not absolute
+     */
+    public static String getConfigFile(final String file) {
+
+<span class="fc bfc" id="L229" title="All 2 branches covered.">        if (file.startsWith(&quot;/&quot;)) {</span>
+<span class="fc" id="L230">            return file;</span>
+        }
+
+<span class="fc bfc" id="L233" title="All 2 branches covered.">        if (getConfigDirs().size() &gt; 1) {</span>
+<span class="fc" id="L234">            final List&lt;String&gt; candidates = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L235" title="All 2 branches covered.">            for (final String dir : getConfigDirs()) {</span>
+<span class="fc" id="L236">                final String fname = dir + &quot;/&quot; + file;</span>
+<span class="fc bfc" id="L237" title="All 2 branches covered.">                if (Files.exists(Path.of(fname))) {</span>
+<span class="fc" id="L238">                    candidates.add(fname);</span>
+                }
+<span class="fc" id="L240">            }</span>
+<span class="fc bfc" id="L241" title="All 2 branches covered.">            if (candidates.isEmpty()) {</span>
+<span class="fc" id="L242">                logger.debug(&quot;No file found in any of the configured directories: {}&quot;, file);</span>
+<span class="fc" id="L243">                return getFirstConfigDir() + &quot;/&quot; + file;</span>
+<span class="fc bfc" id="L244" title="All 2 branches covered.">            } else if (candidates.size() &gt; 1) {</span>
+<span class="fc" id="L245">                logger.error(&quot;Multiple files found in the configured directories: {}, returning the first.&quot;, file);</span>
+            }
+<span class="fc" id="L247">            logger.trace(&quot;Returning {}&quot;, candidates.getFirst());</span>
+<span class="fc" id="L248">            return candidates.getFirst();</span>
+        } else { // much more efficient to do this, no file check each time
+<span class="fc" id="L250">            final String cfgFile = getFirstConfigDir() + &quot;/&quot; + file;</span>
+<span class="fc" id="L251">            logger.trace(&quot;Returning {}&quot;, cfgFile);</span>
+<span class="fc" id="L252">            return cfgFile;</span>
+        }
+    }
+
+    /**
+     * Get the named config file from the named config path
+     *
+     * @param path the config path to use
+     * @param file the file to get,
+     */
+    public static String getConfigFile(final String path, final String file) {
+<span class="fc bfc" id="L263" title="All 2 branches covered.">        if (file.startsWith(&quot;/&quot;)) {</span>
+<span class="fc" id="L264">            return file;</span>
+        }
+
+<span class="fc" id="L267">        return removeTrailingSlash(path) + &quot;/&quot; + file;</span>
+    }
+
+    /**
+     * Get the config file for the specified name without package naming
+     */
+    private static String getOldStyleConfigFile(final String name) {
+<span class="fc" id="L274">        String file = name;</span>
+        // Chomp the file suffix
+<span class="fc bfc" id="L276" title="All 2 branches covered.">        if (file.endsWith(CONFIG_FILE_ENDING)) {</span>
+<span class="fc" id="L277">            file = file.substring(0, file.length() - CONFIG_FILE_ENDING.length());</span>
+        }
+
+<span class="fc bfc" id="L280" title="All 2 branches covered.">        if (file.contains(&quot;$&quot;)) {</span>
+<span class="fc" id="L281">            file = file.replace('$', '_');</span>
+        }
+<span class="fc bfc" id="L283" title="All 2 branches covered.">        if (file.contains(&quot;.&quot;)) {</span>
+<span class="fc" id="L284">            file = file.substring(file.lastIndexOf(&quot;.&quot;) + 1);</span>
+        }
+<span class="fc" id="L286">        return getConfigFile(file + CONFIG_FILE_ENDING);</span>
+    }
+
+    /**
+     * Get the ServiceConfigGuide for the named class
+     */
+    public static Configurator getConfigInfo(final Class&lt;?&gt; c) throws IOException {
+<span class="fc" id="L293">        final String name = c.getName() + CONFIG_FILE_ENDING;</span>
+<span class="fc" id="L294">        logger.debug(&quot;Loading config for (class) {}&quot;, name);</span>
+<span class="fc" id="L295">        return getConfigInfo(getConfigStream(name), name);</span>
+    }
+
+    /**
+     * Get configurator by trying the list of preferences in order and using the first one that is found. Sometimes and
+     * array signature can be easier to use from a static context.
+     *
+     * @param preferences array of string names to try
+     * @return the configurator
+     * @throws IOException if none of the prefs can be found
+     * @deprecated use {@link #getConfigInfo(List)}
+     */
+    @Deprecated
+    @SuppressWarnings(&quot;AvoidObjectArrays&quot;)
+    public static Configurator getConfigInfo(final String[] preferences) throws IOException {
+<span class="nc" id="L310">        return getConfigInfo(List.of(preferences));</span>
+    }
+
+    /**
+     * Get configurator by trying the list of preferences in order and using the first one that is found.
+     *
+     * @param preferences string names of configs to try
+     * @return the configurator
+     * @throws IOException if none of the prefs can be found
+     */
+    public static Configurator getConfigInfo(final List&lt;String&gt; preferences) throws IOException {
+        Configurator c;
+<span class="fc bfc" id="L322" title="All 2 branches covered.">        for (final String s : preferences) {</span>
+            try {
+<span class="fc" id="L324">                c = getConfigInfo(s);</span>
+<span class="fc" id="L325">                return c;</span>
+<span class="fc" id="L326">            } catch (IOException ex) {</span>
+<span class="fc" id="L327">                String exception = ex.getMessage();</span>
+<span class="fc bfc" id="L328" title="All 2 branches covered.">                if (exception.contains(&quot;IMPORT_FILE&quot;)) {</span>
+<span class="fc" id="L329">                    exception = exception.replace(&quot;&lt;none&gt;&quot;, s);</span>
+<span class="fc" id="L330">                    logger.debug(&quot;IMPORT_FILE not found in {}&quot;, s);</span>
+<span class="fc" id="L331">                    throw new IOException(exception);</span>
+                } else {
+<span class="fc" id="L333">                    logger.debug(&quot;Preference {} not found&quot;, s);</span>
+                }
+            }
+<span class="fc" id="L336">        }</span>
+<span class="fc" id="L337">        throw new IOException(&quot;None of the &quot; + preferences.size() + &quot; preferences could be found: &quot; + preferences);</span>
+    }
+
+    /**
+     * Get Configurator for named object
+     *
+     * @param name object name to get config info for
+     */
+    public static Configurator getConfigInfo(final String name) throws IOException {
+<span class="fc" id="L346">        logger.debug(&quot;Loading config for (string) {}&quot;, name);</span>
+<span class="fc" id="L347">        return getConfigInfo(getConfigStream(name), name);</span>
+    }
+
+    /**
+     * Get the configurator on the specified stream
+     *
+     * @param is the stream of data
+     * @return configurator object
+     */
+    public static Configurator getConfigInfo(final InputStream is) throws IOException {
+<span class="fc" id="L357">        return getConfigInfo(is, &quot;&lt;none&gt;&quot;);</span>
+    }
+
+    /**
+     * Get the configurator on the specified stream
+     *
+     * @param is the stream of data
+     * @param name the name of the stream for debugging
+     * @return configurator object
+     */
+    public static Configurator getConfigInfo(final InputStream is, final String name) throws IOException {
+<span class="fc" id="L368">        final ServiceConfigGuide scg = new ServiceConfigGuide(is, name);</span>
+
+<span class="fc" id="L370">        final String[] flavoredNames = addFlavors(name);</span>
+<span class="fc bfc" id="L371" title="All 2 branches covered.">        for (final String flavoredName : flavoredNames) {</span>
+            try {
+<span class="fc" id="L373">                logger.debug(&quot;Attempting flavor merge on {}&quot;, flavoredName);</span>
+<span class="fc" id="L374">                final Configurator flavoredConfig = getConfigInfo(flavoredName);</span>
+<span class="fc" id="L375">                scg.merge(flavoredConfig);</span>
+<span class="fc" id="L376">                logger.debug(&quot;Merged config with {}&quot;, flavoredName);</span>
+<span class="fc" id="L377">            } catch (IOException iox) {</span>
+<span class="fc" id="L378">                logger.debug(&quot;Unable to opt import flavor config {}&quot;, flavoredName);</span>
+<span class="fc" id="L379">            }</span>
+        }
+<span class="fc" id="L381">        return scg;</span>
+    }
+
+    /**
+     * Get the last modified time of a config file resource
+     *
+     * @param name the name of the config resource
+     * @return the lastModified timestamp or -1L if it doesn't exist
+     */
+    public static long getConfigFileLastModified(final String name) {
+<span class="nc" id="L391">        final String sname = getConfigFile(name);</span>
+<span class="nc" id="L392">        final File f = new File(sname);</span>
+<span class="nc bnc" id="L393" title="All 4 branches missed.">        if (f.exists() &amp;&amp; f.canRead()) {</span>
+<span class="nc" id="L394">            return f.lastModified();</span>
+        }
+<span class="nc" id="L396">        return -1L;</span>
+    }
+
+    /**
+     * Get input stream of config data for name
+     *
+     * @param name the name of the stream to look for
+     * @return an InputStream caller must close
+     */
+    public static InputStream getConfigStream(final String name) throws IOException {
+        // Try the new style override name first ( with package )
+<span class="fc" id="L407">        String sname = getConfigFile(name);</span>
+<span class="fc" id="L408">        File f = new File(sname);</span>
+<span class="pc bpc" id="L409" title="1 of 4 branches missed.">        if (f.exists() &amp;&amp; f.canRead()) {</span>
+<span class="fc" id="L410">            logger.debug(&quot;Found config data as file {}&quot;, f.getPath());</span>
+<span class="fc" id="L411">            return Files.newInputStream(f.toPath());</span>
+        }
+<span class="fc" id="L413">        logger.debug(&quot;No file config found using new style {}&quot;, f.getName());</span>
+
+        // Try the classpath loader
+<span class="fc" id="L416">        final List&lt;String&gt; reznames = toResourceName(name);</span>
+<span class="fc bfc" id="L417" title="All 2 branches covered.">        for (final String rezname : reznames) {</span>
+<span class="fc" id="L418">            final URL url = new ResourceReader().getResource(rezname);</span>
+<span class="fc bfc" id="L419" title="All 2 branches covered.">            if (url != null) {</span>
+<span class="pc bpc" id="L420" title="1 of 2 branches missed.">                if (logger.isDebugEnabled()) {</span>
+<span class="nc" id="L421">                    logger.debug(&quot;Found config data as resource {}&quot;, url.toExternalForm());</span>
+                }
+
+                try {
+<span class="fc" id="L425">                    return url.openStream();</span>
+<span class="nc" id="L426">                } catch (IOException ex) {</span>
+<span class="nc" id="L427">                    logger.warn(&quot;IOException opening stream for resource for {}&quot;, rezname);</span>
+                }
+            }
+
+<span class="fc" id="L431">            logger.debug(&quot;No config data as resource for {}&quot;, rezname);</span>
+<span class="fc" id="L432">        }</span>
+<span class="fc" id="L433">        logger.trace(&quot;No stream config found using {}&quot;, reznames);</span>
+
+        // Try the old style override name ( no package )
+<span class="fc" id="L436">        sname = getOldStyleConfigFile(name);</span>
+<span class="fc" id="L437">        f = new File(sname);</span>
+<span class="pc bpc" id="L438" title="1 of 4 branches missed.">        if (f.exists() &amp;&amp; f.canRead()) {</span>
+<span class="fc" id="L439">            logger.debug(&quot;Found config data as file old style {}&quot;, f.getPath());</span>
+<span class="fc" id="L440">            return Files.newInputStream(f.toPath());</span>
+        }
+<span class="fc" id="L442">        logger.debug(&quot;No file config found using old style {}&quot;, f.getName());</span>
+
+<span class="fc" id="L444">        throw new IOException(&quot;No config stream available for &quot; + name);</span>
+    }
+
+    /**
+     * Convert a name to work on the classpath as a resource
+     *
+     * @param name the name to convert
+     * @return name with optional config package prepended and s#.#/#g
+     */
+    private static List&lt;String&gt; toResourceName(final String name) {
+<span class="fc" id="L454">        String r = name.replace('.', '/');</span>
+<span class="fc bfc" id="L455" title="All 2 branches covered.">        if (r.toUpperCase(Locale.ROOT).endsWith(&quot;/CFG&quot;)) {</span>
+<span class="fc" id="L456">            r = r.substring(0, r.length() - CONFIG_FILE_ENDING.length()) + CONFIG_FILE_ENDING;</span>
+<span class="pc bpc" id="L457" title="1 of 2 branches missed.">        } else if (r.toUpperCase(Locale.ROOT).endsWith(&quot;/XML&quot;)) {</span>
+<span class="nc" id="L458">            r = r.substring(0, r.length() - XML_FILE_ENDING.length()) + XML_FILE_ENDING;</span>
+<span class="fc bfc" id="L459" title="All 2 branches covered.">        } else if (r.toUpperCase(Locale.ROOT).endsWith(&quot;/PROPERTIES&quot;)) {</span>
+<span class="fc" id="L460">            r = r.substring(0, r.length() - PROP_FILE_ENDING.length()) + PROP_FILE_ENDING;</span>
+<span class="pc bpc" id="L461" title="1 of 2 branches missed.">        } else if (r.toUpperCase(Locale.ROOT).endsWith(&quot;/JS&quot;)) {</span>
+<span class="nc" id="L462">            r = r.substring(0, r.length() - JS_FILE_ENDING.length()) + JS_FILE_ENDING;</span>
+        }
+<span class="fc" id="L464">        final List&lt;String&gt; prefs = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L465" title="All 2 branches covered.">        if (configPkg != null) {</span>
+<span class="fc" id="L466">            prefs.add(configPkg.replace('.', '/') + &quot;/&quot; + r);</span>
+        }
+<span class="fc" id="L468">        prefs.add(r);</span>
+<span class="fc" id="L469">        return prefs;</span>
+    }
+
+    /**
+     * Get the named resource as a Properties object
+     */
+    public static Properties getPropertyInfo(final String name) throws IOException {
+<span class="fc" id="L476">        final Properties props = new Properties();</span>
+<span class="fc" id="L477">        try (InputStream is = getPropertyStream(name, new File(getConfigFile(name)))) {</span>
+<span class="fc bfc" id="L478" title="All 2 branches covered.">            if (is != null) {</span>
+<span class="fc" id="L479">                props.load(is);</span>
+            }
+        }
+<span class="fc" id="L482">        return props;</span>
+    }
+
+    protected static InputStream getPropertyStream(final String name, final File f) throws IOException {
+<span class="fc" id="L486">        InputStream is = null;</span>
+<span class="pc bpc" id="L487" title="1 of 4 branches missed.">        if (f.exists() &amp;&amp; f.canRead()) {</span>
+<span class="fc" id="L488">            is = Files.newInputStream(f.toPath());</span>
+        } else {
+<span class="fc" id="L490">            final List&lt;String&gt; cnameprefs = toResourceName(name);</span>
+<span class="fc bfc" id="L491" title="All 2 branches covered.">            for (final String cname : cnameprefs) {</span>
+<span class="fc" id="L492">                is = new ResourceReader().getResourceAsStream(cname);</span>
+<span class="fc bfc" id="L493" title="All 2 branches covered.">                if (is != null) {</span>
+<span class="fc" id="L494">                    break;</span>
+                }
+<span class="fc" id="L496">            }</span>
+        }
+<span class="fc" id="L498">        return is;</span>
+    }
+
+    /**
+     * Return the in-use config flavors
+     */
+    @Nullable
+    public static List&lt;String&gt; getFlavors() {
+<span class="nc bnc" id="L506" title="All 2 branches missed.">        if (configFlavors == null) {</span>
+<span class="nc" id="L507">            return null;</span>
+        }
+<span class="nc" id="L509">        return Collections.singletonList(configFlavors);</span>
+    }
+
+    /**
+     * Add the current config Flavor to the name of the resource passed in. E.g. emissary.pkg.Foo.cfg =&amp;gt;
+     * emissary.pkg.Foo-${FLAVOR}.cfg
+     *
+     * @param name the base resource or config name
+     * @return the name with the flavor in it
+     */
+    @SuppressWarnings(&quot;AvoidObjectArrays&quot;)
+    public static String[] addFlavors(final String name) {
+<span class="pc bpc" id="L521" title="1 of 4 branches missed.">        if (configFlavors == null || configFlavors.length() == 0) {</span>
+<span class="fc" id="L522">            return new String[0];</span>
+        }
+
+<span class="fc" id="L525">        final int pos = name.lastIndexOf('.');</span>
+<span class="fc bfc" id="L526" title="All 2 branches covered.">        final String base = pos &gt; -1 ? name.substring(0, pos) : name;</span>
+<span class="fc bfc" id="L527" title="All 2 branches covered.">        final String suffix = pos &gt; -1 ? name.substring(pos) : &quot;&quot;;</span>
+<span class="fc" id="L528">        final String[] flavor = configFlavors.split(&quot;,&quot;);</span>
+<span class="fc" id="L529">        final String[] flavoredNames = new String[flavor.length];</span>
+<span class="fc bfc" id="L530" title="All 2 branches covered.">        for (int i = 0; i &lt; flavor.length; i++) {</span>
+<span class="fc" id="L531">            flavoredNames[i] = base + &quot;-&quot; + flavor[i] + suffix;</span>
+        }
+<span class="fc" id="L533">        return flavoredNames;</span>
+    }
+
+    /**
+     * Get the config data for the config file named
+     *
+     * @param f the named config item (path not necessary, but will be used if present)
+     * @return Input Stream, caller must close.
+     */
+    public static InputStream getConfigData(final String f) throws IOException {
+<span class="fc" id="L543">        logger.debug(&quot;Request for config data from {}&quot;, f);</span>
+
+        // Add config.dir part if not already absolute
+<span class="pc bpc" id="L546" title="1 of 2 branches missed.">        final String filename = f.startsWith(&quot;/&quot;) ? f : getConfigFile(f);</span>
+
+<span class="fc" id="L548">        return Files.newInputStream(Path.of(filename));</span>
+    }
+
+    /**
+     * Gets all ClassNameInventory from configured file.
+     * &lt;p&gt;
+     * For a single entry in 'emissary.config.dir' or comma separated list of config directories, every file that starts
+     * with 'emissary.admin.ClassNameInventory' will be combined into a Configurator. This means files like
+     * 'emissary.admin.ClassNameInventory.cfg', 'emissary.admin.ClassNameInventory-module1.cfg' and
+     * 'emissary.admin.ClassNameInventory-whatever.cfg' will be used. The concept of flavoring no longer applies to the
+     * ClassNameInventory.
+     *
+     * @return Configurator with all emissary.admin.ClassNameInventory
+     * @throws IOException If there is some I/O problem.
+     * @throws EmissaryException If no config files are found.
+     */
+    public static Configurator getClassNameInventory() throws IOException, EmissaryException {
+<span class="fc" id="L565">        final List&lt;File&gt; classNameInventory = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L566" title="All 2 branches covered.">        for (final String dir : getConfigDirs()) {</span>
+<span class="pc bpc" id="L567" title="1 of 4 branches missed.">            final File[] files = new File(dir).listFiles((dir1, name) -&gt; name.startsWith(INVENTORY_FILE_PREFIX) &amp;&amp; name.endsWith(CONFIG_FILE_ENDING));</span>
+            // sort the files, to put emissary.admin.ClassNameInventory.cfg before emissary.admin.ClassNameInventory-blah.cfg
+<span class="pc bpc" id="L569" title="1 of 2 branches missed.">            if (files != null) {</span>
+<span class="fc" id="L570">                Arrays.sort(files);</span>
+<span class="fc" id="L571">                classNameInventory.addAll(List.of(files));</span>
+            }
+<span class="fc" id="L573">        }</span>
+        // check to make sure we have at least one
+<span class="fc bfc" id="L575" title="All 2 branches covered.">        if (classNameInventory.isEmpty()) {</span>
+<span class="fc" id="L576">            throw new EmissaryException(String.format(&quot;No %s%s files found.  No places to start.&quot;, INVENTORY_FILE_PREFIX, CONFIG_FILE_ENDING));</span>
+        }
+
+<span class="fc" id="L579">        ServiceConfigGuide scg = null;</span>
+<span class="fc bfc" id="L580" title="All 2 branches covered.">        for (final File f : classNameInventory) {</span>
+<span class="pc bpc" id="L581" title="2 of 4 branches missed.">            if (!f.exists() || !f.canRead()) {</span>
+<span class="nc" id="L582">                logger.warn(&quot;Could not read ClassNameInventory from {}&quot;, f.getAbsolutePath());</span>
+            } else {
+<span class="fc" id="L584">                logger.debug(&quot;Reading ClassNameInventory from {}&quot;, f.getAbsolutePath());</span>
+            }
+<span class="pc bpc" id="L586" title="1 of 2 branches missed.">            if (null != configFlavors) {</span>
+<span class="fc" id="L587">                final String cfgFlavor = getFlavorsFromCfgFile(f);</span>
+<span class="pc bpc" id="L588" title="1 of 4 branches missed.">                if (configFlavors.equals(cfgFlavor) || List.of(configFlavors.split(&quot;,&quot;)).contains(cfgFlavor)) {</span>
+<span class="fc" id="L589">                    logger.warn(&quot;Config file {} appeared to be flavored with {}.&quot;, f.getName(), cfgFlavor);</span>
+                }
+            }
+<span class="fc bfc" id="L592" title="All 2 branches covered.">            if (scg == null) { // first one</span>
+<span class="fc" id="L593">                scg = new ServiceConfigGuide(Files.newInputStream(f.toPath()), &quot;ClassNameInventory&quot;);</span>
+            } else {
+<span class="fc" id="L595">                final Set&lt;String&gt; existingKeys = scg.entryKeys();</span>
+<span class="fc" id="L596">                final Configurator scgToMerge = new ServiceConfigGuide(Files.newInputStream(f.toPath()), &quot;ClassNameInventory&quot;);</span>
+<span class="fc" id="L597">                boolean hasErrorsForFile = false;</span>
+<span class="fc bfc" id="L598" title="All 2 branches covered.">                for (final String key : scgToMerge.entryKeys()) {</span>
+<span class="fc bfc" id="L599" title="All 2 branches covered.">                    if (existingKeys.contains(key)) {</span>
+<span class="fc" id="L600">                        logger.error(&quot;Tried to overwrite existing key from ClassNameInventory:{} in {}&quot;, key, f.getAbsolutePath());</span>
+<span class="fc" id="L601">                        hasErrorsForFile = true;</span>
+                        // System.exit(43); // this is swallowed in JettyServer in jetty 6
+                    }
+<span class="fc" id="L604">                }</span>
+                // only merge if there are no errors
+<span class="fc bfc" id="L606" title="All 2 branches covered.">                if (!hasErrorsForFile) {</span>
+<span class="fc" id="L607">                    scg.merge(scgToMerge);</span>
+                }
+            }
+<span class="fc" id="L610">        }</span>
+<span class="fc" id="L611">        return scg;</span>
+    }
+
+    /**
+     * Gets the flavors as specified by the filename.
+     * &lt;p&gt;
+     * Returns the portion between the last - and .cfg in the file name
+     *
+     * @param f The file of interest.
+     * @return String with parsed flavor name(s)
+     */
+    static String getFlavorsFromCfgFile(final File f) {
+<span class="fc" id="L623">        final String filename = f.getName();</span>
+<span class="fc bfc" id="L624" title="All 2 branches covered.">        if (!filename.endsWith(&quot;.cfg&quot;)) {</span>
+<span class="fc" id="L625">            logger.warn(&quot;Not a cfg file: {}&quot;, filename);</span>
+<span class="fc" id="L626">            return &quot;&quot;;</span>
+        }
+<span class="fc" id="L628">        final String[] parts = filename.split(&quot;-&quot;);</span>
+<span class="fc bfc" id="L629" title="All 2 branches covered.">        if (parts.length == 1) {</span>
+            // no flavor
+<span class="fc" id="L631">            return &quot;&quot;;</span>
+        }
+<span class="fc bfc" id="L633" title="All 2 branches covered.">        if (parts.length &gt; 2) {</span>
+<span class="fc" id="L634">            logger.warn(&quot;Filename {} had multiple - characters, using the last to determine the flavor&quot;, filename);</span>
+        }
+<span class="fc" id="L636">        return parts[parts.length - 1].replaceAll(&quot;.cfg&quot;, &quot;&quot;);</span>
+    }
+
+    /**
+     * Instantiates an object from the class defined under the {@code &quot;CLASS_NAME&quot;} configuration of the given name. The
+     * created instance must be assignable to the specified type.
+     *
+     * @param expectedType the base type the instantiated class must extend or implement
+     * @param name the object name to get Configurator info for
+     * @return a new instance of the specified class, cast to the expected type
+     * @param &lt;T&gt; the expected superclass or interface type
+     */
+    public static &lt;T&gt; T instantiateFromConfig(Class&lt;T&gt; expectedType, final String name) {
+        try {
+<span class="fc" id="L650">            return instantiateFromConfig(expectedType, getConfigInfo(name));</span>
+<span class="fc" id="L651">        } catch (IOException e) {</span>
+<span class="fc" id="L652">            throw new IllegalStateException(&quot;Import file not found: &quot; + name, e);</span>
+        }
+    }
+
+    /**
+     * Instantiates an object from the class defined under the {@code &quot;CLASS_NAME&quot;} configuration of the given
+     * {@link Configurator}. The created instance must be assignable to the specified type.
+     *
+     * @param expectedType the base type the instantiated class must extend or implement
+     * @param cfg the Configurator object
+     * @return a new instance of the specified class, cast to the expected type
+     * @param &lt;T&gt; the expected superclass or interface type
+     */
+    public static &lt;T&gt; T instantiateFromConfig(Class&lt;T&gt; expectedType, Configurator cfg) {
+<span class="fc" id="L666">        String className = cfg.findRequiredStringEntry(CLASS_NAME);</span>
+        try {
+<span class="fc" id="L668">            Class&lt;?&gt; clz = Class.forName(className);</span>
+<span class="fc" id="L669">            Object instance = clz.getDeclaredConstructor(Configurator.class).newInstance(cfg);</span>
+<span class="fc" id="L670">            return expectedType.cast(instance);</span>
+<span class="nc" id="L671">        } catch (ReflectiveOperationException e) {</span>
+<span class="nc" id="L672">            throw new IllegalStateException(&quot;Unable to instantiate &quot; + className, e);</span>
+        }
+    }
+
+    /**
+     * Returns a {@link Configurator} containing only entries with a given key prefix.
+     *
+     * @param cfg The {@link Configurator} to extract entries from
+     * @param keyPrefix The key prefix that filters config entries
+     * @return A new {@link Configurator} object
+     */
+    public static Configurator getSubConfig(Configurator cfg, String keyPrefix) {
+<span class="fc" id="L684">        Configurator subConfigs = new ServiceConfigGuide();</span>
+<span class="fc" id="L685">        cfg.findStringMatchMultiMap(keyPrefix, true, true)</span>
+<span class="fc" id="L686">                .forEach((key, value) -&gt; subConfigs.addEntries(key, new ArrayList&lt;&gt;(value)));</span>
+<span class="fc" id="L687">        return subConfigs;</span>
+    }
+
+    /** This class is not meant to be instantiated. */
+    private ConfigUtil() {}
+
+    /**
+     * Read a merged config setup and print the results
+     */
+    public static void main(final String[] args) {
+<span class="nc bnc" id="L697" title="All 2 branches missed.">        if (args.length &lt; 1) {</span>
+<span class="nc" id="L698">            logger.error(&quot;usage: java {} configfile&quot;, ConfigUtil.class.getName());</span>
+<span class="nc" id="L699">            return;</span>
+        }
+
+<span class="nc bnc" id="L702" title="All 2 branches missed.">        for (String arg : args) {</span>
+            try {
+<span class="nc" id="L704">                final Configurator config = ConfigUtil.getConfigInfo(arg);</span>
+<span class="nc" id="L705">                logger.info(&quot;Config File: {}&quot;, arg);</span>
+<span class="nc bnc" id="L706" title="All 2 branches missed.">                for (final ConfigEntry c : config.getEntries()) {</span>
+<span class="nc" id="L707">                    logger.info(&quot;{}: {}&quot;, c.getKey(), c.getValue());</span>
+<span class="nc" id="L708">                }</span>
+<span class="nc" id="L709">                logger.info(&quot;---&quot;);</span>
+<span class="nc" id="L710">            } catch (IOException e) {</span>
+<span class="nc" id="L711">                logger.error(&quot;Cannot process {}: {}&quot;, arg, e.getLocalizedMessage());</span>
+<span class="nc" id="L712">            }</span>
+        }
+<span class="nc" id="L714">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -148,8 +148,8 @@
 <a class="jxr_linenumber" name="L140" href="#L140">140</a>         <strong class="jxr_keyword">for</strong> (Map.Entry&lt;String, Object&gt; entry : m.entrySet()) {
 <a class="jxr_linenumber" name="L141" href="#L141">141</a>             String key = entry.getKey();
 <a class="jxr_linenumber" name="L142" href="#L142">142</a>             Object val = entry.getValue();
-<a class="jxr_linenumber" name="L143" href="#L143">143</a>             <strong class="jxr_keyword">if</strong> (val instanceof <a name="PositionRecord" href="../../emissary/parser/PositionRecord.html#PositionRecord">PositionRecord</a>) {
-<a class="jxr_linenumber" name="L144" href="#L144">144</a>                 validateRecord((<a name="PositionRecord" href="../../emissary/parser/PositionRecord.html#PositionRecord">PositionRecord</a>) val);
+<a class="jxr_linenumber" name="L143" href="#L143">143</a>             <strong class="jxr_keyword">if</strong> (val instanceof <a name="PositionRecord" href="../../emissary/parser/PositionRecord.html#PositionRecord">PositionRecord</a> positionRecord) {
+<a class="jxr_linenumber" name="L144" href="#L144">144</a>                 validateRecord(positionRecord);
 <a class="jxr_linenumber" name="L145" href="#L145">145</a>                 metaData.put(key, val);
 <a class="jxr_linenumber" name="L146" href="#L146">146</a>             } <strong class="jxr_keyword">else</strong> <strong class="jxr_keyword">if</strong> (val instanceof String) {
 <a class="jxr_linenumber" name="L147" href="#L147">147</a>                 metaData.put(key, val);
@@ -483,8 +483,8 @@
 <a class="jxr_linenumber" name="L475" href="#L475">475</a>         }
 <a class="jxr_linenumber" name="L476" href="#L476">476</a> 
 <a class="jxr_linenumber" name="L477" href="#L477">477</a>         <strong class="jxr_keyword">for</strong> (Object obj : metaData.values()) {
-<a class="jxr_linenumber" name="L478" href="#L478">478</a>             <strong class="jxr_keyword">if</strong> (obj instanceof <a name="PositionRecord" href="../../emissary/parser/PositionRecord.html#PositionRecord">PositionRecord</a>) {
-<a class="jxr_linenumber" name="L479" href="#L479">479</a>                 validateRecord((<a name="PositionRecord" href="../../emissary/parser/PositionRecord.html#PositionRecord">PositionRecord</a>) obj);
+<a class="jxr_linenumber" name="L478" href="#L478">478</a>             <strong class="jxr_keyword">if</strong> (obj instanceof <a name="PositionRecord" href="../../emissary/parser/PositionRecord.html#PositionRecord">PositionRecord</a> positionRecord) {
+<a class="jxr_linenumber" name="L479" href="#L479">479</a>                 validateRecord(positionRecord);
 <a class="jxr_linenumber" name="L480" href="#L480">480</a>             }
 <a class="jxr_linenumber" name="L481" href="#L481">481</a>         }
 <a class="jxr_linenumber" name="L482" href="#L482">482</a>     }

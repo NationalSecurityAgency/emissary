@@ -51,7 +51,7 @@
 <a class="jxr_linenumber" name="L43" href="#L43">43</a>              server.startServer();
 <a class="jxr_linenumber" name="L44" href="#L44">44</a>              EmissaryClient client = <strong class="jxr_keyword">new</strong> EmissaryClient();
 <a class="jxr_linenumber" name="L45" href="#L45">45</a>              String hostPort = cmd.getHost() + <span class="jxr_string">":"</span> + cmd.getPort(); <em class="jxr_comment">// will be key in response</em>
-<a class="jxr_linenumber" name="L46" href="#L46">46</a>              String endpoint = cmd.getScheme() + <span class="jxr_string">"://"</span> + hostPort + <span class="jxr_string">"/api/version"</span>;
+<a class="jxr_linenumber" name="L46" href="#L46">46</a>              String endpoint = cmd.getScheme() + <span class="jxr_string">"://"</span> + hostPort + server.getBaseResourcePath() + <span class="jxr_string">"/api/version"</span>;
 <a class="jxr_linenumber" name="L47" href="#L47">47</a>              MapResponseEntity versionMap = client.send(<strong class="jxr_keyword">new</strong> HttpGet(endpoint)).getContent(MapResponseEntity.<strong class="jxr_keyword">class</strong>);
 <a class="jxr_linenumber" name="L48" href="#L48">48</a>              Map&lt;String, String&gt; response = versionMap.getResponse();
 <a class="jxr_linenumber" name="L49" href="#L49">49</a>              assertEquals(<strong class="jxr_keyword">new</strong> Version().getVersion(), response.get(hostPort));

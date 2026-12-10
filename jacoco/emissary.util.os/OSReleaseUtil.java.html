@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>OSReleaseUtil.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Emissary</a> &gt; <a href="index.source.html" class="el_package">emissary.util.os</a> &gt; <span class="el_source">OSReleaseUtil.java</span></div><h1>OSReleaseUtil.java</h1><pre class="source lang-java linenums">package emissary.util.os;
+
+import org.apache.commons.exec.OS;
+import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.stream.Stream;
+
+public class OSReleaseUtil {
+
+<span class="fc" id="L16">    private static final Path OS_RELEASE_PATH = Path.of(&quot;/etc/os-release&quot;);</span>
+
+    private OSReleaseUtil() {}
+
+    /**
+     * Finds and parses the VERSION_ID entry in the /etc/os-release file
+     *
+     * @return the VERSION_ID value
+     */
+    public static String getVersionId() {
+<span class="nc" id="L26">        return getVersionId(OS_RELEASE_PATH);</span>
+    }
+
+    static String getVersionId(Path osReleasePath) {
+<span class="fc" id="L30">        String versionId = &quot;UNKNOWN&quot;;</span>
+
+<span class="fc bfc" id="L32" title="All 2 branches covered.">        if (Files.exists(osReleasePath)) {</span>
+<span class="fc" id="L33">            try (Stream&lt;String&gt; lines = Files.lines(osReleasePath)) {</span>
+<span class="fc" id="L34">                Optional&lt;String&gt; versionIdOptional = lines.filter(line -&gt; Strings.CS.startsWith(line, &quot;VERSION_ID&quot;)).findFirst();</span>
+<span class="pc bpc" id="L35" title="1 of 2 branches missed.">                if (versionIdOptional.isPresent()) {</span>
+<span class="fc" id="L36">                    String versionIdLine = versionIdOptional.get().replace(&quot;\&quot;&quot;, &quot;&quot;);</span>
+<span class="fc" id="L37">                    versionId = versionIdLine.substring(versionIdLine.indexOf(&quot;=&quot;) + 1);</span>
+                }
+<span class="nc" id="L39">            } catch (Exception ignored) {</span>
+                // ignore
+<span class="pc" id="L41">            }</span>
+        } else {
+            // fallback to the os.version system property for mac support
+<span class="fc" id="L44">            versionId = StringUtils.defaultIfBlank(System.getProperty(&quot;os.version&quot;), versionId);</span>
+        }
+<span class="fc" id="L46">        return versionId;</span>
+    }
+
+    /**
+     * Uses the VERSION_ID entry in the /etc/os-release file to determine the major OS version
+     *
+     * @return the major OS version
+     */
+    public static String getMajorReleaseVersion() {
+<span class="fc" id="L55">        return getMajorReleaseVersion(OS_RELEASE_PATH);</span>
+    }
+
+    static String getMajorReleaseVersion(Path osReleasePath) {
+        try {
+<span class="fc" id="L60">            return String.format(Locale.ROOT, &quot;%d&quot;, (int) Float.parseFloat(getVersionId(osReleasePath)));</span>
+<span class="nc" id="L61">        } catch (NumberFormatException e) {</span>
+            // support x.y.z format
+<span class="nc" id="L63">            return StringUtils.substringBefore(getVersionId(osReleasePath), &quot;.&quot;);</span>
+        }
+    }
+
+    /**
+     * Use the /etc/os-release file to determine if the OS is Ubuntu
+     *
+     * @return true if ubuntu is found, false otherwise
+     */
+    public static boolean isUbuntu() {
+<span class="fc" id="L73">        return isUbuntu(OS_RELEASE_PATH);</span>
+    }
+
+    static boolean isUbuntu(Path osReleasePath) {
+<span class="fc bfc" id="L77" title="All 4 branches covered.">        return isOsName(osReleasePath, &quot;ubuntu&quot;) || isOsLike(osReleasePath, &quot;ubuntu&quot;);</span>
+    }
+
+    /**
+     * Use the /etc/os-release file to determine if the OS is RHEL
+     *
+     * @return true if RHEL is found, false otherwise
+     */
+    public static boolean isRhel() {
+<span class="fc" id="L86">        return isRhel(OS_RELEASE_PATH);</span>
+    }
+
+    static boolean isRhel(Path osReleasePath) {
+<span class="fc" id="L90">        return isOsName(osReleasePath, &quot;rhel&quot;);</span>
+    }
+
+    /**
+     * Determine if the OS is macos
+     *
+     * @return true if mac, false otherwise
+     */
+    public static boolean isMac() {
+<span class="fc" id="L99">        return OS.isFamilyMac();</span>
+    }
+
+    // checks against ID in /etc/os-release
+    private static boolean isOsName(Path osReleasePath, String osName) {
+<span class="fc bfc" id="L104" title="All 2 branches covered.">        if (Files.exists(osReleasePath)) {</span>
+<span class="fc" id="L105">            try (Stream&lt;String&gt; lines = Files.lines(osReleasePath)) {</span>
+<span class="fc" id="L106">                return lines.filter(line -&gt; line.startsWith(&quot;ID=&quot;)).anyMatch(entry -&gt; Strings.CI.contains(entry, osName));</span>
+<span class="nc" id="L107">            } catch (IOException ignored) {</span>
+                // ignore
+            }
+        }
+<span class="fc" id="L111">        return false;</span>
+    }
+
+    // checks against ID_LIKE in /etc/os-release
+    private static boolean isOsLike(Path osReleasePath, String osName) {
+<span class="fc bfc" id="L116" title="All 2 branches covered.">        if (Files.exists(osReleasePath)) {</span>
+<span class="fc" id="L117">            try (Stream&lt;String&gt; lines = Files.lines(osReleasePath)) {</span>
+<span class="fc" id="L118">                return lines.filter(line -&gt; line.startsWith(&quot;ID_LIKE=&quot;)).anyMatch(entry -&gt; Strings.CI.contains(entry, osName));</span>
+<span class="nc" id="L119">            } catch (IOException ignored) {</span>
+                // ignore
+            }
+        }
+<span class="fc" id="L123">        return false;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

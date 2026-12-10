@@ -9,11 +9,11 @@
 <a class="jxr_linenumber" name="L1" href="#L1">1</a>   <strong class="jxr_keyword">package</strong> emissary.grpc;
 <a class="jxr_linenumber" name="L2" href="#L2">2</a>   
 <a class="jxr_linenumber" name="L3" href="#L3">3</a>   <strong class="jxr_keyword">import</strong> emissary.config.Configurator;
-<a class="jxr_linenumber" name="L4" href="#L4">4</a>   <strong class="jxr_keyword">import</strong> emissary.grpc.pool.ConnectionFactory;
+<a class="jxr_linenumber" name="L4" href="#L4">4</a>   <strong class="jxr_keyword">import</strong> emissary.grpc.channel.ChannelManager;
 <a class="jxr_linenumber" name="L5" href="#L5">5</a>   <strong class="jxr_keyword">import</strong> emissary.grpc.retry.RetryHandler;
 <a class="jxr_linenumber" name="L6" href="#L6">6</a>   
 <a class="jxr_linenumber" name="L7" href="#L7">7</a>   <strong class="jxr_keyword">import</strong> com.google.common.util.concurrent.ListenableFuture;
-<a class="jxr_linenumber" name="L8" href="#L8">8</a>   <strong class="jxr_keyword">import</strong> com.google.protobuf.GeneratedMessageV3;
+<a class="jxr_linenumber" name="L8" href="#L8">8</a>   <strong class="jxr_keyword">import</strong> com.google.protobuf.Message;
 <a class="jxr_linenumber" name="L9" href="#L9">9</a>   <strong class="jxr_keyword">import</strong> io.grpc.ManagedChannel;
 <a class="jxr_linenumber" name="L10" href="#L10">10</a>  <strong class="jxr_keyword">import</strong> io.grpc.stub.AbstractBlockingStub;
 <a class="jxr_linenumber" name="L11" href="#L11">11</a>  <strong class="jxr_keyword">import</strong> io.grpc.stub.AbstractFutureStub;
@@ -35,7 +35,7 @@
 <a class="jxr_linenumber" name="L27" href="#L27">27</a>  <em class="jxr_javadoccomment"> * &lt;ul&gt;</em>
 <a class="jxr_linenumber" name="L28" href="#L28">28</a>  <em class="jxr_javadoccomment"> * &lt;li&gt;{@code GRPC_HOST} - gRPC service hostname or DNS target, &lt;i&gt;required&lt;/i&gt;&lt;/li&gt;</em>
 <a class="jxr_linenumber" name="L29" href="#L29">29</a>  <em class="jxr_javadoccomment"> * &lt;li&gt;{@code GRPC_PORT} - gRPC service port, &lt;i&gt;required&lt;/i&gt;&lt;/li&gt;</em>
-<a class="jxr_linenumber" name="L30" href="#L30">30</a>  <em class="jxr_javadoccomment"> * &lt;li&gt;See {@link ConnectionFactory} for supported pooling and gRPC channel configuration keys and defaults.&lt;/li&gt;</em>
+<a class="jxr_linenumber" name="L30" href="#L30">30</a>  <em class="jxr_javadoccomment"> * &lt;li&gt;See {@link ChannelManager} for supported gRPC channel configuration keys and defaults.&lt;/li&gt;</em>
 <a class="jxr_linenumber" name="L31" href="#L31">31</a>  <em class="jxr_javadoccomment"> * &lt;li&gt;See {@link RetryHandler} for supported retry configuration keys and defaults.&lt;/li&gt;</em>
 <a class="jxr_linenumber" name="L32" href="#L32">32</a>  <em class="jxr_javadoccomment"> * &lt;/ul&gt;</em>
 <a class="jxr_linenumber" name="L33" href="#L33">33</a>  <em class="jxr_javadoccomment"> */</em>
@@ -87,8 +87,8 @@
 <a class="jxr_linenumber" name="L79" href="#L79">79</a>      }
 <a class="jxr_linenumber" name="L80" href="#L80">80</a>  
 <a class="jxr_linenumber" name="L81" href="#L81">81</a>      <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L82" href="#L82">82</a>  <em class="jxr_javadoccomment">     * Wrapper method for {@link GrpcRoutingPlace#invokeGrpc(String, Function, BiFunction, GeneratedMessageV3)} that</em>
-<a class="jxr_linenumber" name="L83" href="#L83">83</a>  <em class="jxr_javadoccomment">     * executes a unary gRPC call to a given endpoint.</em>
+<a class="jxr_linenumber" name="L82" href="#L82">82</a>  <em class="jxr_javadoccomment">     * Wrapper method for {@link GrpcRoutingPlace#invokeGrpc(String, Function, BiFunction, Message)} that executes a unary</em>
+<a class="jxr_linenumber" name="L83" href="#L83">83</a>  <em class="jxr_javadoccomment">     * gRPC call to a given endpoint.</em>
 <a class="jxr_linenumber" name="L84" href="#L84">84</a>  <em class="jxr_javadoccomment">     *</em>
 <a class="jxr_linenumber" name="L85" href="#L85">85</a>  <em class="jxr_javadoccomment">     * @param stubFactory function that creates the appropriate gRPC stub from a {@link ManagedChannel}</em>
 <a class="jxr_linenumber" name="L86" href="#L86">86</a>  <em class="jxr_javadoccomment">     * @param callLogic function that performs the actual gRPC call using the stub and request</em>
@@ -98,14 +98,14 @@
 <a class="jxr_linenumber" name="L90" href="#L90">90</a>  <em class="jxr_javadoccomment">     * @param &lt;R&gt; the protobuf response type</em>
 <a class="jxr_linenumber" name="L91" href="#L91">91</a>  <em class="jxr_javadoccomment">     * @param &lt;S&gt; the gRPC stub type</em>
 <a class="jxr_linenumber" name="L92" href="#L92">92</a>  <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L93" href="#L93">93</a>      <strong class="jxr_keyword">protected</strong> &lt;Q <strong class="jxr_keyword">extends</strong> GeneratedMessageV3, R <strong class="jxr_keyword">extends</strong> GeneratedMessageV3, S <strong class="jxr_keyword">extends</strong> AbstractBlockingStub&lt;S&gt;&gt; R invokeGrpc(
+<a class="jxr_linenumber" name="L93" href="#L93">93</a>      <strong class="jxr_keyword">protected</strong> &lt;Q <strong class="jxr_keyword">extends</strong> Message, R <strong class="jxr_keyword">extends</strong> Message, S <strong class="jxr_keyword">extends</strong> AbstractBlockingStub&lt;S&gt;&gt; R invokeGrpc(
 <a class="jxr_linenumber" name="L94" href="#L94">94</a>              Function&lt;ManagedChannel, S&gt; stubFactory, BiFunction&lt;S, Q, R&gt; callLogic, Q request) {
 <a class="jxr_linenumber" name="L95" href="#L95">95</a>          <strong class="jxr_keyword">return</strong> invokeGrpc(CONNECTION_ID, stubFactory, callLogic, request);
 <a class="jxr_linenumber" name="L96" href="#L96">96</a>      }
 <a class="jxr_linenumber" name="L97" href="#L97">97</a>  
 <a class="jxr_linenumber" name="L98" href="#L98">98</a>      <em class="jxr_javadoccomment">/**</em>
-<a class="jxr_linenumber" name="L99" href="#L99">99</a>  <em class="jxr_javadoccomment">     * Wrapper method for {@link GrpcRoutingPlace#invokeGrpcAsync(String, Function, BiFunction, GeneratedMessageV3)} that</em>
-<a class="jxr_linenumber" name="L100" href="#L100">100</a> <em class="jxr_javadoccomment">     * executes a unary gRPC call to a given endpoint returns a {@link CompletableFuture future}.</em>
+<a class="jxr_linenumber" name="L99" href="#L99">99</a>  <em class="jxr_javadoccomment">     * Wrapper method for {@link GrpcRoutingPlace#invokeGrpcAsync(String, Function, BiFunction, Message)} that executes a</em>
+<a class="jxr_linenumber" name="L100" href="#L100">100</a> <em class="jxr_javadoccomment">     * unary gRPC call to a given endpoint returns a {@link CompletableFuture future}.</em>
 <a class="jxr_linenumber" name="L101" href="#L101">101</a> <em class="jxr_javadoccomment">     *</em>
 <a class="jxr_linenumber" name="L102" href="#L102">102</a> <em class="jxr_javadoccomment">     * @param stubFactory function that creates the appropriate gRPC stub from a {@link ManagedChannel}</em>
 <a class="jxr_linenumber" name="L103" href="#L103">103</a> <em class="jxr_javadoccomment">     * @param callLogic function that performs the actual gRPC call using the stub and request</em>
@@ -115,7 +115,7 @@
 <a class="jxr_linenumber" name="L107" href="#L107">107</a> <em class="jxr_javadoccomment">     * @param &lt;R&gt; the protobuf response type</em>
 <a class="jxr_linenumber" name="L108" href="#L108">108</a> <em class="jxr_javadoccomment">     * @param &lt;S&gt; the gRPC stub type</em>
 <a class="jxr_linenumber" name="L109" href="#L109">109</a> <em class="jxr_javadoccomment">     */</em>
-<a class="jxr_linenumber" name="L110" href="#L110">110</a>     <strong class="jxr_keyword">protected</strong> &lt;Q <strong class="jxr_keyword">extends</strong> GeneratedMessageV3, R <strong class="jxr_keyword">extends</strong> GeneratedMessageV3, S <strong class="jxr_keyword">extends</strong> AbstractFutureStub&lt;S&gt;&gt; CompletableFuture&lt;R&gt; invokeGrpcAsync(
+<a class="jxr_linenumber" name="L110" href="#L110">110</a>     <strong class="jxr_keyword">protected</strong> &lt;Q <strong class="jxr_keyword">extends</strong> Message, R <strong class="jxr_keyword">extends</strong> Message, S <strong class="jxr_keyword">extends</strong> AbstractFutureStub&lt;S&gt;&gt; CompletableFuture&lt;R&gt; invokeGrpcAsync(
 <a class="jxr_linenumber" name="L111" href="#L111">111</a>             Function&lt;ManagedChannel, S&gt; stubFactory, BiFunction&lt;S, Q, ListenableFuture&lt;R&gt;&gt; callLogic, Q request) {
 <a class="jxr_linenumber" name="L112" href="#L112">112</a>         <strong class="jxr_keyword">return</strong> invokeGrpcAsync(CONNECTION_ID, stubFactory, callLogic, request);
 <a class="jxr_linenumber" name="L113" href="#L113">113</a>     }

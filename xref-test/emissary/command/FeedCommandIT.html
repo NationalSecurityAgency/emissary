@@ -23,12 +23,12 @@
 <a class="jxr_linenumber" name="L15" href="#L15">15</a>  <strong class="jxr_keyword">import</strong> org.junit.jupiter.params.provider.Arguments;
 <a class="jxr_linenumber" name="L16" href="#L16">16</a>  <strong class="jxr_keyword">import</strong> org.junit.jupiter.params.provider.ArgumentsProvider;
 <a class="jxr_linenumber" name="L17" href="#L17">17</a>  <strong class="jxr_keyword">import</strong> org.junit.jupiter.params.provider.ArgumentsSource;
-<a class="jxr_linenumber" name="L18" href="#L18">18</a>  <strong class="jxr_keyword">import</strong> picocli.CommandLine.ParameterException;
-<a class="jxr_linenumber" name="L19" href="#L19">19</a>  
-<a class="jxr_linenumber" name="L20" href="#L20">20</a>  <strong class="jxr_keyword">import</strong> java.io.IOException;
-<a class="jxr_linenumber" name="L21" href="#L21">21</a>  <strong class="jxr_keyword">import</strong> java.nio.file.Files;
-<a class="jxr_linenumber" name="L22" href="#L22">22</a>  <strong class="jxr_keyword">import</strong> java.nio.file.Path;
-<a class="jxr_linenumber" name="L23" href="#L23">23</a>  <strong class="jxr_keyword">import</strong> java.nio.file.Paths;
+<a class="jxr_linenumber" name="L18" href="#L18">18</a>  <strong class="jxr_keyword">import</strong> org.junit.jupiter.params.support.ParameterDeclarations;
+<a class="jxr_linenumber" name="L19" href="#L19">19</a>  <strong class="jxr_keyword">import</strong> picocli.CommandLine.ParameterException;
+<a class="jxr_linenumber" name="L20" href="#L20">20</a>  
+<a class="jxr_linenumber" name="L21" href="#L21">21</a>  <strong class="jxr_keyword">import</strong> java.io.IOException;
+<a class="jxr_linenumber" name="L22" href="#L22">22</a>  <strong class="jxr_keyword">import</strong> java.nio.file.Files;
+<a class="jxr_linenumber" name="L23" href="#L23">23</a>  <strong class="jxr_keyword">import</strong> java.nio.file.Path;
 <a class="jxr_linenumber" name="L24" href="#L24">24</a>  <strong class="jxr_keyword">import</strong> java.util.ArrayList;
 <a class="jxr_linenumber" name="L25" href="#L25">25</a>  <strong class="jxr_keyword">import</strong> java.util.Arrays;
 <a class="jxr_linenumber" name="L26" href="#L26">26</a>  <strong class="jxr_keyword">import</strong> java.util.Collections;
@@ -64,7 +64,7 @@
 <a class="jxr_linenumber" name="L56" href="#L56">56</a>      @BeforeEach
 <a class="jxr_linenumber" name="L57" href="#L57">57</a>      <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">void</strong> setup() <strong class="jxr_keyword">throws</strong> Exception {
 <a class="jxr_linenumber" name="L58" href="#L58">58</a>          command = <strong class="jxr_keyword">null</strong>;
-<a class="jxr_linenumber" name="L59" href="#L59">59</a>          baseDir = Paths.get(System.getenv(ConfigUtil.PROJECT_BASE_ENV));
+<a class="jxr_linenumber" name="L59" href="#L59">59</a>          baseDir = Path.of(System.getenv(ConfigUtil.PROJECT_BASE_ENV));
 <a class="jxr_linenumber" name="L60" href="#L60">60</a>          inputDir = Files.createTempDirectory(tmpDir, <span class="jxr_string">"input"</span>);
 <a class="jxr_linenumber" name="L61" href="#L61">61</a>          arguments.clear();
 <a class="jxr_linenumber" name="L62" href="#L62">62</a>      }
@@ -86,14 +86,14 @@
 <a class="jxr_linenumber" name="L78" href="#L78">78</a>      <strong class="jxr_keyword">void</strong> requiredArgumentsDefaultValues() <strong class="jxr_keyword">throws</strong> Exception {
 <a class="jxr_linenumber" name="L79" href="#L79">79</a>          <em class="jxr_comment">// setup</em>
 <a class="jxr_linenumber" name="L80" href="#L80">80</a>          <em class="jxr_comment">// Add the required parameters</em>
-<a class="jxr_linenumber" name="L81" href="#L81">81</a>          arguments.addAll(Arrays.asList(PROJECT_BASE_ARGS.get(0), baseDir.toString(), INPUT_ARGS.get(0), inputDir.toString()));
+<a class="jxr_linenumber" name="L81" href="#L81">81</a>          arguments.addAll(Arrays.asList(PROJECT_BASE_ARGS.getFirst(), baseDir.toString(), INPUT_ARGS.getFirst(), inputDir.toString()));
 <a class="jxr_linenumber" name="L82" href="#L82">82</a>  
 <a class="jxr_linenumber" name="L83" href="#L83">83</a>          <em class="jxr_comment">// test</em>
 <a class="jxr_linenumber" name="L84" href="#L84">84</a>          command = FeedCommand.parse(FeedCommand.<strong class="jxr_keyword">class</strong>, arguments);
 <a class="jxr_linenumber" name="L85" href="#L85">85</a>  
 <a class="jxr_linenumber" name="L86" href="#L86">86</a>          <em class="jxr_comment">// verify required</em>
 <a class="jxr_linenumber" name="L87" href="#L87">87</a>          assertEquals(1, command.getPriorityDirectories().size());
-<a class="jxr_linenumber" name="L88" href="#L88">88</a>          assertEquals(inputDir.toString() + <span class="jxr_string">"/"</span>, command.getPriorityDirectories().get(0).getDirectoryName());
+<a class="jxr_linenumber" name="L88" href="#L88">88</a>          assertEquals(inputDir.toString() + <span class="jxr_string">"/"</span>, command.getPriorityDirectories().getFirst().getDirectoryName());
 <a class="jxr_linenumber" name="L89" href="#L89">89</a>          assertEquals(baseDir, command.getProjectBase());
 <a class="jxr_linenumber" name="L90" href="#L90">90</a>  
 <a class="jxr_linenumber" name="L91" href="#L91">91</a>          <em class="jxr_comment">// verify defaults</em>
@@ -126,7 +126,7 @@
 <a class="jxr_linenumber" name="L118" href="#L118">118</a>                 INT_ARGS);
 <a class="jxr_linenumber" name="L119" href="#L119">119</a> 
 <a class="jxr_linenumber" name="L120" href="#L120">120</a>         @Override
-<a class="jxr_linenumber" name="L121" href="#L121">121</a>         <strong class="jxr_keyword">public</strong> Stream&lt;? <strong class="jxr_keyword">extends</strong> Arguments&gt; provideArguments(ExtensionContext context) {
+<a class="jxr_linenumber" name="L121" href="#L121">121</a>         <strong class="jxr_keyword">public</strong> Stream&lt;? <strong class="jxr_keyword">extends</strong> Arguments&gt; provideArguments(ParameterDeclarations parameters, ExtensionContext context) {
 <a class="jxr_linenumber" name="L122" href="#L122">122</a>             <strong class="jxr_keyword">return</strong> cartesian.stream().map(list -&gt; Arguments.of((Object[]) list.toArray(<strong class="jxr_keyword">new</strong> String[0])));
 <a class="jxr_linenumber" name="L123" href="#L123">123</a>         }
 <a class="jxr_linenumber" name="L124" href="#L124">124</a>     }

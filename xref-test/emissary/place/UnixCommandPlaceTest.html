@@ -28,8 +28,8 @@
 <a class="jxr_linenumber" name="L20" href="#L20">20</a>  <strong class="jxr_keyword">import</strong> java.nio.charset.StandardCharsets;
 <a class="jxr_linenumber" name="L21" href="#L21">21</a>  <strong class="jxr_keyword">import</strong> java.nio.file.Files;
 <a class="jxr_linenumber" name="L22" href="#L22">22</a>  <strong class="jxr_keyword">import</strong> java.nio.file.Path;
-<a class="jxr_linenumber" name="L23" href="#L23">23</a>  <strong class="jxr_keyword">import</strong> java.nio.file.Paths;
-<a class="jxr_linenumber" name="L24" href="#L24">24</a>  
+<a class="jxr_linenumber" name="L23" href="#L23">23</a>  
+<a class="jxr_linenumber" name="L24" href="#L24">24</a>  <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> java.nio.charset.StandardCharsets.UTF_8;
 <a class="jxr_linenumber" name="L25" href="#L25">25</a>  <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> org.junit.jupiter.api.Assertions.assertEquals;
 <a class="jxr_linenumber" name="L26" href="#L26">26</a>  <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> org.junit.jupiter.api.Assertions.assertNotNull;
 <a class="jxr_linenumber" name="L27" href="#L27">27</a>  <strong class="jxr_keyword">import</strong> <strong class="jxr_keyword">static</strong> org.junit.jupiter.api.Assertions.assertNull;
@@ -56,7 +56,7 @@
 <a class="jxr_linenumber" name="L48" href="#L48">48</a>      @Override
 <a class="jxr_linenumber" name="L49" href="#L49">49</a>      @BeforeEach
 <a class="jxr_linenumber" name="L50" href="#L50">50</a>      <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">void</strong> setUp() <strong class="jxr_keyword">throws</strong> Exception {
-<a class="jxr_linenumber" name="L51" href="#L51">51</a>          scriptFile = Paths.get(TMPDIR, <span class="jxr_string">"testUnixCommand.sh"</span>);
+<a class="jxr_linenumber" name="L51" href="#L51">51</a>          scriptFile = Path.of(TMPDIR, <span class="jxr_string">"testUnixCommand.sh"</span>);
 <a class="jxr_linenumber" name="L52" href="#L52">52</a>          <em class="jxr_comment">// read our default config for this place, not something else that got configured in</em>
 <a class="jxr_linenumber" name="L53" href="#L53">53</a>          <strong class="jxr_keyword">try</strong> (InputStream is = <strong class="jxr_keyword">new</strong> ResourceReader().getConfigDataAsStream(<strong class="jxr_keyword">this</strong>.getClass())) {
 <a class="jxr_linenumber" name="L54" href="#L54">54</a>              place = <strong class="jxr_keyword">new</strong> UnixCommandPlace(is);
@@ -66,7 +66,7 @@
 <a class="jxr_linenumber" name="L58" href="#L58">58</a>              logger.error(<span class="jxr_string">"Cannot create UnixCommandPlace"</span>, ex);
 <a class="jxr_linenumber" name="L59" href="#L59">59</a>          }
 <a class="jxr_linenumber" name="L60" href="#L60">60</a>  
-<a class="jxr_linenumber" name="L61" href="#L61">61</a>          payload = DataObjectFactory.getInstance(<strong class="jxr_keyword">new</strong> Object[] {<span class="jxr_string">"abcdefg"</span>.getBytes(), <span class="jxr_string">"myPayload"</span>, FORM});
+<a class="jxr_linenumber" name="L61" href="#L61">61</a>          payload = DataObjectFactory.getInstance(<span class="jxr_string">"abcdefg"</span>.getBytes(UTF_8), <span class="jxr_string">"myPayload"</span>, FORM);
 <a class="jxr_linenumber" name="L62" href="#L62">62</a>      }
 <a class="jxr_linenumber" name="L63" href="#L63">63</a>  
 <a class="jxr_linenumber" name="L64" href="#L64">64</a>      @Override
@@ -89,7 +89,7 @@
 <a class="jxr_linenumber" name="L81" href="#L81">81</a>          byte[] altView = payload.getAlternateView(<span class="jxr_string">"TEST_VIEW"</span>);
 <a class="jxr_linenumber" name="L82" href="#L82">82</a>          assertNotNull(altView, <span class="jxr_string">"Alt view should have been created"</span>);
 <a class="jxr_linenumber" name="L83" href="#L83">83</a>          assertEquals(FORM, payload.currentForm(), <span class="jxr_string">"Payload should have same current form"</span>);
-<a class="jxr_linenumber" name="L84" href="#L84">84</a>          assertEquals(W, <strong class="jxr_keyword">new</strong> String(altView).trim(), <span class="jxr_string">"Clean UTF-8 coming from the script must be maintained"</span>);
+<a class="jxr_linenumber" name="L84" href="#L84">84</a>          assertEquals(W, <strong class="jxr_keyword">new</strong> String(altView, UTF_8).trim(), <span class="jxr_string">"Clean UTF-8 coming from the script must be maintained"</span>);
 <a class="jxr_linenumber" name="L85" href="#L85">85</a>      }
 <a class="jxr_linenumber" name="L86" href="#L86">86</a>  
 <a class="jxr_linenumber" name="L87" href="#L87">87</a>      @Test
@@ -102,7 +102,7 @@
 <a class="jxr_linenumber" name="L94" href="#L94">94</a>          byte[] altView = payload.getAlternateView(<span class="jxr_string">"TEST_VIEW"</span>);
 <a class="jxr_linenumber" name="L95" href="#L95">95</a>          assertNotNull(altView, <span class="jxr_string">"Alt view should have been created"</span>);
 <a class="jxr_linenumber" name="L96" href="#L96">96</a>          assertEquals(FORM, payload.currentForm(), <span class="jxr_string">"Payload should have same current form"</span>);
-<a class="jxr_linenumber" name="L97" href="#L97">97</a>          assertEquals(W, <strong class="jxr_keyword">new</strong> String(altView).trim(), <span class="jxr_string">"Clean UTF-8 coming from the script must be maintained"</span>);
+<a class="jxr_linenumber" name="L97" href="#L97">97</a>          assertEquals(W, <strong class="jxr_keyword">new</strong> String(altView, UTF_8).trim(), <span class="jxr_string">"Clean UTF-8 coming from the script must be maintained"</span>);
 <a class="jxr_linenumber" name="L98" href="#L98">98</a>      }
 <a class="jxr_linenumber" name="L99" href="#L99">99</a>  
 <a class="jxr_linenumber" name="L100" href="#L100">100</a>     @Test
@@ -128,7 +128,7 @@
 <a class="jxr_linenumber" name="L120" href="#L120">120</a> 
 <a class="jxr_linenumber" name="L121" href="#L121">121</a>         <em class="jxr_comment">// fake an output file and load it with some data</em>
 <a class="jxr_linenumber" name="L122" href="#L122">122</a>         String DATA = <span class="jxr_string">"test-test"</span>;
-<a class="jxr_linenumber" name="L123" href="#L123">123</a>         Path outputFile = Paths.get(TMPDIR, <span class="jxr_string">"output.out"</span>);
+<a class="jxr_linenumber" name="L123" href="#L123">123</a>         Path outputFile = Path.of(TMPDIR, <span class="jxr_string">"output.out"</span>);
 <a class="jxr_linenumber" name="L124" href="#L124">124</a> 
 <a class="jxr_linenumber" name="L125" href="#L125">125</a>         <strong class="jxr_keyword">try</strong> {
 <a class="jxr_linenumber" name="L126" href="#L126">126</a>             IOUtils.write(DATA, Files.newOutputStream(outputFile), StandardCharsets.UTF_8);
@@ -138,7 +138,7 @@
 <a class="jxr_linenumber" name="L130" href="#L130">130</a>             assertNull(place.fileProcess(<strong class="jxr_keyword">new</strong> String[] {<span class="jxr_string">"positive"</span>}, outputFile.toAbsolutePath().toString()));
 <a class="jxr_linenumber" name="L131" href="#L131">131</a> 
 <a class="jxr_linenumber" name="L132" href="#L132">132</a>             <em class="jxr_comment">// a successful execution will return the bytes of the specified output file</em>
-<a class="jxr_linenumber" name="L133" href="#L133">133</a>             assertEquals(DATA, <strong class="jxr_keyword">new</strong> String(place.fileProcess(<strong class="jxr_keyword">new</strong> String[] {<span class="jxr_string">"zero"</span>}, outputFile.toAbsolutePath().toString())));
+<a class="jxr_linenumber" name="L133" href="#L133">133</a>             assertEquals(DATA, <strong class="jxr_keyword">new</strong> String(place.fileProcess(<strong class="jxr_keyword">new</strong> String[] {<span class="jxr_string">"zero"</span>}, outputFile.toAbsolutePath().toString()), UTF_8));
 <a class="jxr_linenumber" name="L134" href="#L134">134</a>         } <strong class="jxr_keyword">finally</strong> {
 <a class="jxr_linenumber" name="L135" href="#L135">135</a>             Files.deleteIfExists(outputFile);
 <a class="jxr_linenumber" name="L136" href="#L136">136</a>         }
@@ -160,7 +160,7 @@
 <a class="jxr_linenumber" name="L152" href="#L152">152</a>         assertNull(place.stdOutProcess(<strong class="jxr_keyword">new</strong> String[] {<span class="jxr_string">"positive"</span>}, false));
 <a class="jxr_linenumber" name="L153" href="#L153">153</a> 
 <a class="jxr_linenumber" name="L154" href="#L154">154</a>         <em class="jxr_comment">// we didn't actually execute anything, so the result is empty</em>
-<a class="jxr_linenumber" name="L155" href="#L155">155</a>         assertEquals(<span class="jxr_string">""</span>, <strong class="jxr_keyword">new</strong> String(place.stdOutProcess(<strong class="jxr_keyword">new</strong> String[] {<span class="jxr_string">"zero"</span>}, false)));
+<a class="jxr_linenumber" name="L155" href="#L155">155</a>         assertEquals(<span class="jxr_string">""</span>, <strong class="jxr_keyword">new</strong> String(place.stdOutProcess(<strong class="jxr_keyword">new</strong> String[] {<span class="jxr_string">"zero"</span>}, false), UTF_8));
 <a class="jxr_linenumber" name="L156" href="#L156">156</a>     }
 <a class="jxr_linenumber" name="L157" href="#L157">157</a> 
 <a class="jxr_linenumber" name="L158" href="#L158">158</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> String[] LOG_MSGS = {<span class="jxr_string">"ERROR script error message"</span>, <span class="jxr_string">"WARN script warn message"</span>, <span class="jxr_string">"INFO script info message"</span>,
@@ -171,11 +171,11 @@
 <a class="jxr_linenumber" name="L163" href="#L163">163</a> 
 <a class="jxr_linenumber" name="L164" href="#L164">164</a>             <em class="jxr_comment">// Add messages to the log file, name matched to serviceName from place key</em>
 <a class="jxr_linenumber" name="L165" href="#L165">165</a>             <strong class="jxr_keyword">for</strong> (String msg : LOG_MSGS) {
-<a class="jxr_linenumber" name="L166" href="#L166">166</a>                 fos.write((<span class="jxr_string">"echo '"</span> + msg + <span class="jxr_string">"' &gt;&gt; UCP.log\n"</span>).getBytes());
+<a class="jxr_linenumber" name="L166" href="#L166">166</a>                 fos.write((<span class="jxr_string">"echo '"</span> + msg + <span class="jxr_string">"' &gt;&gt; UCP.log\n"</span>).getBytes(UTF_8));
 <a class="jxr_linenumber" name="L167" href="#L167">167</a>             }
 <a class="jxr_linenumber" name="L168" href="#L168">168</a> 
 <a class="jxr_linenumber" name="L169" href="#L169">169</a>             <em class="jxr_comment">// Make some output</em>
-<a class="jxr_linenumber" name="L170" href="#L170">170</a>             fos.write(<span class="jxr_string">"cat ${1} &gt; ${2}\n"</span>.getBytes());
+<a class="jxr_linenumber" name="L170" href="#L170">170</a>             fos.write(<span class="jxr_string">"cat ${1} &gt; ${2}\n"</span>.getBytes(UTF_8));
 <a class="jxr_linenumber" name="L171" href="#L171">171</a>             scriptFile.toFile().setExecutable(<strong class="jxr_keyword">true</strong>); <em class="jxr_comment">// jdk 1.6+ only</em>
 <a class="jxr_linenumber" name="L172" href="#L172">172</a>         }
 <a class="jxr_linenumber" name="L173" href="#L173">173</a>     }
@@ -183,15 +183,15 @@
 <a class="jxr_linenumber" name="L175" href="#L175">175</a>     <strong class="jxr_keyword">private</strong> OutputStream startScript() <strong class="jxr_keyword">throws</strong> IOException {
 <a class="jxr_linenumber" name="L176" href="#L176">176</a>         Files.deleteIfExists(scriptFile);
 <a class="jxr_linenumber" name="L177" href="#L177">177</a>         OutputStream fos = Files.newOutputStream(scriptFile);
-<a class="jxr_linenumber" name="L178" href="#L178">178</a>         fos.write(<span class="jxr_string">"#!/bin/bash\n"</span>.getBytes());
+<a class="jxr_linenumber" name="L178" href="#L178">178</a>         fos.write(<span class="jxr_string">"#!/bin/bash\n"</span>.getBytes(UTF_8));
 <a class="jxr_linenumber" name="L179" href="#L179">179</a>         <strong class="jxr_keyword">return</strong> fos;
 <a class="jxr_linenumber" name="L180" href="#L180">180</a>     }
 <a class="jxr_linenumber" name="L181" href="#L181">181</a> 
 <a class="jxr_linenumber" name="L182" href="#L182">182</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">void</strong> createScript(Executrix.OUTPUT_TYPE ot) <strong class="jxr_keyword">throws</strong> IOException {
 <a class="jxr_linenumber" name="L183" href="#L183">183</a>         <strong class="jxr_keyword">try</strong> (OutputStream fos = startScript()) {
-<a class="jxr_linenumber" name="L184" href="#L184">184</a>             fos.write((<span class="jxr_string">"echo '"</span> + W + <span class="jxr_string">"'"</span>).getBytes());
+<a class="jxr_linenumber" name="L184" href="#L184">184</a>             fos.write((<span class="jxr_string">"echo '"</span> + W + <span class="jxr_string">"'"</span>).getBytes(UTF_8));
 <a class="jxr_linenumber" name="L185" href="#L185">185</a>             <strong class="jxr_keyword">if</strong> (ot == Executrix.OUTPUT_TYPE.FILE) {
-<a class="jxr_linenumber" name="L186" href="#L186">186</a>                 fos.write(<span class="jxr_string">" &gt; ${2}"</span>.getBytes());
+<a class="jxr_linenumber" name="L186" href="#L186">186</a>                 fos.write(<span class="jxr_string">" &gt; ${2}"</span>.getBytes(UTF_8));
 <a class="jxr_linenumber" name="L187" href="#L187">187</a>             }
 <a class="jxr_linenumber" name="L188" href="#L188">188</a>             fos.write('\n');
 <a class="jxr_linenumber" name="L189" href="#L189">189</a>             scriptFile.toFile().setExecutable(<strong class="jxr_keyword">true</strong>); <em class="jxr_comment">// jdk 1.6+ only</em>

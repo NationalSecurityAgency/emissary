@@ -1,0 +1,532 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MagicNumber.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Emissary</a> &gt; <a href="index.source.html" class="el_package">emissary.util.magic</a> &gt; <span class="el_source">MagicNumber.java</span></div><h1>MagicNumber.java</h1><pre class="source lang-java linenums">package emissary.util.magic;
+
+import jakarta.annotation.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Objects;
+import java.util.Queue;
+
+/**
+ * Represents a single matching rule from a file-type configuration file (magic file), along with any sub-rules
+ * (continuations) that follow it.
+ *
+ * &lt;ul&gt;
+ * &lt;li&gt;Column A: How deep the rule is nested and where in the file to look (e.g., {@code &gt;&amp;4})&lt;/li&gt;
+ * &lt;li&gt;Column B: The data type to read, optionally with a bit mask (e.g., {@code belong&amp;0xff000000})&lt;/li&gt;
+ * &lt;li&gt;Column C: The comparison check and expected value (e.g., {@code &gt;0xCAFEBABE})&lt;/li&gt;
+ * &lt;li&gt;Column D: The text description to output, which can include dynamic value placeholders like {@code %d}&lt;/li&gt;
+ * &lt;/ul&gt;
+ */
+public class MagicNumber {
+
+<span class="fc" id="L29">    private static final Logger log = LoggerFactory.getLogger(MagicNumber.class);</span>
+
+    /** The default text encoding (charset) used when reading config files and checking data. */
+<span class="fc" id="L32">    public static final Charset DEFAULT_CHARSET = StandardCharsets.ISO_8859_1;</span>
+
+    /** @deprecated use {@code MagicDataType.BYTE.getKey()} */
+    @Deprecated
+<span class="fc" id="L36">    public static final String TYPE_KEY_BYTE = MagicDataType.BYTE.getKey();</span>
+    /** @deprecated use {@code MagicDataType.SHORT.getKey()} */
+    @Deprecated
+<span class="fc" id="L39">    public static final String TYPE_KEY_SHORT = MagicDataType.SHORT.getKey();</span>
+    /** @deprecated use {@code MagicDataType.LONG.getKey()} */
+    @Deprecated
+<span class="fc" id="L42">    public static final String TYPE_KEY_LONG = MagicDataType.LONG.getKey();</span>
+    /** @deprecated use {@code MagicDataType.STRING.getKey()} */
+    @Deprecated
+<span class="fc" id="L45">    public static final String TYPE_KEY_STRING = MagicDataType.STRING.getKey();</span>
+    /** @deprecated use {@code MagicDataType.DATE.getKey()} */
+    @Deprecated
+<span class="fc" id="L48">    public static final String TYPE_KEY_DATE = MagicDataType.DATE.getKey();</span>
+    /** @deprecated use {@code MagicDataType.BESHORT.getKey()} */
+    @Deprecated
+<span class="fc" id="L51">    public static final String TYPE_KEY_BESHORT = MagicDataType.BESHORT.getKey();</span>
+    /** @deprecated use {@code MagicDataType.BELONG.getKey()} */
+    @Deprecated
+<span class="fc" id="L54">    public static final String TYPE_KEY_BELONG = MagicDataType.BELONG.getKey();</span>
+    /** @deprecated use {@code MagicDataType.BEDATE.getKey()} */
+    @Deprecated
+<span class="fc" id="L57">    public static final String TYPE_KEY_BEDATE = MagicDataType.BEDATE.getKey();</span>
+    /** @deprecated use {@code MagicDataType.LESHORT.getKey()} */
+    @Deprecated
+<span class="fc" id="L60">    public static final String TYPE_KEY_LESHORT = MagicDataType.LESHORT.getKey();</span>
+    /** @deprecated use {@code MagicDataType.LELONG.getKey()} */
+    @Deprecated
+<span class="fc" id="L63">    public static final String TYPE_KEY_LELONG = MagicDataType.LELONG.getKey();</span>
+    /** @deprecated use {@code MagicDataType.LEDATE.getKey()} */
+    @Deprecated
+<span class="fc" id="L66">    public static final String TYPE_KEY_LEDATE = MagicDataType.LEDATE.getKey();</span>
+
+    /** @deprecated use {@link MagicDataType#fromLegacyId(int)} */
+    @Deprecated
+    public static final int TYPE_UNKNOWN = -1;
+    /** @deprecated use {@link MagicDataType#BYTE} */
+    @Deprecated
+<span class="fc" id="L73">    public static final int TYPE_BYTE = MagicDataType.BYTE.getLegacyId();</span>
+    /** @deprecated use {@link MagicDataType#SHORT} */
+    @Deprecated
+<span class="fc" id="L76">    public static final int TYPE_SHORT = MagicDataType.SHORT.getLegacyId();</span>
+    /** @deprecated use {@link MagicDataType#LONG} */
+    @Deprecated
+<span class="fc" id="L79">    public static final int TYPE_LONG = MagicDataType.LONG.getLegacyId();</span>
+    /** @deprecated use {@link MagicDataType#STRING} */
+    @Deprecated
+<span class="fc" id="L82">    public static final int TYPE_STRING = MagicDataType.STRING.getLegacyId();</span>
+    /** @deprecated use {@link MagicDataType#DATE} */
+    @Deprecated
+<span class="fc" id="L85">    public static final int TYPE_DATE = MagicDataType.DATE.getLegacyId();</span>
+    /** @deprecated use {@link MagicDataType#BESHORT} */
+    @Deprecated
+<span class="fc" id="L88">    public static final int TYPE_BESHORT = MagicDataType.BESHORT.getLegacyId();</span>
+    /** @deprecated use {@link MagicDataType#BELONG} */
+    @Deprecated
+<span class="fc" id="L91">    public static final int TYPE_BELONG = MagicDataType.BELONG.getLegacyId();</span>
+    /** @deprecated use {@link MagicDataType#BEDATE} */
+    @Deprecated
+<span class="fc" id="L94">    public static final int TYPE_BEDATE = MagicDataType.BEDATE.getLegacyId();</span>
+    /** @deprecated use {@link MagicDataType#LESHORT} */
+    @Deprecated
+<span class="fc" id="L97">    public static final int TYPE_LESHORT = MagicDataType.LESHORT.getLegacyId();</span>
+    /** @deprecated use {@link MagicDataType#LELONG} */
+    @Deprecated
+<span class="fc" id="L100">    public static final int TYPE_LELONG = MagicDataType.LELONG.getLegacyId();</span>
+    /** @deprecated use {@link MagicDataType#LEDATE} */
+    @Deprecated
+<span class="fc" id="L103">    public static final int TYPE_LEDATE = MagicDataType.LEDATE.getLegacyId();</span>
+
+    /** @deprecated use a plain string literal */
+    @Deprecated
+    public static final String EMPTYSTRING = &quot;&quot;;
+
+    /** Unary Operator: Equals */
+    public static final char MAGICOPERATOR_AND = '=';
+    /** Unary Operator: Greater than */
+    public static final char MAGICOPERATOR_GTHAN = '&gt;';
+    /** Unary Operator: Less than */
+    public static final char MAGICOPERATOR_LTHAN = '&lt;';
+    /** Unary Operator: At least one bit matches */
+    public static final char MAGICOPERATOR_OR = 'x';
+    /** Unary Operator: All bits match */
+    public static final char MAGICOPERATOR_BWAND = '&amp;';
+    /** Unary Operator: None or some bits match */
+    public static final char MAGICOPERATOR_BWNOT = '^';
+    /** Unary Operator: Default Operator (AND) */
+    public static final char MAGICOPERATOR_NOT = '!';
+    /** Unary Operator: Greater than or equal to */
+    public static final char MAGICOPERATOR_EQUAL_GTHAN = ']';
+    /** Unary operator: Less than or equal to */
+    public static final char MAGICOPERATOR_EQUAL_LTHAN = '[';
+    /** Default Unary Operator - and */
+    public static final char MAGICOPERATOR_DEFAULT = MAGICOPERATOR_AND;
+
+
+    // Column A Properties
+    private final int depth;
+    private final int offset;
+    private final char offsetUnary;
+
+    // Column B Properties
+    private final MagicDataType dataType;
+    private final int dataTypeLength;
+    @Nullable
+    private final byte[] mask;
+
+    // Column C Properties
+    private final char unaryOperator;
+    @Nullable
+    private final byte[] value;
+    private final boolean substitute;
+
+    // Column D Properties
+    @Nullable
+    private final String description;
+
+<span class="fc" id="L152">    private final List&lt;List&lt;MagicNumber&gt;&gt; dependencyLayers = new ArrayList&lt;&gt;();</span>
+
+    /**
+     * Creates a fully specified rule. Intended to be called exclusively by the factory while parsing config files.
+     *
+     * @param depth how deeply nested this rule is (from column A)
+     * @param offset where to look in the file bytes (from column A)
+     * @param offsetUnary the relative offset symbol, or 0 if none
+     * @param dataType the data type being checked (from column B)
+     * @param dataTypeLength how many bytes this rule tests
+     * @param mask optional bit mask applied before testing
+     * @param unaryOperator the comparison sign (from column C)
+     * @param value the expected value to check against (from column C)
+     * @param substitute true if column C uses the wildcard 'x' to match anything and insert live values into the
+     *        description
+     * @param description the description text (from column D)
+     */
+    MagicNumber(int depth, int offset, char offsetUnary, MagicDataType dataType, int dataTypeLength, @Nullable byte[] mask,
+<span class="fc" id="L170">            char unaryOperator, @Nullable byte[] value, boolean substitute, @Nullable String description) {</span>
+<span class="fc" id="L171">        this.depth = depth;</span>
+<span class="fc" id="L172">        this.offset = offset;</span>
+<span class="fc" id="L173">        this.offsetUnary = offsetUnary;</span>
+<span class="fc" id="L174">        this.dataType = dataType;</span>
+<span class="fc" id="L175">        this.dataTypeLength = dataTypeLength;</span>
+<span class="fc" id="L176">        this.mask = mask;</span>
+<span class="fc" id="L177">        this.unaryOperator = unaryOperator;</span>
+<span class="fc" id="L178">        this.value = value;</span>
+<span class="fc" id="L179">        this.substitute = substitute;</span>
+<span class="fc" id="L180">        this.description = description;</span>
+<span class="fc" id="L181">    }</span>
+
+    public boolean isSubstitute() {
+<span class="fc" id="L184">        return substitute;</span>
+    }
+
+    /**
+     * Recreates the full config text for this rule plus all of its matching sub-rules
+     *
+     * @return the text representation of this rule and its children
+     */
+    public String toStringAll() {
+<span class="nc" id="L193">        StringBuilder sb = new StringBuilder(Objects.toString(description));</span>
+<span class="nc bnc" id="L194" title="All 2 branches missed.">        for (List&lt;MagicNumber&gt; layer : dependencyLayers) {</span>
+<span class="nc bnc" id="L195" title="All 2 branches missed.">            for (MagicNumber dependentItem : layer) {</span>
+<span class="nc" id="L196">                sb.append('\n');</span>
+<span class="nc" id="L197">                sb.append(dependentItem.toString());</span>
+<span class="nc" id="L198">            }</span>
+<span class="nc" id="L199">        }</span>
+<span class="nc" id="L200">        return sb.toString();</span>
+    }
+
+    /**
+     * Tests the input data against this rule. If it matches, returns the description combined with any matching sub-rules.
+     *
+     * @param data the raw file bytes to check
+     * @return the combined description text, or null if the rule doesn't match
+     */
+    @Nullable
+    public String describe(byte[] data) {
+<span class="fc" id="L211">        String desc = describeSelf(data);</span>
+<span class="fc bfc" id="L212" title="All 2 branches covered.">        if (desc == null) {</span>
+<span class="fc" id="L213">            return null;</span>
+        }
+<span class="fc" id="L215">        StringBuilder sb = new StringBuilder(desc);</span>
+<span class="fc" id="L216">        return escapeBackspace(describeDependents(data, sb, 0));</span>
+    }
+
+    /**
+     * Processes backspace characters (\b) in the description text, deleting the previous character for each one found.
+     */
+    private static String escapeBackspace(String desc) {
+<span class="fc" id="L223">        StringBuilder s = new StringBuilder();</span>
+<span class="fc bfc" id="L224" title="All 2 branches covered.">        for (int i = 0; i &lt; desc.length(); i++) {</span>
+<span class="pc bpc" id="L225" title="2 of 6 branches missed.">            if (desc.charAt(i) == '\\' &amp;&amp; (i + 1) &lt; desc.length() &amp;&amp; desc.charAt(i + 1) == 'b') {</span>
+<span class="pc bpc" id="L226" title="1 of 2 branches missed.">                if (s.length() &gt; 0) {</span>
+<span class="fc" id="L227">                    s.setLength(s.length() - 1);</span>
+                }
+<span class="fc" id="L229">                i++;</span>
+<span class="fc" id="L230">                continue;</span>
+            }
+<span class="fc" id="L232">            s.append(desc.charAt(i));</span>
+        }
+<span class="fc" id="L234">        return s.toString();</span>
+    }
+
+    /**
+     * Tests this rule on its own, without checking sub-rules.
+     *
+     * @param data the raw file bytes
+     * @return the formatted description, or null if it doesn't match
+     */
+    @Nullable
+    private String describeSelf(byte[] data) {
+<span class="fc bfc" id="L245" title="All 2 branches covered.">        if (!test(data)) {</span>
+<span class="fc" id="L246">            return null;</span>
+        }
+<span class="fc" id="L248">        return format(description, data);</span>
+    }
+
+    /**
+     * Fills in dynamic placeholders (like %d or %s) in the description text using values pulled straight from the file
+     * bytes.
+     */
+    private String format(@Nullable String desc, byte[] data) {
+
+<span class="pc bpc" id="L257" title="1 of 4 branches missed.">        if (!substitute || desc == null) {</span>
+<span class="fc" id="L258">            return desc;</span>
+        }
+<span class="fc" id="L260">        Queue&lt;Character&gt; chars = new ArrayDeque&lt;&gt;(desc.length());</span>
+<span class="fc bfc" id="L261" title="All 2 branches covered.">        for (int i = 0; i &lt; desc.length(); i++) {</span>
+<span class="fc" id="L262">            chars.add(desc.charAt(i));</span>
+        }
+<span class="fc" id="L264">        StringBuilder sb = new StringBuilder();</span>
+
+<span class="fc bfc" id="L266" title="All 2 branches covered.">        while (!chars.isEmpty()) {</span>
+<span class="fc" id="L267">            Character next = chars.poll();</span>
+<span class="fc bfc" id="L268" title="All 4 branches covered.">            if (!chars.isEmpty() &amp;&amp; next == '%') {</span>
+<span class="fc" id="L269">                char subType = chars.poll();</span>
+<span class="fc bfc" id="L270" title="All 2 branches covered.">                if (dataType == MagicDataType.STRING) {</span>
+<span class="pc bpc" id="L271" title="2 of 4 branches missed.">                    if (subType == 'd' || subType == 'l') {</span>
+<span class="nc" id="L272">                        byte[] subData = extractElement(data, offset, dataTypeLength);</span>
+<span class="nc bnc" id="L273" title="All 2 branches missed.">                        if (subData != null) {</span>
+<span class="nc" id="L274">                            sb.append(MagicMath.byteArrayToString(subData, 10));</span>
+                        }
+<span class="pc bpc" id="L276" title="1 of 2 branches missed.">                    } else if (offset &lt; data.length) {</span>
+<span class="fc" id="L277">                        String sub = new String(Objects.requireNonNull(extractElement(data, offset, 1)), DEFAULT_CHARSET);</span>
+<span class="fc" id="L278">                        sb.append(sub);</span>
+<span class="fc" id="L279">                    }</span>
+<span class="pc bpc" id="L280" title="1 of 4 branches missed.">                } else if (subType == 'c' || subType == 's') {</span>
+
+<span class="fc" id="L282">                    byte[] subData = extractElement(data, offset, dataTypeLength);</span>
+<span class="pc bpc" id="L283" title="1 of 2 branches missed.">                    if (subData != null) {</span>
+<span class="fc" id="L284">                        String sub = new String(subData, DEFAULT_CHARSET);</span>
+<span class="fc" id="L285">                        sb.append(sub);</span>
+                    }
+
+<span class="fc" id="L288">                } else {</span>
+
+<span class="fc" id="L290">                    byte[] subData = extractElement(data, offset, dataTypeLength);</span>
+<span class="pc bpc" id="L291" title="1 of 2 branches missed.">                    if (subData != null) {</span>
+<span class="fc bfc" id="L292" title="All 2 branches covered.">                        if (!dataType.isBigEndian()) {</span>
+<span class="fc" id="L293">                            reverseBytes(subData);</span>
+                        }
+<span class="fc" id="L295">                        String sub = MagicMath.byteArrayToString(subData, 10);</span>
+<span class="fc" id="L296">                        sb.append(sub);</span>
+                    }
+                }
+
+<span class="pc bpc" id="L300" title="2 of 6 branches missed.">                if (subType == 'l' &amp;&amp; !chars.isEmpty() &amp;&amp; chars.peek() == 'd') {</span>
+<span class="fc" id="L301">                    chars.poll();</span>
+                }
+                continue;
+            }
+<span class="fc" id="L305">            sb.append(next);</span>
+<span class="fc" id="L306">        }</span>
+<span class="fc" id="L307">        return sb.toString();</span>
+    }
+
+    private static void reverseBytes(byte[] bytes) {
+<span class="fc bfc" id="L311" title="All 2 branches covered.">        for (int left = 0, right = bytes.length - 1; left &lt; right; left++, right--) {</span>
+<span class="fc" id="L312">            byte value = bytes[left];</span>
+<span class="fc" id="L313">            bytes[left] = bytes[right];</span>
+<span class="fc" id="L314">            bytes[right] = value;</span>
+        }
+<span class="fc" id="L316">    }</span>
+
+    /**
+     * Checks sub-rule layers one level at a time, continuing down the chain as long as at least one rule in the current
+     * layer matches.
+     */
+    private String describeDependents(byte[] data, StringBuilder sb, int layer) {
+<span class="fc" id="L323">        log.debug(&quot;DESCRIBING DEPENDENTS at layer {}&quot;, layer);</span>
+<span class="fc bfc" id="L324" title="All 2 branches covered.">        if (layer &gt;= dependencyLayers.size()) {</span>
+<span class="fc" id="L325">            log.debug(&quot;Not enough dependents for layer {}&quot;, layer);</span>
+<span class="fc" id="L326">            return sb.toString();</span>
+        }
+
+<span class="fc" id="L329">        boolean shouldContinue = false;</span>
+<span class="fc" id="L330">        List&lt;MagicNumber&gt; dependentItems = dependencyLayers.get(layer);</span>
+<span class="fc" id="L331">        log.debug(&quot;Found {} items at layer {}&quot;, dependentItems.size(), layer);</span>
+<span class="fc bfc" id="L332" title="All 2 branches covered.">        for (MagicNumber dependentItem : dependentItems) {</span>
+<span class="fc" id="L333">            String s = dependentItem.describeSelf(data);</span>
+
+<span class="fc bfc" id="L335" title="All 2 branches covered.">            if (s != null) {</span>
+<span class="fc bfc" id="L336" title="All 2 branches covered.">                if (sb.length() &gt; 0) {</span>
+<span class="fc" id="L337">                    sb.append(' ');</span>
+                }
+<span class="fc" id="L339">                sb.append(s);</span>
+<span class="fc" id="L340">                shouldContinue = true;</span>
+            }
+<span class="fc" id="L342">        }</span>
+
+<span class="fc bfc" id="L344" title="All 2 branches covered.">        if (!shouldContinue) {</span>
+<span class="fc" id="L345">            return sb.toString();</span>
+        }
+<span class="fc" id="L347">        return describeDependents(data, sb, layer + 1);</span>
+    }
+
+    /**
+     * Checks if the file bytes match what this rule expects at the specified offset.
+     *
+     * @param data the raw file bytes
+     * @return true if the bytes match the rule's criteria
+     */
+    public boolean test(byte[] data) {
+<span class="fc" id="L357">        byte[] subject = extractElement(data, offset, dataTypeLength);</span>
+<span class="fc bfc" id="L358" title="All 4 branches covered.">        return subject != null &amp;&amp; matches(subject);</span>
+    }
+
+    private boolean matches(byte[] subject) {
+<span class="fc bfc" id="L362" title="All 2 branches covered.">        if (substitute) {</span>
+<span class="fc" id="L363">            return true;</span>
+        }
+
+<span class="fc" id="L366">        applyMask(subject);</span>
+
+<span class="fc bfc" id="L368" title="All 2 branches covered.">        if (dataType == MagicDataType.STRING) {</span>
+<span class="fc" id="L369">            return Arrays.equals(subject, value);</span>
+        }
+
+<span class="pc bpc" id="L372" title="2 of 4 branches missed.">        if (value == null || subject.length != value.length) {</span>
+<span class="nc" id="L373">            return false;</span>
+        }
+
+<span class="fc" id="L376">        log.debug(&quot;Unary Operator: {}&quot;, unaryOperator);</span>
+<span class="fc" id="L377">        return MatchOperator.forSymbol(unaryOperator).matches(subject, value, dataType.isBigEndian());</span>
+    }
+
+    private void applyMask(byte[] subject) {
+<span class="pc bpc" id="L381" title="1 of 4 branches missed.">        if (mask != null &amp;&amp; mask.length == subject.length) {</span>
+<span class="fc bfc" id="L382" title="All 2 branches covered.">            for (int i = 0; i &lt; subject.length; i++) {</span>
+<span class="fc" id="L383">                subject[i] &amp;= mask[i];</span>
+            }
+        }
+<span class="fc" id="L386">    }</span>
+
+    /**
+     * Grabs a chunk of bytes from the input data starting at the given offset. Returns null if there aren't enough bytes
+     * available.
+     */
+    @Nullable
+    private static byte[] extractElement(@Nullable byte[] data, int offset, int length) {
+<span class="pc bpc" id="L394" title="1 of 2 branches missed.">        if (data == null) {</span>
+<span class="nc" id="L395">            return null;</span>
+        }
+<span class="pc bpc" id="L397" title="1 of 4 branches missed.">        if (offset &lt; 0 || data.length &lt; (offset + length)) {</span>
+<span class="fc" id="L398">            return null;</span>
+        }
+<span class="fc" id="L400">        byte[] subject = new byte[length];</span>
+<span class="fc" id="L401">        System.arraycopy(data, offset, subject, 0, subject.length);</span>
+<span class="fc" id="L402">        return subject;</span>
+    }
+
+    /**
+     * Adds a group of sub-rules that should be checked if this rule succeeds.
+     *
+     * @param dependencyLayer an array of child rules for the next depth level
+     */
+    @SuppressWarnings(&quot;AvoidObjectArrays&quot;)
+    public void addDependencyLayer(MagicNumber[] dependencyLayer) {
+<span class="fc" id="L412">        this.dependencyLayers.add(Arrays.asList(dependencyLayer));</span>
+<span class="fc" id="L413">    }</span>
+
+    /**
+     * Recreates the original config file line for this rule
+     *
+     * @return the config line string
+     */
+    @Override
+    public String toString() {
+<span class="fc" id="L422">        StringBuilder sb = new StringBuilder();</span>
+<span class="fc" id="L423">        sb.append(&quot;&gt;&quot;.repeat(Math.max(0, depth)));</span>
+<span class="pc bpc" id="L424" title="1 of 2 branches missed.">        if (offsetUnary &gt; 0) {</span>
+<span class="nc" id="L425">            sb.append(offsetUnary);</span>
+        }
+
+<span class="pc bpc" id="L428" title="1 of 2 branches missed.">        if (offset == 0) {</span>
+<span class="fc" id="L429">            sb.append(&quot;0&quot;);</span>
+        } else {
+<span class="nc" id="L431">            sb.append(MagicMath.HEX_PREFIX);</span>
+<span class="nc" id="L432">            sb.append(Integer.toHexString(offset));</span>
+        }
+
+<span class="fc" id="L435">        sb.append('\t');</span>
+<span class="fc" id="L436">        sb.append(dataType.getKey());</span>
+<span class="pc bpc" id="L437" title="3 of 4 branches missed.">        if (mask != null &amp;&amp; mask.length &gt; 0) {</span>
+<span class="nc" id="L438">            sb.append('&amp;');</span>
+<span class="nc" id="L439">            sb.append(MagicMath.byteArrayToHexString(mask));</span>
+        }
+
+<span class="fc" id="L442">        sb.append('\t');</span>
+<span class="pc bpc" id="L443" title="1 of 2 branches missed.">        if (unaryOperator == MAGICOPERATOR_EQUAL_LTHAN) {</span>
+<span class="nc" id="L444">            sb.append(&quot;&lt;=&quot;);</span>
+<span class="pc bpc" id="L445" title="1 of 2 branches missed.">        } else if (unaryOperator == MAGICOPERATOR_EQUAL_GTHAN) {</span>
+<span class="nc" id="L446">            sb.append(&quot;&gt;=&quot;);</span>
+        } else {
+<span class="fc" id="L448">            sb.append(unaryOperator);</span>
+        }
+
+<span class="pc bpc" id="L451" title="1 of 4 branches missed.">        if (dataType == MagicDataType.STRING &amp;&amp; value != null) {</span>
+<span class="fc" id="L452">            sb.append(new String(value, DEFAULT_CHARSET));</span>
+        } else {
+<span class="fc" id="L454">            sb.append(MagicMath.byteArrayToHexString(value));</span>
+        }
+
+<span class="fc" id="L457">        sb.append('\t');</span>
+<span class="fc" id="L458">        sb.append(description);</span>
+<span class="fc" id="L459">        return sb.toString();</span>
+    }
+
+    /**
+     * Handles the comparison logic (like equals, greater than, less than) used in rules.
+     */
+<span class="fc" id="L465">    private enum MatchOperator {</span>
+
+<span class="fc" id="L467">        EQUALS, NOT_EQUALS, ANY_BITS_SET, GREATER_THAN, LESS_THAN, GREATER_OR_EQUAL, LESS_OR_EQUAL;</span>
+
+        static MatchOperator forSymbol(char symbol) {
+<span class="pc bpc" id="L470" title="2 of 8 branches missed.">            return switch (symbol) {</span>
+<span class="fc" id="L471">                case MAGICOPERATOR_AND, MAGICOPERATOR_BWAND -&gt; EQUALS;</span>
+<span class="nc" id="L472">                case MAGICOPERATOR_NOT, MAGICOPERATOR_BWNOT -&gt; NOT_EQUALS;</span>
+<span class="fc" id="L473">                case MAGICOPERATOR_OR -&gt; ANY_BITS_SET;</span>
+<span class="fc" id="L474">                case MAGICOPERATOR_GTHAN -&gt; GREATER_THAN;</span>
+<span class="fc" id="L475">                case MAGICOPERATOR_LTHAN -&gt; LESS_THAN;</span>
+<span class="fc" id="L476">                case MAGICOPERATOR_EQUAL_GTHAN -&gt; GREATER_OR_EQUAL;</span>
+<span class="fc" id="L477">                case MAGICOPERATOR_EQUAL_LTHAN -&gt; LESS_OR_EQUAL;</span>
+<span class="nc" id="L478">                default -&gt; throw new IllegalStateException(</span>
+                        &quot;This MagicNumber instance is configured incorrectly. The unary operator is set to an unknown or unconfigured value.&quot;);
+            };
+        }
+
+        boolean matches(byte[] subject, byte[] value, boolean mostSignificantByteFirst) {
+<span class="pc bpc" id="L484" title="1 of 4 branches missed.">            return switch (this) {</span>
+<span class="fc" id="L485">                case EQUALS -&gt; Arrays.equals(subject, value);</span>
+<span class="nc bnc" id="L486" title="All 2 branches missed.">                case NOT_EQUALS -&gt; !Arrays.equals(subject, value);</span>
+                case ANY_BITS_SET -&gt; {
+<span class="fc" id="L488">                    boolean anyBitsSet = false;</span>
+<span class="fc bfc" id="L489" title="All 2 branches covered.">                    for (int i = 0; i &lt; subject.length; i++) {</span>
+<span class="fc bfc" id="L490" title="All 2 branches covered.">                        if ((subject[i] &amp; value[i]) != 0) {</span>
+<span class="fc" id="L491">                            anyBitsSet = true;</span>
+<span class="fc" id="L492">                            break;</span>
+                        }
+                    }
+<span class="fc" id="L495">                    yield anyBitsSet;</span>
+                }
+                default -&gt; {
+<span class="fc" id="L498">                    int cmp = compare(subject, value, mostSignificantByteFirst);</span>
+<span class="pc bpc" id="L499" title="1 of 5 branches missed.">                    yield switch (this) {</span>
+<span class="fc bfc" id="L500" title="All 2 branches covered.">                        case GREATER_THAN -&gt; cmp &gt; 0;</span>
+<span class="fc bfc" id="L501" title="All 2 branches covered.">                        case GREATER_OR_EQUAL -&gt; cmp &gt;= 0;</span>
+<span class="fc bfc" id="L502" title="All 2 branches covered.">                        case LESS_THAN -&gt; cmp &lt; 0;</span>
+<span class="fc bfc" id="L503" title="All 2 branches covered.">                        case LESS_OR_EQUAL -&gt; cmp &lt;= 0;</span>
+<span class="nc" id="L504">                        default -&gt; throw new IllegalStateException(&quot;No comparison semantics for &quot; + name());</span>
+                    };
+                }
+            };
+        }
+
+        private static int compare(byte[] left, byte[] right, boolean mostSignificantByteFirst) {
+<span class="fc bfc" id="L511" title="All 2 branches covered.">            if (mostSignificantByteFirst) {</span>
+<span class="fc bfc" id="L512" title="All 2 branches covered.">                for (int i = 0; i &lt; left.length; i++) {</span>
+<span class="fc" id="L513">                    int l = left[i] &amp; 0xFF;</span>
+<span class="fc" id="L514">                    int r = right[i] &amp; 0xFF;</span>
+<span class="fc bfc" id="L515" title="All 2 branches covered.">                    if (l != r) {</span>
+<span class="fc" id="L516">                        return Integer.compare(l, r);</span>
+                    }
+                }
+            } else {
+<span class="fc bfc" id="L520" title="All 2 branches covered.">                for (int i = left.length - 1; i &gt;= 0; i--) {</span>
+<span class="fc" id="L521">                    int l = left[i] &amp; 0xFF;</span>
+<span class="fc" id="L522">                    int r = right[i] &amp; 0xFF;</span>
+<span class="fc bfc" id="L523" title="All 2 branches covered.">                    if (l != r) {</span>
+<span class="fc" id="L524">                        return Integer.compare(l, r);</span>
+                    }
+                }
+            }
+<span class="fc" id="L528">            return 0;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

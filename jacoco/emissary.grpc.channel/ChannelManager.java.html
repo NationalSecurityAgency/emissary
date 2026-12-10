@@ -1,0 +1,209 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ChannelManager.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Emissary</a> &gt; <a href="index.source.html" class="el_package">emissary.grpc.channel</a> &gt; <span class="el_source">ChannelManager.java</span></div><h1>ChannelManager.java</h1><pre class="source lang-java linenums">package emissary.grpc.channel;
+
+import emissary.config.Configurator;
+
+import io.grpc.Grpc;
+import io.grpc.InsecureChannelCredentials;
+import io.grpc.ManagedChannel;
+import org.apache.commons.lang3.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.Locale;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * Abstract base class for managing gRPC {@link io.grpc.ManagedChannel} connections.
+ * &lt;p&gt;
+ * Configuration Keys:
+ * &lt;ul&gt;
+ * &lt;li&gt;{@code GRPC_KEEP_ALIVE_MILLIS} - Time to wait before sending a ping on idle, default={@code 60000L}&lt;/li&gt;
+ * &lt;li&gt;{@code GRPC_KEEP_ALIVE_TIMEOUT_MILLIS} - Timeout for receiving ping ACKs, default={@code 30000L}&lt;/li&gt;
+ * &lt;li&gt;{@code GRPC_KEEP_ALIVE_WITHOUT_CALLS} - Send pings even when no RPCs are active if {@code true},
+ * default={@code false}&lt;/li&gt;
+ * &lt;li&gt;{@code GRPC_LOAD_BALANCING_POLICY} - gRPC load balancing policy, default={@code &quot;round_robin&quot;}&lt;/li&gt;
+ * &lt;li&gt;{@code GRPC_MAX_INBOUND_MESSAGE_BYTE_SIZE} - Max inbound gRPC message size, default={@code 4194304}&lt;/li&gt;
+ * &lt;li&gt;{@code GRPC_MAX_INBOUND_METADATA_BYTE_SIZE} - Max inbound gRPC metadata size, default={@code 8192}&lt;/li&gt;
+ * &lt;/ul&gt;
+ */
+public abstract class ChannelManager implements AutoCloseable {
+    public static final String GRPC_CHANNEL_PREFIX = &quot;GRPC_&quot;;
+    public static final String KEEP_ALIVE_MILLIS = GRPC_CHANNEL_PREFIX + &quot;KEEP_ALIVE_MILLIS&quot;;
+    public static final String KEEP_ALIVE_TIMEOUT_MILLIS = GRPC_CHANNEL_PREFIX + &quot;KEEP_ALIVE_TIMEOUT_MILLIS&quot;;
+    public static final String KEEP_ALIVE_WITHOUT_CALLS = GRPC_CHANNEL_PREFIX + &quot;KEEP_ALIVE_WITHOUT_CALLS&quot;;
+    public static final String LOAD_BALANCING_POLICY = GRPC_CHANNEL_PREFIX + &quot;LOAD_BALANCING_POLICY&quot;;
+    public static final String MAX_INBOUND_MESSAGE_BYTE_SIZE = GRPC_CHANNEL_PREFIX + &quot;MAX_INBOUND_MESSAGE_BYTE_SIZE&quot;;
+    public static final String MAX_INBOUND_METADATA_BYTE_SIZE = GRPC_CHANNEL_PREFIX + &quot;MAX_INBOUND_METADATA_BYTE_SIZE&quot;;
+
+    protected static final int MAX_PORT_NUMBER = 0xFFFF;
+
+    protected final Logger logger;
+
+    protected final String host;
+    protected final int port;
+    protected final String target;
+    protected final long keepAliveMillis;
+    protected final long keepAliveTimeoutMillis;
+    protected final boolean keepAliveWithoutCalls;
+    protected final int maxInboundMessageByteSize;
+    protected final int maxInboundMetadataByteSize;
+    protected final String loadBalancingPolicy;
+
+    /**
+     * Constructs a new gRPC connection manager using the provided host, port, and configuration. Initializes gRPC channel
+     * properties from the given configuration source.
+     *
+     * @param host gRPC service hostname or DNS target
+     * @param port gRPC service port
+     * @param configG configuration provider for channel parameters
+     * @see ChannelManager
+     * @see &lt;a href=&quot;https://docs.microsoft.com/en-us/aspnet/core/grpc/performance?view=aspnetcore-5.0&quot;&gt;Source&lt;/a&gt; for
+     *      default gRPC configurations.
+     */
+<span class="fc" id="L63">    protected ChannelManager(String host, int port, Configurator configG) {</span>
+<span class="fc" id="L64">        this.logger = LoggerFactory.getLogger(this.getClass().getName());</span>
+
+<span class="fc" id="L66">        this.host = host;</span>
+<span class="fc" id="L67">        this.port = port;</span>
+<span class="fc" id="L68">        this.target = createTarget();</span>
+
+        // How often (in milliseconds) to send pings when the connection is idle
+<span class="fc" id="L71">        this.keepAliveMillis = configG.findLongEntry(KEEP_ALIVE_MILLIS, 60000L);</span>
+
+        // Time to wait (in milliseconds) for a ping ACK before closing the connection
+<span class="fc" id="L74">        this.keepAliveTimeoutMillis = configG.findLongEntry(KEEP_ALIVE_TIMEOUT_MILLIS, 30000L);</span>
+
+        // Whether to send pings when no RPCs are active
+        // Note: Seme gRPC services have this set to false and will be noisy if not adjusted
+<span class="fc" id="L78">        this.keepAliveWithoutCalls = configG.findBooleanEntry(KEEP_ALIVE_WITHOUT_CALLS, false);</span>
+
+        // Specifies how the client chooses between multiple backend addresses
+        // e.g. &quot;pick_first&quot; uses the first address only, &quot;round_robin&quot; cycles through all of them for client-side balancing
+<span class="fc" id="L82">        this.loadBalancingPolicy = configG.findObjectEntry(</span>
+<span class="fc" id="L83">                LOAD_BALANCING_POLICY, LoadBalancingPolicy::valueOf, LoadBalancingPolicy.ROUND_ROBIN).toString();</span>
+
+        // Max size (in bytes) for incoming messages and message metadata from the server
+<span class="fc" id="L86">        this.maxInboundMessageByteSize = configG.findIntEntry(MAX_INBOUND_MESSAGE_BYTE_SIZE, 4 &lt;&lt; 20); // 4 MiB</span>
+<span class="fc" id="L87">        this.maxInboundMetadataByteSize = configG.findIntEntry(MAX_INBOUND_METADATA_BYTE_SIZE, 8 &lt;&lt; 10); // 8 KiB</span>
+<span class="fc" id="L88">    }</span>
+
+    private String createTarget() {
+<span class="fc bfc" id="L91" title="All 2 branches covered.">        if (StringUtils.isEmpty(host)) {</span>
+<span class="fc" id="L92">            throw new IllegalArgumentException(&quot;Missing required gRPC host configuration&quot;);</span>
+        }
+<span class="fc bfc" id="L94" title="All 4 branches covered.">        if (port &lt;= 0 || port &gt; MAX_PORT_NUMBER) {</span>
+<span class="fc" id="L95">            throw new IllegalArgumentException(</span>
+<span class="fc" id="L96">                    String.format(Locale.ROOT, &quot;Port \&quot;%d\&quot; is outside valid range [1, %d]&quot;, port, MAX_PORT_NUMBER));</span>
+        }
+<span class="fc" id="L98">        return host + &quot;:&quot; + port;</span>
+    }
+
+    /**
+     * Creates a new {@link ManagedChannel} instance configured with the current factory settings.
+     *
+     * @return a new gRPC channel
+     */
+    protected final ManagedChannel create() {
+<span class="fc" id="L107">        return Grpc.newChannelBuilder(this.target, InsecureChannelCredentials.create())</span>
+<span class="fc" id="L108">                .keepAliveTime(this.keepAliveMillis, TimeUnit.MILLISECONDS)</span>
+<span class="fc" id="L109">                .keepAliveTimeout(this.keepAliveTimeoutMillis, TimeUnit.MILLISECONDS)</span>
+<span class="fc" id="L110">                .keepAliveWithoutCalls(this.keepAliveWithoutCalls)</span>
+<span class="fc" id="L111">                .defaultLoadBalancingPolicy(this.loadBalancingPolicy)</span>
+<span class="fc" id="L112">                .maxInboundMessageSize(this.maxInboundMessageByteSize)</span>
+<span class="fc" id="L113">                .maxInboundMetadataSize(this.maxInboundMetadataByteSize)</span>
+<span class="fc" id="L114">                .build();</span>
+    }
+
+    /**
+     * Acquires a {@link ManagedChannel} from the manager.
+     *
+     * @return a new {@link ManagedChannel} for gRPC connections
+     */
+    public abstract ManagedChannel acquire();
+
+    /**
+     * For use with {@link ChannelManager} implementations that expect channel exclusivity. Tells the manager that a
+     * {@link ManagedChannel} is no longer in use.
+     *
+     * @param channel the channel to release
+     */
+    public abstract void release(ManagedChannel channel);
+
+    /**
+     * Shuts down a {@link ManagedChannel} and frees its resources. Must be called on each channel at the end of its
+     * lifecycle to prevent memory leaks. If left open, channels retain active thread pools, TCP connections, and internal
+     * buffers.
+     *
+     * @param channel the channel to shut down
+     */
+    public abstract void shutdown(ManagedChannel channel);
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public abstract void close();
+
+    /**
+     * Returns the configured host name of the gRPC channel
+     *
+     * @return the host name
+     */
+    public String getHost() {
+<span class="nc" id="L153">        return host;</span>
+    }
+
+    /**
+     * Returns the configured port number of the gRPC channel
+     *
+     * @return the port number
+     */
+    public int getPort() {
+<span class="nc" id="L162">        return port;</span>
+    }
+
+    /**
+     * These policies dictate how gRPC distributes remote procedure calls (RPCs) across available backend subchannels
+     * resolved by the name resolver.
+     */
+<span class="fc" id="L169">    public enum LoadBalancingPolicy {</span>
+        /**
+         * Distributes outgoing RPCs sequentially across all available healthy backend subchannels.
+         * &lt;p&gt;
+         * This policy connects to all addresses returned by the name resolver and cycles through them in a round-robin fashion
+         * for each subsequent call. It is ideal for distributing traffic evenly among multiple replicated microservices.
+         */
+<span class="fc" id="L176">        ROUND_ROBIN(&quot;round_robin&quot;),</span>
+        /**
+         * Attempts to connect to the first resolved backend address and routes all traffic there.
+         * &lt;p&gt;
+         * This is the default gRPC behavior. The channel tries addresses in the order returned by the name resolver. If a
+         * connection succeeds, all RPCs use that subchannel until the connection fails, at which point it tries the next
+         * available address.
+         */
+<span class="fc" id="L184">        PICK_FIRST(&quot;pick_first&quot;);</span>
+
+        private final String policy;
+
+<span class="fc" id="L188">        LoadBalancingPolicy(String policy) {</span>
+<span class="fc" id="L189">            this.policy = policy;</span>
+<span class="fc" id="L190">        }</span>
+
+        @Override
+        public String toString() {
+<span class="fc" id="L194">            return policy;</span>
+        }
+    }
+
+    /**
+     * Exception type for failures with handling the gRPC connection pool, such as failed borrows.
+     */
+    public static class ChannelException extends RuntimeException {
+        private static final long serialVersionUID = 3997386404035396614L;
+
+        public ChannelException(String errorMessage, Throwable err) {
+<span class="fc" id="L205">            super(errorMessage, err);</span>
+<span class="fc" id="L206">        }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>
