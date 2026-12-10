@@ -17,7 +17,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 public interface IBaseDataObject {
 
@@ -383,9 +382,9 @@ public interface IBaseDataObject {
             return null;
         } else if (obj.isEmpty()) {
             return null;
-        } else if ((obj.size() == 1) && (obj.get(0) instanceof String)) {
-            return (String) obj.get(0);
-        } else if ((obj.size() == 1) && (obj.get(0) == null)) {
+        } else if ((obj.size() == 1) && (obj.getFirst() instanceof String s)) {
+            return s;
+        } else if ((obj.size() == 1) && (obj.getFirst() == null)) {
             return null;
         } else {
             final StringBuilder sb = new StringBuilder();
@@ -407,12 +406,12 @@ public interface IBaseDataObject {
      */
     default Collection<String> getParameterAsStrings(final String key) {
         final var obj = getParameter(key);
-        if (CollectionUtils.isEmpty(obj) || ((obj.size() == 1) && (obj.get(0) == null))) {
+        if (CollectionUtils.isEmpty(obj) || ((obj.size() == 1) && (obj.getFirst() == null))) {
             return Collections.emptyList();
-        } else if ((obj.size() == 1) && (obj.get(0) instanceof String)) {
-            return Collections.singletonList((String) obj.get(0));
+        } else if ((obj.size() == 1) && (obj.getFirst() instanceof String s)) {
+            return Collections.singletonList(s);
         } else {
-            return obj.stream().map(String::valueOf).collect(Collectors.toList());
+            return obj.stream().map(String::valueOf).toList();
         }
     }
 
@@ -1019,10 +1018,24 @@ public interface IBaseDataObject {
     void setTransactionId(String transactionId);
 
     /**
-     * Return the top level document or null if there is none for this IBaseDataObject
+     * Returns the top level document (TLD) of this object.
+     * <p>
+     * This is a run-time only state: it is populated either at construction or by the framework during processing. It is
+     * not serialized, and it is null on the top level document itself.
      *
-     * @return The TLD IBaseDataObject
+     * @return The TLD IBaseDataObject, or null if not known or this object *is* the top level document.
      */
     IBaseDataObject getTld();
 
+    /**
+     * Sets the top level document (TLD) of this object and propagates it to existing extracted records. If null, this
+     * object becomes the top level document for its extracted records.
+     * <p>
+     * This is a run-time only state maintained by the framework during processing. The default implementation does nothing.
+     *
+     * @param ignored the top level document this object descends from
+     */
+    default void setTld(@Nullable IBaseDataObject ignored) {
+        /* Default no-op */
+    }
 }

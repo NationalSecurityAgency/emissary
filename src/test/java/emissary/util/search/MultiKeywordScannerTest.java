@@ -2,6 +2,7 @@ package emissary.util.search;
 
 import org.junit.jupiter.api.Test;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -14,10 +15,10 @@ class MultiKeywordScannerTest {
     void testFindAll() {
         MultiKeywordScanner multiKeywordScanner = new MultiKeywordScanner();
         multiKeywordScanner.loadKeywords(defaultKeywords);
-        HitList hits = multiKeywordScanner.findAll(DEFAULT_DATA.getBytes());
+        HitList hits = multiKeywordScanner.findAll(DEFAULT_DATA.getBytes(UTF_8));
         assertEquals(2, hits.size());
-        assertEquals(0, hits.get(0).getId());
-        assertEquals(16, hits.get(0).getOffset());
+        assertEquals(0, hits.getFirst().getId());
+        assertEquals(16, hits.getFirst().getOffset());
         assertEquals(1, hits.get(1).getId());
         assertEquals(41, hits.get(1).getOffset());
 
@@ -29,10 +30,10 @@ class MultiKeywordScannerTest {
     void testFindAllStart() {
         MultiKeywordScanner multiKeywordScanner = new MultiKeywordScanner();
         multiKeywordScanner.loadKeywords(defaultKeywords);
-        HitList hits = multiKeywordScanner.findAll(DEFAULT_DATA.getBytes(), 28);
+        HitList hits = multiKeywordScanner.findAll(DEFAULT_DATA.getBytes(UTF_8), 28);
         assertEquals(1, hits.size());
-        assertEquals(1, hits.get(0).getId());
-        assertEquals(41, hits.get(0).getOffset());
+        assertEquals(1, hits.getFirst().getId());
+        assertEquals(41, hits.getFirst().getOffset());
 
         hits = multiKeywordScanner.findAll(null, 0);
         assertTrue(hits.isEmpty());
@@ -42,10 +43,10 @@ class MultiKeywordScannerTest {
     void testFindAllStartStop() {
         MultiKeywordScanner multiKeywordScanner = new MultiKeywordScanner();
         multiKeywordScanner.loadKeywords(defaultKeywords);
-        HitList hits = multiKeywordScanner.findAll(DEFAULT_DATA.getBytes(), 0, 24);
+        HitList hits = multiKeywordScanner.findAll(DEFAULT_DATA.getBytes(UTF_8), 0, 24);
         assertEquals(1, hits.size());
-        assertEquals(0, hits.get(0).getId());
-        assertEquals(16, hits.get(0).getOffset());
+        assertEquals(0, hits.getFirst().getId());
+        assertEquals(16, hits.getFirst().getOffset());
 
         hits = multiKeywordScanner.findAll(null, 0, 0);
         assertTrue(hits.isEmpty());
@@ -55,15 +56,15 @@ class MultiKeywordScannerTest {
     void testFindNext() {
         MultiKeywordScanner multiKeywordScanner = new MultiKeywordScanner();
         multiKeywordScanner.loadKeywords(defaultKeywords);
-        HitList hits = multiKeywordScanner.findNext(DEFAULT_DATA.getBytes());
+        HitList hits = multiKeywordScanner.findNext(DEFAULT_DATA.getBytes(UTF_8));
         assertEquals(1, hits.size());
-        assertEquals(0, hits.get(0).getId());
-        assertEquals(16, hits.get(0).getOffset());
+        assertEquals(0, hits.getFirst().getId());
+        assertEquals(16, hits.getFirst().getOffset());
 
-        hits = multiKeywordScanner.findNext(DEFAULT_DATA.getBytes());
+        hits = multiKeywordScanner.findNext(DEFAULT_DATA.getBytes(UTF_8));
         assertEquals(1, hits.size());
-        assertEquals(1, hits.get(0).getId());
-        assertEquals(41, hits.get(0).getOffset());
+        assertEquals(1, hits.getFirst().getId());
+        assertEquals(41, hits.getFirst().getOffset());
 
         hits = multiKeywordScanner.findNext(null);
         assertTrue(hits.isEmpty());
@@ -73,10 +74,10 @@ class MultiKeywordScannerTest {
     void testFindNextStart() {
         MultiKeywordScanner multiKeywordScanner = new MultiKeywordScanner();
         multiKeywordScanner.loadKeywords(defaultKeywords);
-        HitList hits = multiKeywordScanner.findNext(DEFAULT_DATA.getBytes(), 28);
+        HitList hits = multiKeywordScanner.findNext(DEFAULT_DATA.getBytes(UTF_8), 28);
         assertEquals(1, hits.size());
-        assertEquals(1, hits.get(0).getId());
-        assertEquals(41, hits.get(0).getOffset());
+        assertEquals(1, hits.getFirst().getId());
+        assertEquals(41, hits.getFirst().getOffset());
 
         hits = multiKeywordScanner.findNext(null, 28);
         assertTrue(hits.isEmpty());
@@ -86,10 +87,10 @@ class MultiKeywordScannerTest {
     void testFindNextStartStop() {
         MultiKeywordScanner multiKeywordScanner = new MultiKeywordScanner();
         multiKeywordScanner.loadKeywords(defaultKeywords);
-        HitList hits = multiKeywordScanner.findNext(DEFAULT_DATA.getBytes(), 0, 24);
+        HitList hits = multiKeywordScanner.findNext(DEFAULT_DATA.getBytes(UTF_8), 0, 24);
         assertEquals(1, hits.size());
-        assertEquals(0, hits.get(0).getId());
-        assertEquals(16, hits.get(0).getOffset());
+        assertEquals(0, hits.getFirst().getId());
+        assertEquals(16, hits.getFirst().getOffset());
 
         hits = multiKeywordScanner.findNext(null, 0, 0);
         assertTrue(hits.isEmpty());
@@ -104,11 +105,11 @@ class MultiKeywordScannerTest {
         // instead of re-instantiating the whole object.
         String[] keywords = {"quick", "brown", "lazy"};
         multiKeywordScanner.loadKeywords(keywords);
-        HitList hits = multiKeywordScanner.findAll(DEFAULT_DATA.getBytes());
+        HitList hits = multiKeywordScanner.findAll(DEFAULT_DATA.getBytes(UTF_8));
 
         assertEquals(3, hits.size());
-        assertEquals(0, hits.get(0).getId());
-        assertEquals(4, hits.get(0).getOffset());
+        assertEquals(0, hits.getFirst().getId());
+        assertEquals(4, hits.getFirst().getOffset());
         assertEquals(1, hits.get(1).getId());
         assertEquals(10, hits.get(1).getOffset());
         assertEquals(2, hits.get(2).getId());

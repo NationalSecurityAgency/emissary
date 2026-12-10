@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 
 import static emissary.core.constants.Parameters.DOCUMENT_TITLE;
+import static java.nio.charset.StandardCharsets.UTF_8;
 
 public class MultiFileUnixCommandPlace extends MultiFileServerPlace implements IMultiFileUnixCommandPlace {
     protected boolean doSynchronized;
@@ -149,7 +150,7 @@ public class MultiFileUnixCommandPlace extends MultiFileServerPlace implements I
 
         setTitleToFile = configG.findBooleanEntry("SET_TITLE_TO_FILENAME", true);
         placeDisplayName = configG.findStringEntry("SERVICE_DISPLAY_NAME", placeName);
-        logfilename = configG.findStringEntry("LOG_FILE_NAME", KeyManipulator.getServiceName(keys.get(0)) + ".log");
+        logfilename = configG.findStringEntry("LOG_FILE_NAME", KeyManipulator.getServiceName(keys.getFirst()) + ".log");
         singleOutputAsChild = configG.findBooleanEntry("SINGLE_OUTPUT_AS_CHILD", singleOutputAsChild);
         preserveParentData = configG.findBooleanEntry("PRESERVE_PARENT_DATA", preserveParentData);
         ignoreEmptyFile = configG.findBooleanEntry("IGNORE_EMPTY_FILE", true);
@@ -365,7 +366,7 @@ public class MultiFileUnixCommandPlace extends MultiFileServerPlace implements I
 
             List<String> tmpForms = getFormsFromFile(f);
 
-            IBaseDataObject dObj = DataObjectFactory.getInstance(theData, parent.getFilename() + Family.SEP + birthOrder, tmpForms.get(0));
+            IBaseDataObject dObj = DataObjectFactory.getInstance(theData, parent.getFilename() + Family.SEP + birthOrder, tmpForms.getFirst());
 
             dObj.putParameters(metaData);
             sprouts.add(dObj);
@@ -382,7 +383,7 @@ public class MultiFileUnixCommandPlace extends MultiFileServerPlace implements I
                 parent.setData(newData.toString().getBytes(charset));
             } catch (UnsupportedEncodingException e) {
                 logger.debug("SproutResults charset problem", e);
-                parent.setData(newData.toString().getBytes());
+                parent.setData(newData.toString().getBytes(UTF_8));
             }
         }
         return sprouts;
@@ -422,7 +423,7 @@ public class MultiFileUnixCommandPlace extends MultiFileServerPlace implements I
         if (contentFile != null) {
             byte[] fileData = Executrix.readDataFromFile(dirName + File.separator + contentFile);
             if (fileData != null) {
-                newData.append(new String(fileData));
+                newData.append(new String(fileData, UTF_8));
             } else {
                 logger.debug("Can't find new content file:{}{}{}", dirName, File.separator, contentFile);
             }
@@ -570,7 +571,7 @@ public class MultiFileUnixCommandPlace extends MultiFileServerPlace implements I
 
         // Replace parent if single child and singleOutputAsChild is false
         if (executrix.getOutput().equals("FILE") && entries.size() == 1 && contentFile == null && !singleOutputAsChild) {
-            IBaseDataObject d = entries.get(0);
+            IBaseDataObject d = entries.getFirst();
             tData.setData(d.data());
             if (keepParentHashesForSingleChild) {
                 KffDataObjectHandler.removeHash(d);

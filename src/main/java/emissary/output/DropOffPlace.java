@@ -26,6 +26,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
+
 /**
  * DropOffPlace manages the output from the system It has evolved into a controller of sorts with way too many options,
  * that controls which types of output are desired and called the appropriate output helper for the desired output.
@@ -124,8 +126,7 @@ public class DropOffPlace extends ServiceProviderPlace implements EmptyFormPlace
 
             try {
                 final Object filter = emissary.core.Factory.create(clazz);
-                if (filter != null && filter instanceof IDropOffFilter) {
-                    final IDropOffFilter f = (IDropOffFilter) filter;
+                if (filter != null && filter instanceof IDropOffFilter f) {
                     f.initialize(configG, name, filterConfig);
                     addFilter(f);
                 } else {
@@ -194,7 +195,7 @@ public class DropOffPlace extends ServiceProviderPlace implements EmptyFormPlace
             try {
                 // checking to see if any object in the tree is marked as not outputable
                 if (!d.isOutputable()) {
-                    logger.info("Skipping object since it is not able to be output ID:{}", this.dropOffUtil.getBestId(d, payloadList.get(0)));
+                    logger.info("Skipping object since it is not able to be output ID:{}", this.dropOffUtil.getBestId(d, payloadList.getFirst()));
                     return Collections.emptyList();
                 }
 
@@ -225,7 +226,7 @@ public class DropOffPlace extends ServiceProviderPlace implements EmptyFormPlace
             // Should have been sorted by the prefilter hook
 
             // Just report the TLD object ID
-            final IBaseDataObject tld = payloadList.get(0);
+            final IBaseDataObject tld = payloadList.getFirst();
 
 
             if (outputCompletionPayloadSize && tld.hasContent()) {
@@ -290,8 +291,8 @@ public class DropOffPlace extends ServiceProviderPlace implements EmptyFormPlace
     public void preFilterHook(final List<IBaseDataObject> payloadList, final Map<String, Object> filterParams) {
         // Sort the list of records
         Collections.sort(payloadList, new ShortNameComparator());
-        filterParams.put(IDropOffFilter.PRE_SORTED, Boolean.TRUE);
-        filterParams.put(IDropOffFilter.TLD_PARAM, payloadList.get(0));
+        filterParams.put(IDropOffFilter.PRE_SORTED, true);
+        filterParams.put(IDropOffFilter.TLD_PARAM, payloadList.getFirst());
 
         // Prepare the metadata
         this.dropOffUtil.processMetadata(payloadList);
@@ -342,7 +343,7 @@ public class DropOffPlace extends ServiceProviderPlace implements EmptyFormPlace
         for (int i = 0; i < tData.currentFormSize(); i++) {
             final String cf = tData.currentFormAt(i);
             if (this.elideContentForms.contains(cf)) {
-                tData.setData(("[[ " + tData.getAllCurrentForms() + " content elided in DropOffPlace. ]]").getBytes());
+                tData.setData(("[[ " + tData.getAllCurrentForms() + " content elided in DropOffPlace. ]]").getBytes(UTF_8));
             }
         }
 
@@ -410,10 +411,10 @@ public class DropOffPlace extends ServiceProviderPlace implements EmptyFormPlace
 
         IBaseDataObject doTarget = null;
         List<IBaseDataObject> listTarget = null;
-        if (target instanceof IBaseDataObject) {
-            doTarget = (IBaseDataObject) target;
-        } else if (target instanceof List) {
-            listTarget = (List<IBaseDataObject>) target;
+        if (target instanceof IBaseDataObject iBaseDataObject) {
+            doTarget = iBaseDataObject;
+        } else if (target instanceof List<?> list) {
+            listTarget = (List<IBaseDataObject>) list;
         } else {
             logger.error("Cannot run filter on {}", target.getClass().getName());
             return;

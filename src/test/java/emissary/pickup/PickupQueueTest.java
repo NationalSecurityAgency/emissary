@@ -5,6 +5,8 @@ import emissary.test.core.junit5.UnitTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -72,15 +74,17 @@ class PickupQueueTest extends UnitTest {
         t.setDaemon(true);
         t.start();
         try {
-            Thread.sleep(100);
+            Thread.sleep(Duration.ofMillis(100));
         } catch (InterruptedException ignored) {
+            // ignored
         }
         WorkBundle wb = new WorkBundle("/output/root", "/eat/prefix");
         wb.addFileName("file1.txt");
         p.enque(wb);
         try {
-            Thread.sleep(100);
+            Thread.sleep(Duration.ofMillis(100));
         } catch (InterruptedException ignored) {
+            // ignored
         }
         int hitCount = pqt.getHitCount();
         assertTrue(hitCount > 0, "Waiter was notified " + hitCount + " times");

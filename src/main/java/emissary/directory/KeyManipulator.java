@@ -4,7 +4,10 @@ import emissary.place.IServiceProviderPlace;
 
 import jakarta.annotation.Nullable;
 
+import java.io.Serial;
 import java.io.Serializable;
+
+import static java.nio.charset.StandardCharsets.UTF_8;
 
 /**
  * A class of utility methods for manipulating dictionary keys. Keys are stored in the dictionary with the following
@@ -66,6 +69,7 @@ import java.io.Serializable;
 public class KeyManipulator implements Serializable {
 
     // Serializable
+    @Serial
     static final long serialVersionUID = 2456659383313218695L;
 
     /**
@@ -190,7 +194,7 @@ public class KeyManipulator implements Serializable {
      */
     public static int numTuplesInKey(final String key) {
         int count = 0;
-        final byte[] keyBytes = key.getBytes();
+        final byte[] keyBytes = key.getBytes(UTF_8);
 
         for (int i = 0; i < keyBytes.length; i++) {
             if (keyBytes[i] == KeyManipulator.SEPARATOR) {

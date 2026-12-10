@@ -20,7 +20,6 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -28,6 +27,7 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 import static emissary.roll.Roller.CFG_ROLL_INTERVAL;
+import static java.nio.charset.StandardCharsets.UTF_8;
 
 public abstract class AbstractRollableFilter extends AbstractFilter {
 
@@ -83,7 +83,7 @@ public abstract class AbstractRollableFilter extends AbstractFilter {
      */
     protected void initOutputConfig() {
         this.defaultOutputPath = this.filterConfig.findStringEntry(OUTPUT_PATH, defaultOutputPath);
-        this.outputPath = Paths.get(this.defaultOutputPath);
+        this.outputPath = Path.of(this.defaultOutputPath);
     }
 
     /**
@@ -91,7 +91,7 @@ public abstract class AbstractRollableFilter extends AbstractFilter {
      */
     protected void initFilenameGenerator() {
         this.fileNameGenerator =
-                new DateStampFilenameGenerator(StringUtils.isNotBlank(filterName) ? "." + filterName.toLowerCase(Locale.getDefault()) : "");
+                new DateStampFilenameGenerator(StringUtils.isNotBlank(filterName) ? "." + filterName.toLowerCase(Locale.ROOT) : "");
     }
 
     /**
@@ -207,12 +207,12 @@ public abstract class AbstractRollableFilter extends AbstractFilter {
     public int filter(final List<IBaseDataObject> list, final Map<String, Object> params, final OutputStream output) {
 
         // We subtract 1 from the list because the first element is currently assumed to be the TLD
-        list.get(0).putParameter("DESCENDANT_COUNT", list.size() - 1);
+        list.getFirst().putParameter("DESCENDANT_COUNT", list.size() - 1);
 
         try {
             output.write(convert(list, params));
             if (appendNewLine) {
-                output.write("\n".getBytes());
+                output.write("\n".getBytes(UTF_8));
             }
         } catch (IOException iox) {
             logger.warn("Could not write to log filter", iox);

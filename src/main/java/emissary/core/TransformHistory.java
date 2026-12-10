@@ -7,10 +7,10 @@ import jakarta.annotation.Nullable;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 
+import java.io.Serial;
 import java.io.Serializable;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Deque;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -19,6 +19,7 @@ import static emissary.place.IServiceProviderPlace.SPROUT_KEY;
 
 public class TransformHistory implements Serializable {
 
+    @Serial
     private static final long serialVersionUID = -7252497842562281631L;
 
     private final List<History> history;
@@ -38,7 +39,7 @@ public class TransformHistory implements Serializable {
      */
     public void set(List<String> keys) {
         clear();
-        addAll(keys.stream().map(History::new).collect(Collectors.toList()));
+        addAll(keys.stream().map(History::new).toList());
     }
 
     /**
@@ -120,7 +121,7 @@ public class TransformHistory implements Serializable {
         } else {
             return history.stream()
                     .map(History::getKey)
-                    .collect(Collectors.toList());
+                    .toList();
         }
     }
 
@@ -130,7 +131,7 @@ public class TransformHistory implements Serializable {
      * @return history object
      */
     public List<History> getHistory() {
-        return Collections.unmodifiableList(history);
+        return List.copyOf(history);
     }
 
     /**
@@ -143,7 +144,7 @@ public class TransformHistory implements Serializable {
         if (CollectionUtils.isEmpty(history)) {
             return null;
         }
-        return history.get(history.size() - 1);
+        return history.getLast();
     }
 
     /**
@@ -182,7 +183,7 @@ public class TransformHistory implements Serializable {
         if (history.isEmpty()) {
             return true;
         }
-        final String s = history.get(history.size() - 1).getKey();
+        final String s = history.getLast().getKey();
         return s.contains(IServiceProviderPlace.SPROUT_KEY);
     }
 
@@ -273,8 +274,8 @@ public class TransformHistory implements Serializable {
         }
 
         public List<String> getCoordinated(boolean stripUrl) {
-            return stripUrl ? coordinated.stream().map(History::stripUrl).collect(Collectors.toUnmodifiableList())
-                    : Collections.unmodifiableList(coordinated);
+            return stripUrl ? coordinated.stream().map(History::stripUrl).toList()
+                    : List.copyOf(coordinated);
         }
 
         public void addCoordinated(String key) {

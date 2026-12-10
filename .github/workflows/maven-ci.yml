@@ -7,19 +7,26 @@ on: # yamllint disable-line rule:truthy
   pull_request:
     branches: [main, release/**, patch/**]
 
+permissions:
+  contents: read
+
 jobs:
   build:
-    name: RHEL8 standard build on Java 11 with compiler target 11
+    name: RHEL8 standard build on Java 21 with compiler target 21
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          cache-image: false
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Build
         run: |
@@ -32,22 +39,26 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        java-compiler: ['11', '17']
-        java-version: ['21']
+        java-compiler: ['21']
+        java-version: ['21', '25']
     continue-on-error: true
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          cache-image: false
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Build
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           push: false
@@ -59,43 +70,26 @@ jobs:
           cache-from: type=gha
           cache-to: ${{ github.event_name == 'push' && 'type=gha,mode=max' || '' }}
 
-  centos7-build:
-    name: Centos7 legacy build on Java 11 with compiler target 11
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Build
-        uses: docker/build-push-action@v5
-        with:
-          context: .
-          push: false
-          file: contrib/docker/Dockerfile
-          build-args: |
-            target_os=centos7
-            verify_build=false
-          cache-from: type=gha
-          cache-to: ${{ github.event_name == 'push' && 'type=gha,mode=max' || '' }}
-
   macos-build:
-    name: MacOS non-standard build on Java 21 with compiler target 11
-    runs-on: macos-14
+    # Dependabot changes receive the required RHEL validation only.  In
+    # particular, do not request a macOS hosted runner for Dependabot PRs.
+    # Use the PR author rather than github.actor: a maintainer can manually
+    # re-run or update a Dependabot PR, making github.actor unreliable here.
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.user.login != 'dependabot[bot]'
+    name: MacOS non-standard build on Java 21
+    runs-on: macos-26
     steps:
       - name: Checkout repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Configure Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           java-version: '21'
-          cache: 'maven'
           distribution: 'corretto'
           overwrite-settings: false
 
@@ -108,13 +102,14 @@ jobs:
 
     steps:
       - name: Checkout repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Configure Java & Maven
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
-          java-version: 11
-          cache: "maven"
+          java-version: 21
           distribution: "corretto"
 
       - name: Build with Maven
@@ -127,11 +122,15 @@ jobs:
     steps:
       - name: Publish to slack channel via bot token
         id: slack
-        uses: slackapi/slack-github-action@v1.24.0
+        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
         with:
-          channel-id: ${{ secrets.SLACK_CHANNEL_ID }}
+          method: chat.postMessage
+          token: ${{ secrets.SLACK_BOT_TOKEN }}
+          payload-templated: true
           payload: |
             {
+              "channel": "${{ secrets.SLACK_CHANNEL_ID }}",
+              "text": "emissary-main -- CI Job Status: ${{ join(needs.*.result, ' ')}}",
               "unfurl_links": false,
               "unfurl_media": false,
               "blocks": [
@@ -144,5 +143,3 @@ jobs:
                 }
               ]
             }
-        env:
-          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}

@@ -10,6 +10,7 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -22,10 +23,17 @@ class QueServerTest extends UnitTest {
     @BeforeEach
     public void setUp() throws Exception {
         String cdata =
-                "PLACE_NAME = TestPickUpPlace\n" + "SERVICE_NAME = TEST_PICK_UP\n" + "SERVICE_TYPE = \"INITIAL\"\n"
-                        + "SERVICE_DESCRIPTION = \"Test Place\"\n" + "SERVICE_COST = 50\n" + "SERVICE_QUALITY = 50\n"
-                        + "INITIAL_FORM = \"UNKNOWN\"\n" + "SERVICE_PROXY = \"TESTJUNK\"\n";
-        tepusConfigStream = new ByteArrayInputStream(cdata.getBytes());
+                """
+                        PLACE_NAME = TestPickUpPlace
+                        SERVICE_NAME = TEST_PICK_UP
+                        SERVICE_TYPE = "INITIAL"
+                        SERVICE_DESCRIPTION = "Test Place"
+                        SERVICE_COST = 50
+                        SERVICE_QUALITY = 50
+                        INITIAL_FORM = "UNKNOWN"
+                        SERVICE_PROXY = "TESTJUNK"
+                        """;
+        tepusConfigStream = new ByteArrayInputStream(cdata.getBytes(UTF_8));
     }
 
     @Test

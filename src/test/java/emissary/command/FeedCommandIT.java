@@ -15,12 +15,12 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.ArgumentsProvider;
 import org.junit.jupiter.params.provider.ArgumentsSource;
+import org.junit.jupiter.params.support.ParameterDeclarations;
 import picocli.CommandLine.ParameterException;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -56,7 +56,7 @@ class FeedCommandIT extends UnitTest {
     @BeforeEach
     public void setup() throws Exception {
         command = null;
-        baseDir = Paths.get(System.getenv(ConfigUtil.PROJECT_BASE_ENV));
+        baseDir = Path.of(System.getenv(ConfigUtil.PROJECT_BASE_ENV));
         inputDir = Files.createTempDirectory(tmpDir, "input");
         arguments.clear();
     }
@@ -78,14 +78,14 @@ class FeedCommandIT extends UnitTest {
     void requiredArgumentsDefaultValues() throws Exception {
         // setup
         // Add the required parameters
-        arguments.addAll(Arrays.asList(PROJECT_BASE_ARGS.get(0), baseDir.toString(), INPUT_ARGS.get(0), inputDir.toString()));
+        arguments.addAll(Arrays.asList(PROJECT_BASE_ARGS.getFirst(), baseDir.toString(), INPUT_ARGS.getFirst(), inputDir.toString()));
 
         // test
         command = FeedCommand.parse(FeedCommand.class, arguments);
 
         // verify required
         assertEquals(1, command.getPriorityDirectories().size());
-        assertEquals(inputDir.toString() + "/", command.getPriorityDirectories().get(0).getDirectoryName());
+        assertEquals(inputDir.toString() + "/", command.getPriorityDirectories().getFirst().getDirectoryName());
         assertEquals(baseDir, command.getProjectBase());
 
         // verify defaults
@@ -118,7 +118,7 @@ class FeedCommandIT extends UnitTest {
                 INT_ARGS);
 
         @Override
-        public Stream<? extends Arguments> provideArguments(ExtensionContext context) {
+        public Stream<? extends Arguments> provideArguments(ParameterDeclarations parameters, ExtensionContext context) {
             return cartesian.stream().map(list -> Arguments.of((Object[]) list.toArray(new String[0])));
         }
     }

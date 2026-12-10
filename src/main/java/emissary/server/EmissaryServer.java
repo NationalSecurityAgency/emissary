@@ -25,15 +25,20 @@ import emissary.pool.MoveSpool;
 import emissary.roll.RollManager;
 import emissary.server.mvc.ThreadDumpAction;
 import emissary.server.mvc.ThreadDumpAction.ThreadDumpInfo;
+import emissary.server.util.BaseResourcePathUtil;
 import emissary.spi.SPILoader;
 
 import ch.qos.logback.classic.ViewStatusMessagesServlet;
 import com.google.common.annotations.VisibleForTesting;
 import jakarta.annotation.Nullable;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
+import org.eclipse.jetty.ee10.servlet.DefaultServlet;
+import org.eclipse.jetty.ee10.servlet.ServletContextHandler;
+import org.eclipse.jetty.ee10.servlet.ServletHolder;
+import org.eclipse.jetty.ee10.servlet.security.ConstraintMapping;
+import org.eclipse.jetty.ee10.servlet.security.ConstraintSecurityHandler;
 import org.eclipse.jetty.http.HttpVersion;
-import org.eclipse.jetty.security.ConstraintMapping;
-import org.eclipse.jetty.security.ConstraintSecurityHandler;
+import org.eclipse.jetty.security.Constraint;
 import org.eclipse.jetty.security.HashLoginService;
 import org.eclipse.jetty.security.LoginService;
 import org.eclipse.jetty.security.authentication.DigestAuthenticator;
@@ -45,11 +50,8 @@ import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.server.ServerConnector;
 import org.eclipse.jetty.server.SslConnectionFactory;
 import org.eclipse.jetty.server.handler.ContextHandler;
-import org.eclipse.jetty.server.handler.HandlerList;
-import org.eclipse.jetty.servlet.DefaultServlet;
-import org.eclipse.jetty.servlet.ServletContextHandler;
-import org.eclipse.jetty.servlet.ServletHolder;
-import org.eclipse.jetty.util.security.Constraint;
+import org.eclipse.jetty.server.handler.ContextHandlerCollection;
+import org.eclipse.jetty.util.resource.PathResourceFactory;
 import org.eclipse.jetty.util.ssl.SslContextFactory;
 import org.eclipse.jetty.util.thread.QueuedThreadPool;
 import org.glassfish.jersey.jackson.JacksonFeature;
@@ -66,7 +68,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.security.KeyStore;
 import java.security.KeyStoreException;
 import java.security.NoSuchAlgorithmException;
@@ -76,6 +77,8 @@ import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import javax.naming.directory.AttributeInUseException;
+
+import static java.nio.charset.StandardCharsets.UTF_8;
 
 public class EmissaryServer {
 
@@ -139,6 +142,10 @@ public class EmissaryServer {
         return cmd;
     }
 
+    public String getBaseResourcePath() {
+        return BaseResourcePathUtil.getBaseResourcePath();
+    }
+
     /**
      * Creates and starts a server that is bound into the local Namespace using DEFAULT_NAMESPACE_NAME and returned
      *
@@ -150,35 +157,38 @@ public class EmissaryServer {
             // Resource.setDefaultUseCaches(false);
 
             // needs to be loaded first into the server as it setups up Emissary stuff
+            String baseResourcePath = BaseResourcePathUtil.getBaseResourcePath();
+
             ContextHandler emissaryHandler = buildEmissaryHandler();
             // TODO: rework this, no need for it be set with a context path but if this
             // is left out, it matches / and nothing works correctly
-            emissaryHandler.setContextPath("/idontreallyservecontentnowdoi");
+            emissaryHandler.setContextPath(baseResourcePath + "/idontreallyservecontentnowdoi");
             ContextHandler lbConfigHandler = buildLogbackConfigHandler();
-            lbConfigHandler.setContextPath("/lbConfig");
+            lbConfigHandler.setContextPath(baseResourcePath + "/lbConfig");
             ContextHandler apiHandler = buildApiHandler();
-            apiHandler.setContextPath("/api");
+            apiHandler.setContextPath(baseResourcePath + "/api");
             ContextHandler mvcHandler = buildMvcHandler();
-            mvcHandler.setContextPath("/emissary");
+            mvcHandler.setContextPath(baseResourcePath + "/emissary");
             // needs to be loaded last into the server so other contexts can match or fall through
             ContextHandler staticHandler = buildStaticHandler();
-            staticHandler.setContextPath("/");
+            staticHandler.setContextPath(baseResourcePath + "/");
 
             LoginService loginService = buildLoginService();
             ConstraintSecurityHandler security = buildSecurityHandler();
             security.setLoginService(loginService);
 
             // secure some of the contexts
-            final HandlerList securedHandlers = new HandlerList();
+            final ContextHandlerCollection securedHandlers = new ContextHandlerCollection();
             securedHandlers.addHandler(lbConfigHandler);
             securedHandlers.addHandler(apiHandler);
             securedHandlers.addHandler(mvcHandler);
             securedHandlers.addHandler(staticHandler);
             security.setHandler(securedHandlers);
 
-            final HandlerList handlers = new HandlerList();
+            final ContextHandlerCollection handlers = new ContextHandlerCollection();
             handlers.addHandler(emissaryHandler); // not secured, no endpoints and must be loaded first
             handlers.addHandler(security);
+
 
             Server configuredServer = configureServer();
             configuredServer.setHandler(handlers);
@@ -194,10 +204,10 @@ public class EmissaryServer {
             configuredServer.start();
             // server.join(); // don't join so we can shutdown
 
-            String serverLocation = cmd.getScheme() + "://" + cmd.getHost() + ":" + cmd.getPort();
+            String serverLocation = cmd.getScheme() + "://" + cmd.getHost() + ":" + cmd.getPort() + BaseResourcePathUtil.getBaseResourcePath();
 
             // write out env.sh file here
-            Path envsh = Paths.get(ConfigUtil.getProjectBase() + File.separator + "env.sh");
+            Path envsh = Path.of(ConfigUtil.getProjectBase() + File.separator + "env.sh");
             if (Files.exists(envsh)) {
                 LOG.debug("Removing old {}", envsh.toAbsolutePath());
                 Files.delete(envsh);
@@ -206,7 +216,7 @@ public class EmissaryServer {
             EmissaryResponse er = new EmissaryClient().send(new HttpGet(envUri));
             String envString = er.getContentString();
             Files.createFile(envsh);
-            Files.write(envsh, envString.getBytes());
+            Files.write(envsh, envString.getBytes(UTF_8));
             LOG.info("Wrote {}", envsh.toAbsolutePath());
             LOG.debug(" with \n{}", envString);
 
@@ -425,9 +435,9 @@ public class EmissaryServer {
         for (String key : Namespace.keySet()) {
             try {
                 Object obj = Namespace.lookup(key);
-                if (obj instanceof IServiceProviderPlace) {
-                    LOG.info("Stopping {} ", obj);
-                    ((IServiceProviderPlace) obj).shutDown();
+                if (obj instanceof IServiceProviderPlace place) {
+                    LOG.info("Stopping {} ", place);
+                    place.shutDown();
                     // make sure key is removed from namespace
                     Namespace.unbind(key);
                     LOG.info("Done stopping place: {}", key);
@@ -484,6 +494,7 @@ public class EmissaryServer {
         stopServer(true);
     }
 
+    // The dump threadcount entry is always a Map<String, Object>, so the unchecked cast is safe
     @SuppressWarnings("unchecked")
     private static void logThreadDump(String initialLog) {
         if (LOG.isTraceEnabled()) {
@@ -608,22 +619,21 @@ public class EmissaryServer {
     }
 
     private static ConstraintSecurityHandler buildSecurityHandler() {
-        ConstraintSecurityHandler handler = new ConstraintSecurityHandler();
+        final ConstraintSecurityHandler handler = new ConstraintSecurityHandler();
 
-        Constraint authConstraint = new Constraint();
-        authConstraint.setName("auth");
-        authConstraint.setAuthenticate(true);
-        authConstraint.setRoles(new String[] {"everyone", "emissary", "admin", "support", "manager"});
+        final Constraint authConstraint = new Constraint.Builder()
+                .name("auth")
+                .authorization(Constraint.Authorization.SPECIFIC_ROLE)
+                .roles("everyone", "emissary", "admin", "support", "manager")
+                .build();
 
-        Constraint noAuthConstraint = new Constraint();
-        noAuthConstraint.setName("no_auth");
-        noAuthConstraint.setAuthenticate(false);
+        final Constraint noAuthConstraint = new Constraint.Builder().name("no_auth").authorization(Constraint.Authorization.ALLOWED).build();
 
-        ConstraintMapping mapping = new ConstraintMapping();
+        final ConstraintMapping mapping = new ConstraintMapping();
         mapping.setPathSpec("/*");
         mapping.setConstraint(authConstraint);
 
-        ConstraintMapping health = new ConstraintMapping();
+        final ConstraintMapping health = new ConstraintMapping();
         health.setPathSpec("/api/health");
         health.setConstraint(noAuthConstraint);
 
@@ -635,7 +645,7 @@ public class EmissaryServer {
     private static LoginService buildLoginService() {
         String jettyUsersFile = ConfigUtil.getConfigFile("jetty-users.properties");
         System.setProperty("emissary.jetty.users.file", jettyUsersFile); // for EmissaryClient
-        return new HashLoginService("EmissaryRealm", jettyUsersFile);
+        return new HashLoginService("EmissaryRealm", new PathResourceFactory().newResource(jettyUsersFile));
     }
 
     private void bindServer() throws AttributeInUseException {
@@ -718,7 +728,7 @@ public class EmissaryServer {
     private ContextHandler buildEmissaryHandler() throws EmissaryException {
         // must set these set or you are not an EmissaryNode
         String configDir = System.getProperty(ConfigUtil.CONFIG_DIR_PROPERTY, null);
-        if (configDir == null || !Files.exists(Paths.get(configDir))) {
+        if (configDir == null || !Files.exists(Path.of(configDir))) {
             throw new EmissaryException("Config dir error. " + ConfigUtil.CONFIG_DIR_PROPERTY + " is " + configDir);
         }
         // set number of agents if it has been set
@@ -844,7 +854,7 @@ public class EmissaryServer {
         sslContextFactory.setKeyStorePassword(keystorePass);
 
         KeyStore trustStoreInstance;
-        try (InputStream is = Files.newInputStream(Paths.get(trustStore))) {
+        try (InputStream is = Files.newInputStream(Path.of(trustStore))) {
             trustStoreInstance = KeyStore.getInstance("JKS");
             trustStoreInstance.load(is, trustStorePass.toCharArray());
         } catch (KeyStoreException | CertificateException | NoSuchAlgorithmException e) {

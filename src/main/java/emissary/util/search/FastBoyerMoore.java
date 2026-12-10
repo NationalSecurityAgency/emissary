@@ -9,6 +9,8 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
+
 @SuppressWarnings("AvoidObjectArrays")
 public class FastBoyerMoore {
     private static final Logger logger = LoggerFactory.getLogger(FastBoyerMoore.class);
@@ -37,7 +39,7 @@ public class FastBoyerMoore {
         this.keywords = new byte[keywordStrings.length][];
         this.minKeywordLength = Integer.MAX_VALUE;
         for (int i = 0; i < this.keywords.length; i++) {
-            this.keywords[i] = keywordStrings[i].getBytes();
+            this.keywords[i] = keywordStrings[i].getBytes(UTF_8);
             this.minKeywordLength = Math.min(this.minKeywordLength, this.keywords[i].length);
         }
         for (int i = 0; i < this.lookup.length; i++) {
@@ -69,7 +71,7 @@ public class FastBoyerMoore {
         // each keyword
         for (int i = 0; i < keywordStrings.length; i++) {
             for (int j = 0; j < keywordStrings[i].length; j++) {
-                final byte[] kw = keywordStrings[i][j].getBytes();
+                final byte[] kw = keywordStrings[i][j].getBytes(UTF_8);
                 // each keyword character
                 for (int k = 0; k < kw.length - 1; k++) {
                     this.lookup[kw[k]] = Math.min(this.lookup[kw[k]], kw.length - k - 1);
@@ -101,29 +103,13 @@ public class FastBoyerMoore {
             BackwardsTreeScanner.State state = this.root.nextStates[ch];
             int curPos = pos - 1;
             while ((state != null) && (curPos >= 0)) {
-                if (state.matches != null) {
-                    for (int i = 0; i < state.matches.length; i++) {
-                        final int id = state.matches[i];
-                        final int[] tmp = new int[3];
-                        tmp[0] = curPos + 1;
-                        tmp[1] = id;
-                        tmp[2] = pos - curPos;
-                        result.add(tmp);
-                    }
-                }
+                addMatches(state, curPos, pos, result);
                 final int ch2 = this.data[curPos] & 0x7f;
                 state = state.nextStates[ch2];
                 curPos--;
             }
-            if ((state != null) && (curPos == -1)) {
-                for (int i = 0; i < state.matches.length; i++) {
-                    final int id = state.matches[i];
-                    final int[] tmp = new int[3];
-                    tmp[0] = curPos + 1;
-                    tmp[1] = id;
-                    tmp[2] = pos - curPos;
-                    result.add(tmp);
-                }
+            if (curPos == -1) {
+                addMatches(state, curPos, pos, result);
             }
             pos += jump;
         }
@@ -139,35 +125,28 @@ public class FastBoyerMoore {
             BackwardsTreeScanner.State state = this.root.nextStates[ch];
             int curPos = pos - 1;
             while ((state != null) && (curPos >= 0)) {
-                if (state.matches != null) {
-                    for (int i = 0; i < state.matches.length; i++) {
-                        final int id = state.matches[i];
-                        final int[] tmp = new int[3];
-                        tmp[0] = curPos + 1;
-                        tmp[1] = id;
-                        tmp[2] = pos - curPos;
-                        result.add(tmp);
-                        found = true;
-                    }
-                }
+                found |= addMatches(state, curPos, pos, result);
                 final int ch2 = dataArg[curPos] & 0x7f;
                 state = state.nextStates[ch2];
                 curPos--;
             }
-            if ((state != null) && (state.matches != null) && (curPos == -1)) {
-                for (int i = 0; i < state.matches.length; i++) {
-                    final int id = state.matches[i];
-                    final int[] tmp = new int[3];
-                    tmp[0] = curPos + 1;
-                    tmp[1] = id;
-                    tmp[2] = pos - curPos;
-                    result.add(tmp);
-                    found = true;
-                }
+            if (curPos == -1) {
+                found |= addMatches(state, curPos, pos, result);
             }
             pos += jump;
         }
         return pos;
+    }
+
+    private static boolean addMatches(@Nullable BackwardsTreeScanner.State state, int curPos, int pos, Collection<int[]> result) {
+        if (state == null || state.matches == null) {
+            return false;
+        }
+        for (int id : state.matches) {
+            final int[] match = {curPos + 1, id, pos - curPos};
+            result.add(match);
+        }
+        return state.matches.length > 0;
     }
 
     public static final int ID = 1;
@@ -196,7 +175,7 @@ public class FastBoyerMoore {
             }
             // for (int i = 0;i<keys.length;i++)dataString +=keys[i].toString().substring(0,2);
             // A byte array version of the data.
-            final byte[] dataBytes = dataString.toString().getBytes();
+            final byte[] dataBytes = dataString.toString().getBytes(UTF_8);
 
             // A vector for holding the results.
             final List<int[]> result = new ArrayList<>();
@@ -220,8 +199,6 @@ public class FastBoyerMoore {
      * @version 1.0
      */
     public static class BackwardsTreeScanner {
-        /** Original list of keywords storred in byte array form. */
-        // byte[][] keywords;
         /** Root node of tree state diagram. Always start a search from here! */
         State root = new State((byte) 0);
         @Nullable
@@ -234,7 +211,7 @@ public class FastBoyerMoore {
         public BackwardsTreeScanner(final String[][] keywordStrings) throws Exception {
             for (int i = 0; i < keywordStrings.length; i++) {
                 for (int j = 0; j < keywordStrings[i].length; j++) {
-                    this.root.learn(keywordStrings[i][j].getBytes(), i);
+                    this.root.learn(keywordStrings[i][j].getBytes(UTF_8), i);
                 }
             }
             // this.root.print(System.out);
@@ -245,8 +222,8 @@ public class FastBoyerMoore {
             final byte[][] keywords = new byte[keywordStrings.length][];
             // and learn them
             for (int i = 0; i < keywords.length; i++) {
-                keywords[i] = keywordStrings[i].getBytes();
-                this.root.learn(keywordStrings[i].getBytes(), i);
+                keywords[i] = keywordStrings[i].getBytes(UTF_8);
+                this.root.learn(keywordStrings[i].getBytes(UTF_8), i);
             }
             // this.root.print(System.out);
         }
@@ -268,7 +245,7 @@ public class FastBoyerMoore {
                 }
                 // for (int i = 0;i<keys.length;i++)dataString +=keys[i].toString().substring(0,2);
                 // A byte array version of the data.
-                final byte[] dataBytes = dataString.toString().getBytes();
+                final byte[] dataBytes = dataString.toString().getBytes(UTF_8);
 
                 // A vector for holding the results.
                 final List<int[]> hits = new ArrayList<>();
@@ -303,7 +280,7 @@ public class FastBoyerMoore {
                 }
                 // for (int i = 0;i<keys.length;i++)dataString +=keys[i].toString().substring(0,2);
                 // A byte array version of the data.
-                final byte[] dataBytes = dataString.toString().getBytes();
+                final byte[] dataBytes = dataString.toString().getBytes(UTF_8);
 
                 // A vector for holding the results.
                 final List<int[]> hits = new ArrayList<>();

@@ -4,14 +4,24 @@ updates:
   - package-ecosystem: "maven"
     directory: "/"
     schedule:
-      interval: daily
-    open-pull-requests-limit: 5
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 50
     commit-message:
       prefix: dependencies
     labels:
       - "dependencies"
-    # Ignore major updates, only allow patch and minor updates
     ignore:
       - dependency-name: "*"
         update-types:
           - "version-update:semver-major"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      github-codeql-action:
+        patterns:
+          - "github/codeql-action*"
+    labels:
+      - "CI/CD"

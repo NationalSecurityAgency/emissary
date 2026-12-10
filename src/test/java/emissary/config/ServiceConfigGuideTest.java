@@ -18,7 +18,6 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -28,6 +27,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -39,11 +39,18 @@ import static org.junit.jupiter.api.Assertions.fail;
 
 class ServiceConfigGuideTest extends UnitTest {
 
-    private static final String cdata = "PLACE_NAME = TestPlace\n" + "SERVICE_NAME = TEST_PLACE\n" + "SERVICE_TYPE = \"INITIAL\"\n"
-            + "SERVICE_DESCRIPTION = \"Test Place\"\n" + "SERVICE_COST = 50\n" + "SERVICE_QUALITY = 50\n" + "INITIAL_FORM = \"UNKNOWN\"\n"
-            + "SERVICE_PROXY = \"TESTJUNK\"\n";
+    private static final String cdata = """
+            PLACE_NAME = TestPlace
+            SERVICE_NAME = TEST_PLACE
+            SERVICE_TYPE = "INITIAL"
+            SERVICE_DESCRIPTION = "Test Place"
+            SERVICE_COST = 50
+            SERVICE_QUALITY = 50
+            INITIAL_FORM = "UNKNOWN"
+            SERVICE_PROXY = "TESTJUNK"
+            """;
 
-    private final InputStream cis = new ByteArrayInputStream(cdata.getBytes());
+    private final InputStream cis = new ByteArrayInputStream(cdata.getBytes(UTF_8));
 
     @Test
     void testInterface() {
@@ -64,7 +71,7 @@ class ServiceConfigGuideTest extends UnitTest {
     @ParameterizedTest
     @MethodSource("arguments")
     void testReplacement(String cfg, String cfgEntry, int expectedLength, String expected) throws IOException {
-        final byte[] configData = cfg.getBytes();
+        final byte[] configData = cfg.getBytes(UTF_8);
         final ByteArrayInputStream str = new ByteArrayInputStream(configData);
         final Configurator c = ConfigUtil.getConfigInfo(str);
         String entry = c.findStringEntry(cfgEntry);
@@ -76,7 +83,7 @@ class ServiceConfigGuideTest extends UnitTest {
 
     @Test
     void testBadQuoting() {
-        final byte[] configData = "FOO = 123.123.123.123\nBAR = \"234.234.234.234\"\n".getBytes();
+        final byte[] configData = "FOO = 123.123.123.123\nBAR = \"234.234.234.234\"\n".getBytes(UTF_8);
         final ByteArrayInputStream str = new ByteArrayInputStream(configData);
         IOException iox = assertThrows(IOException.class, () -> ConfigUtil.getConfigInfo(str));
         final String msg = iox.getMessage();
@@ -89,7 +96,7 @@ class ServiceConfigGuideTest extends UnitTest {
         sc.addEntry("FOO", "BAR");
         final List<String> entries = sc.findEntries("FOO");
         assertEquals(1, entries.size(), "Only one entry may be returned");
-        assertEquals("BAR", entries.get(0), "Added entry must be stored and retrieved");
+        assertEquals("BAR", entries.getFirst(), "Added entry must be stored and retrieved");
     }
 
     @Test
@@ -120,7 +127,7 @@ class ServiceConfigGuideTest extends UnitTest {
         sc.removeEntry("FOO", "BAR");
         sc.addEntry("BLUB", "@{FOO}");
         final List<String> entries = sc.findEntries("BLUB");
-        assertEquals("@{FOO}", entries.get(0), "Removed entry may not be used in expansion");
+        assertEquals("@{FOO}", entries.getFirst(), "Removed entry may not be used in expansion");
     }
 
     @Test
@@ -139,7 +146,7 @@ class ServiceConfigGuideTest extends UnitTest {
         sc.removeEntry("FOO", "QUUZ");
         sc.addEntry("BLUB", "@{FOO}");
         final List<String> entries = sc.findEntries("BLUB");
-        assertEquals("BAR", entries.get(0), "Entry must remain in map after non-matching remove");
+        assertEquals("BAR", entries.getFirst(), "Entry must remain in map after non-matching remove");
     }
 
     @Test
@@ -150,7 +157,7 @@ class ServiceConfigGuideTest extends UnitTest {
         sc.addEntry("XYZ", "ZYX");
         sc.removeEntry("FOO", "*");
         final List<String> entries = sc.findEntries("XYZ");
-        assertEquals("ZYX", entries.get(0), "Entry must remain in map after remove all of other parameter");
+        assertEquals("ZYX", entries.getFirst(), "Entry must remain in map after remove all of other parameter");
     }
 
     @Test
@@ -160,12 +167,12 @@ class ServiceConfigGuideTest extends UnitTest {
         sc.addEntry("@{FOO}", "QUUZ");
         final List<String> entries = sc.findEntries("BAR");
         assertEquals(1, entries.size(), "Substitution must take place on LHS");
-        assertEquals("QUUZ", entries.get(0), "Substitution must take place on LHS");
+        assertEquals("QUUZ", entries.getFirst(), "Substitution must take place on LHS");
     }
 
     @Test
     void testBadSpacing() {
-        final byte[] configData = "FOO=123\n".getBytes();
+        final byte[] configData = "FOO=123\n".getBytes(UTF_8);
         final ByteArrayInputStream str = new ByteArrayInputStream(configData);
         IOException iox = assertThrows(IOException.class, () -> ConfigUtil.getConfigInfo(str));
         final String msg = iox.getMessage();
@@ -174,8 +181,12 @@ class ServiceConfigGuideTest extends UnitTest {
 
     @Test
     void testStringMatchList() throws IOException {
-        final byte[] configData =
-                ("FOO_ONE = \"BAR ONE\"\n" + "FOO_ONE = \"BAR TWO\"\n" + "FOO_TWO = \"BAZ\"\n" + "FOO_THREE = \"SHAZAM\"\n").getBytes();
+        final byte[] configData = """
+                FOO_ONE = "BAR ONE"
+                FOO_ONE = "BAR TWO"
+                FOO_TWO = "BAZ"
+                FOO_THREE = "SHAZAM"
+                """.getBytes(UTF_8);
         final ByteArrayInputStream str = new ByteArrayInputStream(configData);
         final Configurator c = ConfigUtil.getConfigInfo(str);
 
@@ -196,7 +207,11 @@ class ServiceConfigGuideTest extends UnitTest {
 
     @Test
     void testEntryManipulation() throws IOException {
-        byte[] configData = ("FOO = \"BAR\"\n" + "FOO = \"BAZ\"\n" + "FOO = \"SHAZAM\"\n").getBytes();
+        byte[] configData = """
+                FOO = "BAR"
+                FOO = "BAZ"
+                FOO = "SHAZAM"
+                """.getBytes(UTF_8);
         ByteArrayInputStream str = new ByteArrayInputStream(configData);
         Configurator c = ConfigUtil.getConfigInfo(str);
         assertEquals("BAR", c.findStringEntry("FOO"), "String entry finds first");
@@ -225,7 +240,12 @@ class ServiceConfigGuideTest extends UnitTest {
         assertEquals("BUZ", c.findStringEntry("ZUB", "BUZ"), "Get with default no val");
 
         // Now with an entry removed
-        configData = ("FOO = \"BAR\"\n" + "FOO = \"BAZ\"\n" + "FOO = \"SHAZAM\"\n" + "FOO != \"SHAZAM\"\n").getBytes();
+        configData = """
+                FOO = "BAR"
+                FOO = "BAZ"
+                FOO = "SHAZAM"
+                FOO != "SHAZAM"
+                """.getBytes(UTF_8);
         str = new ByteArrayInputStream(configData);
         c = ConfigUtil.getConfigInfo(str);
         assertEquals("BAR", c.findStringEntry("FOO"), "String entry finds first");
@@ -240,7 +260,12 @@ class ServiceConfigGuideTest extends UnitTest {
         assertFalse(set.contains("SHAZAM"), "Entry not in set");
 
         // Now with all entries removed
-        configData = ("FOO = \"BAR\"\n" + "FOO = \"BAZ\"\n" + "FOO = \"SHAZAM\"\n" + "FOO != \"*\"\n").getBytes();
+        configData = """
+                FOO = "BAR"
+                FOO = "BAZ"
+                FOO = "SHAZAM"
+                FOO != "*"
+                """.getBytes(UTF_8);
         str = new ByteArrayInputStream(configData);
         c = ConfigUtil.getConfigInfo(str);
         assertNull(c.findStringEntry("FOO"), "No entry for string match");
@@ -255,7 +280,12 @@ class ServiceConfigGuideTest extends UnitTest {
         assertFalse(set.contains("SHAZAM"), "Entry not in set");
 
         // Test out the mapping methods
-        configData = ("FOO_ONE = \"BAR\"\n" + "FOO_TWO = \"BAZ\"\n" + "FOO_THREE = \"SHAZAM\"\n" + "FOO_four = \"blaze\"\n").getBytes();
+        configData = """
+                FOO_ONE = "BAR"
+                FOO_TWO = "BAZ"
+                FOO_THREE = "SHAZAM"
+                FOO_four = "blaze"
+                """.getBytes(UTF_8);
         str = new ByteArrayInputStream(configData);
         c = ConfigUtil.getConfigInfo(str);
         assertEquals("BAR", c.findStringEntry("FOO_ONE"), "Get entry");
@@ -284,8 +314,8 @@ class ServiceConfigGuideTest extends UnitTest {
         List<String> values = new ArrayList<>(map.values());
         assertNotNull(map, "Mapped entries");
         assertEquals(4, map.size(), "Mapped all entries");
-        assertEquals("ONE", keys.get(0), "Mapped key one");
-        assertEquals("BAR", values.get(0), "Mapped value one");
+        assertEquals("ONE", keys.getFirst(), "Mapped key one");
+        assertEquals("BAR", values.getFirst(), "Mapped value one");
         assertEquals("TWO", keys.get(1), "Mapped key two");
         assertEquals("BAZ", values.get(1), "Mapped value two");
         assertEquals("THREE", keys.get(2), "Mapped key three");
@@ -305,12 +335,39 @@ class ServiceConfigGuideTest extends UnitTest {
 
     @Test
     void testEntryPrimitives() throws IOException {
-        final byte[] configData =
-                ("INTEGER = \"123\"\n" + "LONG = \"123456\"\n" + "DOUBLE = \"12345678\"\n" + "BOOLEANT = \"TRUE\"\n" + "BOOLEANF = \"FALSE\"\n"
-                        + "BOOLEANQ = \"BOGUS\"\n" + "SZP = \"123\"\n" + "SZB = \"123b\"\n" + "SZK = \"123k\"\n" + "SZM = \"123m\"\n"
-                        + "SZG = \"123g\"\n" + "SZT = \"123t\"\n" + "SZQ = \"red balloons\"\n" + "SZ1 = \"111\"\n" + "SZ2 = \"222\"\n"
-                        + "SZ3 = \"333\"\n" + "SZ4 = \"444\"\n" + "SZ5 = \"555\"\n" + "SZ6 = \"666\"\n" + "SZ7 = \"777\"\n" + "SZ8 = \"888\"\n"
-                        + "SZ9 = \"999\"\n" + "SZ0 = \"000\"\n" + "STRING = \"chars\"\n" + "LONG2 = 12345678901234").getBytes();
+        final byte[] configData = """
+                INTEGER = "123"
+                LONG = "123456"
+                DOUBLE = "12345678"
+                BOOLEANT = "TRUE"
+                BOOLEANF = "FALSE"
+                BOOLEANQ = "BOGUS"
+                SZP = "123"
+                SZB = "123b"
+                SZK = "123k"
+                SZM = "123m"
+                SZG = "123g"
+                SZT = "123t"
+                SZQ = "red balloons"
+                SZ1 = "111"
+                SZ2 = "222"
+                SZ3 = "333"
+                SZ4 = "444"
+                SZ5 = "555"
+                SZ6 = "666"
+                SZ7 = "777"
+                SZ8 = "888"
+                SZ9 = "999"
+                SZ0 = "000"
+                STRING = "chars"
+                LONG2 = 12345678901234
+                OBJECTM = "MATCH_VALUE"
+                DOUBLE1 = 0.5
+                DOUBLE2 = "0.5"
+                DOUBLE3 = "1.0E7"
+                DOUBLE4 = "10000000.0"
+                DOUBLE5 = 10000000.0
+                """.getBytes(UTF_8);
         final ByteArrayInputStream str = new ByteArrayInputStream(configData);
         final Configurator c = ConfigUtil.getConfigInfo(str);
         assertEquals(123, c.findIntEntry("INTEGER", 456), "Int entry with def");
@@ -324,6 +381,12 @@ class ServiceConfigGuideTest extends UnitTest {
         final double d2 = 456;
         assertEquals(d, c.findDoubleEntry("DOUBLE", d2), 0d);
         assertEquals(d2, c.findDoubleEntry("BLUBBER", d2), 0d);
+
+        assertEquals(0.5, c.findDoubleEntry("DOUBLE1", 1.0), "Double entry");
+        assertEquals(0.5, c.findDoubleEntry("DOUBLE2", 1.0), "Double entry");
+        assertEquals(10000000.0, c.findDoubleEntry("DOUBLE3", 1.0), "Double entry");
+        assertEquals(10000000.0, c.findDoubleEntry("DOUBLE4", 1.0), "Double entry");
+        assertEquals(10000000.0, c.findDoubleEntry("DOUBLE5", 1.0), "Double entry");
 
         assertTrue(c.findBooleanEntry("BOOLEANT", false), "Boolean entry");
         assertFalse(c.findBooleanEntry("BOOLEANF", true), "Boolean entry");
@@ -352,6 +415,9 @@ class ServiceConfigGuideTest extends UnitTest {
         assertEquals(888L, c.findSizeEntry("SZ8", -1L), "Size digit check");
         assertEquals(999L, c.findSizeEntry("SZ9", -1L), "Size digit check");
         assertEquals(0L, c.findSizeEntry("SZ0", -1L), "Size digit check");
+
+        assertEquals(TestType.MATCH_VALUE, c.findObjectEntry("OBJECTM", TestType::valueOf, TestType.DEFAULT_VALUE));
+        assertEquals(TestType.DEFAULT_VALUE, c.findObjectEntry("OBJECTD", TestType::valueOf, TestType.DEFAULT_VALUE));
     }
 
     @Test
@@ -366,21 +432,21 @@ class ServiceConfigGuideTest extends UnitTest {
         final String[] t = {"This is a wa\ufb04e test \\xyz123 123", "This is a wa\ufb04", extValue.toString(), extValue.toString()};
 
         for (int i = 0; i < s.length; i++) {
-            final ServiceConfigGuide sc = new ServiceConfigGuide(new ByteArrayInputStream(s[i].getBytes()));
+            final ServiceConfigGuide sc = new ServiceConfigGuide(new ByteArrayInputStream(s[i].getBytes(UTF_8)));
             assertEquals(t[i], sc.findStringEntry("FOO", null), "UTF8 entry conversion failed in slot " + i);
         }
     }
 
     @Test
     void testCreateDirAndFile(@TempDir final Path tdir) throws IOException {
-        final Path tfile = Paths.get(tdir.toString(), "foo-file.txt");
-        final Path t2file = Paths.get(tdir.toString(), "subdir", "blubdir", "bar-file.txt");
+        final Path tfile = Path.of(tdir.toString(), "foo-file.txt");
+        final Path t2file = Path.of(tdir.toString(), "subdir", "blubdir", "bar-file.txt");
         String s =
                 "CREATE_DIRECTORY = \"" + tdir + "\"\n" + "CREATE_FILE = \"" + tfile + "\"\n" + "CREATE_FILE = \""
                         + tfile + "\"\n" + "CREATE_FILE = \"" + t2file + "\"\n";
         s = s.replace('\\', '/');
 
-        new ServiceConfigGuide(new ByteArrayInputStream(s.getBytes()));
+        new ServiceConfigGuide(new ByteArrayInputStream(s.getBytes(UTF_8)));
         assertTrue(Files.exists(tdir), "Directory creation failed for " + tdir + " in " + s);
         assertTrue(Files.exists(tfile) && Files.isReadable(tfile), "File creation failed for " + tfile + " in " + s);
         assertTrue(Files.exists(t2file) && Files.isReadable(t2file), "File and directory creation failed for " + t2file + " in " + s);
@@ -390,12 +456,20 @@ class ServiceConfigGuideTest extends UnitTest {
 
     @Test
     void testMagicSubstitutions() throws IOException {
-        final String s =
-                "TGT_HOST = \"MYHOST\"\n" + "TGT_DOMAIN = \"MYDOMAIN\"\n" + "TGT_PORT = \"9999\"\n" + "DEBUG = \"true\"\n" + "MYHOST = \"@{HOST}\"\n"
-                        + "MYPROJ = \"@{PRJ_BASE}/bin\"\n" + "MYTMP = \"@{TMPDIR}\"\n" + "MYBOGUS = \"@{HEREITIS}\"\n"
-                        + "MYURL = \"http://@{TGT_HOST}.@{TGT_DOMAIN}:@{TGT_PORT}/\"\n" + "MYLIB = \"thelib-@{OS.NAME}-@{OS.VER}-@{OS.ARCH}.so\"\n"
-                        + "MYCFG = \"@{CONFIG_DIR}@{/}TheStuff.cfg\"\n";
-        final ServiceConfigGuide sc = new ServiceConfigGuide(new ByteArrayInputStream(s.getBytes()));
+        final String s = """
+                TGT_HOST = "MYHOST"
+                TGT_DOMAIN = "MYDOMAIN"
+                TGT_PORT = "9999"
+                DEBUG = "true"
+                MYHOST = "@{HOST}"
+                MYPROJ = "@{PRJ_BASE}/bin"
+                MYTMP = "@{TMPDIR}"
+                MYBOGUS = "@{HEREITIS}"
+                MYURL = "http://@{TGT_HOST}.@{TGT_DOMAIN}:@{TGT_PORT}/"
+                MYLIB = "thelib-@{OS.NAME}-@{OS.VER}-@{OS.ARCH}.so"
+                MYCFG = "@{CONFIG_DIR}@{/}TheStuff.cfg"
+                """;
+        final ServiceConfigGuide sc = new ServiceConfigGuide(new ByteArrayInputStream(s.getBytes(UTF_8)));
 
         assertEquals("@{HEREITIS}", sc.findStringEntry("MYBOGUS"), "Replacement of bogus key is unexpected");
 
@@ -432,7 +506,7 @@ class ServiceConfigGuideTest extends UnitTest {
         final File scfile = File.createTempFile("temp", ".cfg");
         scfile.deleteOnExit();
         try (OutputStream os = Files.newOutputStream(scfile.toPath())) {
-            os.write(cdata.getBytes());
+            os.write(cdata.getBytes(UTF_8));
         }
 
         final ServiceConfigGuide sc3 = new ServiceConfigGuide(scfile.getAbsolutePath());
@@ -443,17 +517,27 @@ class ServiceConfigGuideTest extends UnitTest {
 
     @Test
     void testMerge() throws IOException {
-        final byte[] configData = ("FOO = \"BAR\"\n" + "FOO = \"CAT\"\n" + "FOO = \"BAZ\"\n" + "KEY1 = \"VAL1\"\n").getBytes();
+        final byte[] configData = """
+                FOO = "BAR"
+                FOO = "CAT"
+                FOO = "BAZ"
+                KEY1 = "VAL1"
+                """.getBytes(UTF_8);
         final ByteArrayInputStream str = new ByteArrayInputStream(configData);
         final Configurator c1 = ConfigUtil.getConfigInfo(str);
-        final byte[] configData2 = ("FOO = \"BAR2\"\n" + "FOO = \"CAT2\"\n" + "FOO = \"BAZ2\"\n" + "KEY2 = \"VAL2\"\n").getBytes();
+        final byte[] configData2 = """
+                FOO = "BAR2"
+                FOO = "CAT2"
+                FOO = "BAZ2"
+                KEY2 = "VAL2"
+                """.getBytes(UTF_8);
         final ByteArrayInputStream str2 = new ByteArrayInputStream(configData2);
         final Configurator c2 = ConfigUtil.getConfigInfo(str2);
 
         c1.merge(c2);
         assertEquals("BAR2", c1.findStringEntry("FOO"), "Newly merged entry is first");
         // #997 FIX -- Ordering is now correctly [BAR2,CAT2,BAZ2,BAR,CAT,BAZ]
-        assertEquals("BAR2", c1.findEntries("FOO").get(0), "Merge contains union of values - first merged");
+        assertEquals("BAR2", c1.findEntries("FOO").getFirst(), "Merge contains union of values - first merged");
         assertEquals("CAT2", c1.findEntries("FOO").get(1), "Merge contains union of values - second merged");
         assertEquals("BAZ2", c1.findEntries("FOO").get(2), "Merge contains union of values - third merged");
         assertEquals("BAR", c1.findEntries("FOO").get(3), "Merge contains union of values - first original");
@@ -465,10 +549,19 @@ class ServiceConfigGuideTest extends UnitTest {
 
     @Test
     void testMergeRemoval() throws IOException {
-        final byte[] configData = ("FOO = \"BAR\"\n" + "FOO = \"BAZ\"\n" + "KEY1 = \"VAL1\"\n" + "KEY1 = \"VAL2\"\n").getBytes();
+        final byte[] configData = """
+                FOO = "BAR"
+                FOO = "BAZ"
+                KEY1 = "VAL1"
+                KEY1 = "VAL2"
+                """.getBytes(UTF_8);
         final ByteArrayInputStream str = new ByteArrayInputStream(configData);
         final Configurator c1 = ConfigUtil.getConfigInfo(str);
-        final byte[] configData2 = ("FOO != \"*\"\n" + "FOO = \"ZUB\"\n" + "KEY1 != \"VAL2\"\n").getBytes();
+        final byte[] configData2 = """
+                FOO != "*"
+                FOO = "ZUB"
+                KEY1 != "VAL2"
+                """.getBytes(UTF_8);
         final ByteArrayInputStream str2 = new ByteArrayInputStream(configData2);
         final Configurator c2 = ConfigUtil.getConfigInfo(str2);
 
@@ -484,8 +577,8 @@ class ServiceConfigGuideTest extends UnitTest {
         final String priname = dir + "/primary.cfg";
         final String impname = dir + "/import.cfg";
 
-        final byte[] primary = ("IMPORT_FILE = \"" + impname + "\"\n").getBytes();
-        final byte[] importfile = "FOO = \"BAR\"\n".getBytes();
+        final byte[] primary = ("IMPORT_FILE = \"" + impname + "\"\n").getBytes(UTF_8);
+        final byte[] importfile = "FOO = \"BAR\"\n".getBytes(UTF_8);
 
         try {
             assertTrue(Executrix.writeDataToFile(primary, priname));
@@ -504,10 +597,10 @@ class ServiceConfigGuideTest extends UnitTest {
         final String priname = dir + "/primary.cfg";
         final String impname = dir + "/import.cfg";
 
-        final byte[] primary = ("IMPORT_FILE = \"" + impname + "\"\n").getBytes();
+        final byte[] primary = ("IMPORT_FILE = \"" + impname + "\"\n").getBytes(UTF_8);
 
         String result = "";
-        String importFileName = Paths.get(impname).getFileName().toString();
+        String importFileName = Path.of(impname).getFileName().toString();
 
         try {
             assertTrue(Executrix.writeDataToFile(primary, priname));
@@ -530,8 +623,8 @@ class ServiceConfigGuideTest extends UnitTest {
         final String priname = dir + "/primary.cfg";
         final String optname = dir + "/optional.cfg";
 
-        final byte[] primary = ("FOO = \"BAR\"\nOPT_IMPORT_FILE = \"" + optname + "\"\n").getBytes();
-        final byte[] optional = "FOO = \"BAR2\"\n".getBytes();
+        final byte[] primary = ("FOO = \"BAR\"\nOPT_IMPORT_FILE = \"" + optname + "\"\n").getBytes(UTF_8);
+        final byte[] optional = "FOO = \"BAR2\"\n".getBytes(UTF_8);
 
         final Configurator c;
         try {
@@ -549,7 +642,7 @@ class ServiceConfigGuideTest extends UnitTest {
     @Test
     void testOptImportWhenOptionalFileDoesNotExist(@TempDir final Path dir) throws IOException {
         final String priname = dir + "/primary.cfg";
-        final byte[] primary = "FOO = \"BAR\"\nOPT_IMPORT_FILE = \"/tmp/bogus.cfg\"\n".getBytes();
+        final byte[] primary = "FOO = \"BAR\"\nOPT_IMPORT_FILE = \"/tmp/bogus.cfg\"\n".getBytes(UTF_8);
 
         final Configurator c;
         try {
@@ -566,8 +659,8 @@ class ServiceConfigGuideTest extends UnitTest {
         final String priname = dir + "/primary.cfg";
         final String optname = dir + "/optional.cfg";
 
-        final byte[] primary = ("FOO = \"BAR\"\nOPT_IMPORT_FILE = \"" + optname + "\"\n").getBytes();
-        final byte[] optional = "FOO = \"BAR2\"\"\nBAD = \"LINE\"".getBytes();
+        final byte[] primary = ("FOO = \"BAR\"\nOPT_IMPORT_FILE = \"" + optname + "\"\n").getBytes(UTF_8);
+        final byte[] optional = "FOO = \"BAR2\"\"\nBAD = \"LINE\"".getBytes(UTF_8);
         try {
             assertTrue(Executrix.writeDataToFile(primary, priname));
             assertTrue(Executrix.writeDataToFile(optional, optname));
@@ -678,7 +771,7 @@ class ServiceConfigGuideTest extends UnitTest {
                 config.addEntry(key, value);
                 // add non-prefixed entry to expected map (prefix gets stripped during findStringMatchMultiMap call)
                 // UPPERCASE the key to match findStringMatchMultiMap retrieval behavior
-                expected.computeIfAbsent(preserveCase ? k : k.toUpperCase(Locale.getDefault()), v -> new LinkedHashSet<>()).add(value);
+                expected.computeIfAbsent(preserveCase ? k : k.toUpperCase(Locale.ROOT), v -> new LinkedHashSet<>()).add(value);
             }
         }
         Map<String, Set<String>> actual = config.findStringMatchMultiMap(prefix, preserveCase, ORDERED);
@@ -699,4 +792,7 @@ class ServiceConfigGuideTest extends UnitTest {
 
     }
 
+    private enum TestType {
+        DEFAULT_VALUE, MATCH_VALUE
+    }
 }

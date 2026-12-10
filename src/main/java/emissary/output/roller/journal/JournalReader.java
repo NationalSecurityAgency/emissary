@@ -12,7 +12,6 @@ import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -25,6 +24,7 @@ import static emissary.output.roller.journal.Journal.EXT;
 import static emissary.output.roller.journal.Journal.MAGIC;
 import static emissary.output.roller.journal.Journal.NINE;
 import static emissary.output.roller.journal.Journal.SEP;
+import static java.nio.charset.StandardCharsets.UTF_8;
 
 /**
  * Encapsulates logic to read/deserialize a BG Journal file.
@@ -144,7 +144,7 @@ public class JournalReader implements Closeable {
         byte[] keyBytes = new byte[len];
         read(len);
         b.get(keyBytes);
-        return new String(keyBytes);
+        return new String(keyBytes, UTF_8);
     }
 
     // attempts to read limit bytes from buffer
@@ -201,7 +201,7 @@ public class JournalReader implements Closeable {
     @SuppressWarnings("SystemOut")
     public static void main(String[] args) throws Exception {
         String path = args[0];
-        try (JournalReader jr = new JournalReader(Paths.get(path))) {
+        try (JournalReader jr = new JournalReader(Path.of(path))) {
             Journal j = jr.getJournal();
             System.out.println("Journal File: " + path);
             System.out.println("Journal Version: " + j.getKey());

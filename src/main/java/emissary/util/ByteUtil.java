@@ -11,7 +11,10 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
+
+import static java.nio.charset.StandardCharsets.UTF_8;
 
 /**
  * Common place for the logic to glue byte arrays back together. This is error-prone and shouldn't be thought about any
@@ -286,10 +289,10 @@ public class ByteUtil {
         }
         if (eolnPos != -1) {
             // String up to the found \n pos
-            ret = new String(data, pos, eolnPos - pos + 1);
+            ret = new String(data, pos, eolnPos - pos + 1, UTF_8);
         } else {
             // String to end of buffer
-            ret = new String(data, pos, data.length - pos);
+            ret = new String(data, pos, data.length - pos, UTF_8);
         }
         return ret;
     }
@@ -325,16 +328,7 @@ public class ByteUtil {
             final MessageDigest md = MessageDigest.getInstance("SHA-256");
             final byte[] hash = md.digest(bytes);
 
-            final StringBuilder hexString = new StringBuilder(2 * hash.length);
-            for (byte b : hash) {
-                final String hex = Integer.toHexString(0xff & b);
-
-                if (hex.length() == 1) {
-                    hexString.append('0');
-                }
-                hexString.append(hex);
-            }
-            return hexString.toString();
+            return HexFormat.of().formatHex(hash);
         } catch (NoSuchAlgorithmException e) {
             return null;
         }

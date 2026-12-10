@@ -4,8 +4,9 @@ import jakarta.annotation.Nullable;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
+
+import static java.nio.charset.StandardCharsets.UTF_8;
 
 /**
  * Tracks written progress of a corresponding file. Some formats within the framework don't lend themselves to knowing
@@ -19,7 +20,7 @@ public final class Journal {
 
     static final byte SEP = 0x00;
     // 6 byte magic
-    static final byte[] MAGIC = "BGJRNL".getBytes();
+    static final byte[] MAGIC = "BGJRNL".getBytes(UTF_8);
     static final byte CURRENT_VERSION = 1;
     static final int ENTRY_LENGTH = 1024;
     // eight bytes and a null separator
@@ -39,7 +40,7 @@ public final class Journal {
     }
 
     public List<JournalEntry> getEntries() {
-        return Collections.unmodifiableList(entries);
+        return List.copyOf(entries);
     }
 
     void setVersion(byte b) {
@@ -75,7 +76,7 @@ public final class Journal {
      */
     @Nullable
     public JournalEntry getLastEntry() {
-        return entries.isEmpty() ? null : entries.get(entries.size() - 1);
+        return entries.isEmpty() ? null : entries.getLast();
     }
 
     /**

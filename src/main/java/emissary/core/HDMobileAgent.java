@@ -11,11 +11,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 
+import java.io.Serial;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * This mobile agent carries around an ArrayList of payload that can be added onto instead of sprouting. The agent is
@@ -27,6 +29,7 @@ public class HDMobileAgent extends MobileAgent {
     protected static final Logger logger = LoggerFactory.getLogger(HDMobileAgent.class);
 
     // Serializability
+    @Serial
     static final long serialVersionUID = 786319119844306571L;
 
     // What we carry around with us
@@ -94,6 +97,7 @@ public class HDMobileAgent extends MobileAgent {
      * @return true
      */
     public synchronized boolean addPayload(final IBaseDataObject p) {
+        backfillTld(Collections.singleton(p));
         return this.payloadList.add(p);
     }
 
@@ -104,7 +108,33 @@ public class HDMobileAgent extends MobileAgent {
      * @return true
      */
     public synchronized boolean addPayload(final Collection<IBaseDataObject> c) {
+        backfillTld(c);
         return this.payloadList.addAll(c);
+    }
+
+    private void backfillTld(final Collection<IBaseDataObject> incoming) {
+        IBaseDataObject root = findFamilyRoot(this.payloadList);
+        if (root == null) {
+            root = findFamilyRoot(incoming);
+        }
+        if (root == null) {
+            return;
+        }
+        for (final IBaseDataObject member : incoming) {
+            if (member != null && member.getTld() == null && member.shortName().contains(Family.SEP)) {
+                member.setTld(root);
+            }
+        }
+    }
+
+    @Nullable
+    private static IBaseDataObject findFamilyRoot(final Collection<IBaseDataObject> family) {
+        for (final IBaseDataObject member : family) {
+            if (member != null && !member.shortName().contains(Family.SEP)) {
+                return member;
+            }
+        }
+        return null;
     }
 
     /**
@@ -155,6 +185,7 @@ public class HDMobileAgent extends MobileAgent {
     }
 
     @Override
+    // The cast to Collection<IBaseDataObject> is safe here since the Collection branch was validated above
     @SuppressWarnings("unchecked")
     public synchronized void go(final Object payload, final IServiceProviderPlace arrivalPlace) {
         if (payload instanceof IBaseDataObject) {
@@ -227,7 +258,7 @@ public class HDMobileAgent extends MobileAgent {
                     for (final IBaseDataObject slug : this.payloadList) {
                         final DirectoryEntry slugLastPlaceVisited = slug.getLastPlaceVisited();
 
-                        if (slug != mypayload
+                        if (!slug.equals(mypayload)
                                 && slug.searchCurrentForm(primaryCurrentForm) > -1
                                 && ((primaryLastEntry == null && slugLastPlaceVisited == null) || (primaryLastEntry != null
                                         && slugLastPlaceVisited != null && slugLastPlaceVisited.getKey().equals(primaryLastEntry.getKey())))) {
@@ -292,7 +323,7 @@ public class HDMobileAgent extends MobileAgent {
                 logger.debug("Got null newEntry for {} looking for a better payload...", mypayload.shortName());
                 for (int i = 0; i < payloadCount(); i++) {
                     final IBaseDataObject p = getPayload(i);
-                    if (p == mypayload) {
+                    if (p.equals(mypayload)) {
                         continue;
                     }
                     setParallelTrackingInfoFor(p);
@@ -562,7 +593,7 @@ public class HDMobileAgent extends MobileAgent {
         if (this.payloadList != null && !this.payloadList.isEmpty()) {
             // Avoid synchronizing this [don't call getPayload()]
             try {
-                sn = this.payloadList.get(0).shortName();
+                sn = this.payloadList.getFirst().shortName();
                 sz = this.payloadList.size();
             } catch (Throwable ignored) {
                 // empty catch block
@@ -599,4 +630,24 @@ public class HDMobileAgent extends MobileAgent {
         return this.timeToQuit;
     }
 
+    /**
+     * Return a reference to the payload of this agent
+     */
+    @Override
+    @Nullable
+    public String getShortName() {
+        return Optional.ofNullable(this.payloadList)
+                .flatMap(list -> list.stream().findFirst())
+                .map(IBaseDataObject::shortName)
+                .orElse(null);
+    }
+
+    @Override
+    @Nullable
+    public String getPayloadCurrentForm() {
+        return Optional.ofNullable(this.payloadList)
+                .flatMap(list -> list.stream().findFirst())
+                .map(IBaseDataObject::currentForm)
+                .orElse(null);
+    }
 }

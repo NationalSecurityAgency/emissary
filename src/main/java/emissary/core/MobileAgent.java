@@ -17,6 +17,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 
+import java.io.Serial;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashSet;
@@ -30,6 +31,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public abstract class MobileAgent implements IMobileAgent, MobileAgentMBean {
 
     // Serializable
+    @Serial
     static final long serialVersionUID = 2656898442450171891L;
 
     // Our logger
@@ -123,6 +125,14 @@ public abstract class MobileAgent implements IMobileAgent, MobileAgentMBean {
     }
 
     /**
+     * Get the mobile agent thread id
+     */
+    @Override
+    public long getThreadId() {
+        return this.thread.threadId();
+    }
+
+    /**
      * Runnable interface, starts this agent running on its own thread. It will wait unless it has a payload and a place to
      * start with. You can set both of these items at once using the <em>go</em> method, which will then notify us to come
      * out of the wait state and process the payload
@@ -149,7 +159,7 @@ public abstract class MobileAgent implements IMobileAgent, MobileAgentMBean {
 
                 if (isInUse()) {
                     logger.debug("Starting work for {}", agentId());
-                    MDC.put(MDCConstants.SHORT_NAME, getPayload().shortName());
+                    MDC.put(MDCConstants.SHORT_NAME, getShortName());
                     try {
                         agentControl(this.arrivalPlace);
                     } catch (Throwable throwable) {
@@ -254,6 +264,21 @@ public abstract class MobileAgent implements IMobileAgent, MobileAgentMBean {
     @Override
     public synchronized IBaseDataObject getPayload() {
         return this.payload;
+    }
+
+    /**
+     * Return a reference to the payload of this agent
+     */
+    @Override
+    @Nullable
+    public String getShortName() {
+        return this.payload == null ? null : this.payload.shortName();
+    }
+
+    @Override
+    @Nullable
+    public String getPayloadCurrentForm() {
+        return this.payload == null ? null : this.payload.currentForm();
     }
 
     /**
@@ -381,7 +406,7 @@ public abstract class MobileAgent implements IMobileAgent, MobileAgentMBean {
     protected final void checkInterrupt(final IServiceProviderPlace place) {
         if (Thread.interrupted()) {
             // this should NEVER happen. if it does, we've done something bad
-            if (this.thread != Thread.currentThread()) {
+            if (!this.thread.equals(Thread.currentThread())) {
                 logger.error("MobileAgent thread instance is not the current thread. Instance thread: {} \tCurrent thread: {}", this.thread,
                         Thread.currentThread());
             }
@@ -397,13 +422,17 @@ public abstract class MobileAgent implements IMobileAgent, MobileAgentMBean {
 
     protected TimedResource resourceWatcherStart(final IServiceProviderPlace place) {
         TimedResource tr = TimedResource.EMPTY;
-        // CoordinationPlaces are tracked individually
-        if (!(place instanceof CoordinationPlace)) {
-            try {
-                tr = ResourceWatcher.lookup().starting(this, place);
-            } catch (EmissaryException ex) {
-                logger.debug("No resource monitoring enabled");
+        try {
+            ResourceWatcher watcher = ResourceWatcher.lookup();
+            if (place instanceof CoordinationPlace) {
+                // Stats-only: child places are already tracked/interruptible individually,
+                // so don't subject the outer coordination to a second watchdog timeout.
+                tr = watcher.startingWithoutTracking(this, place);
+            } else {
+                tr = watcher.starting(this, place);
             }
+        } catch (EmissaryException ex) {
+            logger.debug("No resource monitoring enabled");
         }
         return (tr == null) ? TimedResource.EMPTY : tr;
     }
@@ -679,8 +708,7 @@ public abstract class MobileAgent implements IMobileAgent, MobileAgentMBean {
         // Allow this to be null to that derived classes
         // can handle the setting of their payload and still
         // be able to use this method
-        if (dataObject != null) {
-            final IBaseDataObject d = (IBaseDataObject) dataObject;
+        if (dataObject instanceof IBaseDataObject d) {
             logger.debug("Setting payload {}", d.shortName());
             setPayload(d);
             setAgentId(d.shortName());

@@ -57,7 +57,7 @@ public class OSReleaseUtil {
 
     static String getMajorReleaseVersion(Path osReleasePath) {
         try {
-            return String.format(Locale.getDefault(), "%d", (int) Float.parseFloat(getVersionId(osReleasePath)));
+            return String.format(Locale.ROOT, "%d", (int) Float.parseFloat(getVersionId(osReleasePath)));
         } catch (NumberFormatException e) {
             // support x.y.z format
             return StringUtils.substringBefore(getVersionId(osReleasePath), ".");
@@ -75,19 +75,6 @@ public class OSReleaseUtil {
 
     static boolean isUbuntu(Path osReleasePath) {
         return isOsName(osReleasePath, "ubuntu") || isOsLike(osReleasePath, "ubuntu");
-    }
-
-    /**
-     * Use the /etc/os-release file to determine if the OS is CentOS
-     *
-     * @return true if CentOS is found, false otherwise
-     */
-    public static boolean isCentOs() {
-        return isCentOs(OS_RELEASE_PATH);
-    }
-
-    static boolean isCentOs(Path osReleasePath) {
-        return isOsName(osReleasePath, "centos");
     }
 
     /**

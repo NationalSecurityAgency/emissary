@@ -17,6 +17,7 @@ import java.io.FileOutputStream;
 import java.util.ArrayList;
 import java.util.List;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -68,13 +69,13 @@ class FTestWorkSpaceMaxBundleSize extends FunctionalTest {
         workingFilePaths.add(testfile3.getName());
         testfile3.deleteOnExit();
         FileOutputStream os = new FileOutputStream(testfile);
-        os.write("This is a test".getBytes());
+        os.write("This is a test".getBytes(UTF_8));
         os.close();
         os = new FileOutputStream(testfile2);
-        os.write("This is an even bigger test file!".getBytes());
+        os.write("This is an even bigger test file!".getBytes(UTF_8));
         os.close();
         os = new FileOutputStream(testfile3);
-        os.write("This is a 3rd test.".getBytes());
+        os.write("This is a 3rd test.".getBytes(UTF_8));
         os.close();
 
         // start jetty and directory services
@@ -110,8 +111,8 @@ class FTestWorkSpaceMaxBundleSize extends FunctionalTest {
     private void createWorkspace(String namespace, int maxCount, long maxBytes) throws Exception {
         // Create and configure a WorkSpace
         space =
-                new MyWorkSpace(FeedCommand.parse(FeedCommand.class, new String[] {"-nsname", namespace, "-c", TMPDIR, "-i",
-                        TMPDIR + "/test/space/in:10"}));
+                new MyWorkSpace(FeedCommand.parse(FeedCommand.class, "-nsname", namespace, "-c", TMPDIR, "-i",
+                        TMPDIR + "/test/space/in:10"));
         space.setEatPrefix(TMPDIR + "/test/space/in");
         space.setOutputRoot(TMPDIR + "/test/space/out");
         space.setCaseId("space1case");

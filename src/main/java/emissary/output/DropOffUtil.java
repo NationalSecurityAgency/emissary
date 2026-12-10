@@ -20,13 +20,12 @@ import java.io.IOException;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.Date;
 import java.util.HashMap;
@@ -45,12 +44,13 @@ import static emissary.core.constants.Parameters.FILE_ABSOLUTEPATH;
 import static emissary.core.constants.Parameters.ORIGINAL_FILENAME;
 import static emissary.util.TimeUtil.DATE_ISO_8601;
 import static emissary.util.TimeUtil.getDateOrdinalWithTime;
+import static java.nio.charset.StandardCharsets.UTF_8;
 
 public class DropOffUtil {
     protected static final Logger logger = LoggerFactory.getLogger(DropOffUtil.class);
 
     protected static final String SEPARATOR = FileSystems.getDefault().getSeparator();
-    protected static final String OS_NAME = System.getProperty("os.name").toUpperCase(Locale.getDefault());
+    protected static final String OS_NAME = System.getProperty("os.name").toUpperCase(Locale.ROOT);
 
     protected String unixRoot;
 
@@ -72,7 +72,7 @@ public class DropOffUtil {
 
     // Items for generating random filenames
     protected static final SecureRandom prng = new SecureRandom();
-    protected static final byte[] ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".getBytes();
+    protected static final byte[] ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".getBytes(UTF_8);
     protected String prefix = "TXT";
     protected boolean uuidInOutputFilenames = true;
     protected int maxFilextLen = Integer.MAX_VALUE;
@@ -207,7 +207,7 @@ public class DropOffUtil {
         // If a file already exists under this name, we're going
         // to have to move it aside. This is going to break the link
         // if it is an attachment to another parent document.
-        final Path theFile = Paths.get(fileName);
+        final Path theFile = Path.of(fileName);
         try {
             Files.deleteIfExists(theFile);
         } catch (IOException e) {
@@ -224,7 +224,7 @@ public class DropOffUtil {
      */
     public boolean setupPath(final String fileName) {
         final String pathName = fileName.substring(0, fileName.lastIndexOf(SEPARATOR));
-        final Path thePath = Paths.get(pathName);
+        final Path thePath = Path.of(pathName);
 
         // If the specified output directory doesn't exist try creating it
         if (!Files.exists(thePath)) {
@@ -237,7 +237,7 @@ public class DropOffUtil {
                 }
                 if (!Files.exists(thePath)) {
                     try {
-                        Thread.sleep(50L * tryCount);
+                        Thread.sleep(Duration.ofMillis(50L * tryCount));
                     } catch (InterruptedException e) {
                         Thread.currentThread().interrupt();
                     }
@@ -331,87 +331,76 @@ public class DropOffUtil {
 
                 if (x == c) {
                     switch (t) {
-                        case 'U':
+                        case 'U' -> {
                             if (tld != null) {
                                 sb.append(nvl(tld.getParameter("UserName"), "no-userid"));
                             } else if (d != null) {
                                 sb.append(nvl(d.getParameter("UserName"), "no-userid"));
                             }
-                            break;
-                        case 'S':
+                        }
+                        case 'S' -> {
                             if (d != null) {
                                 sb.append(d.shortName());
                             }
-                            break;
-                        case 'I':
+                        }
+                        case 'I' -> {
                             if (d != null) {
                                 sb.append(d.getFilename());
                             }
-                            break;
-                        case 'i':
+                        }
+                        case 'i' -> {
                             if (d != null) {
                                 sb.append(d.getFilename().replaceAll("[/\\\\]", "_"));
                             }
-                            break;
-                        case 'P':
+                        }
+                        case 'P' -> {
                             if (d != null) {
                                 sb.append(d.getFilename(), 0, d.getFilename().length() - d.shortName().length());
                             }
-                            break;
-                        case 'p':
+                        }
+                        case 'p' -> {
                             if (d != null) {
                                 sb.append(d.getFilename().substring(0, d.getFilename().length() - d.shortName().length()).replaceAll("[/\\\\]", "_"));
                             }
-                            break;
-                        case 'F':
+                        }
+                        case 'F' -> {
                             if (d != null) {
                                 sb.append(nvl(cleanSpecPath(d.getFileType()), "NONE"));
                             }
-                            break;
-                        case 'L':
+                        }
+                        case 'L' -> {
                             if (d != null) {
                                 sb.append(nvl(d.getParameter("LANGUAGE"), "NONE"));
                             }
-                            break;
-                        case 'G':
+                        }
+                        case 'G' -> {
                             if (tld != null) {
-                                sb.append(datePath(cleanSpecPath(tld.getStringParameter("DTG"))));
+                                sb.append(datePath(cleanSpecPath(tld.getParameterAsString("DTG"))));
                             } else if (d != null) {
-                                sb.append(datePath(cleanSpecPath(d.getStringParameter("DTG"))));
+                                sb.append(datePath(cleanSpecPath(d.getParameterAsString("DTG"))));
                             }
-                            break;
-                        case 'R':
-                            sb.append(getRootPath());
-                            break;
-                        case 'B':
+                        }
+                        case 'R' -> sb.append(getRootPath());
+                        case 'B' -> {
                             if (tld != null) {
                                 sb.append(cleanSpecPath(getBestIdFrom(tld)));
                             } else if (d != null) {
                                 sb.append(cleanSpecPath(getBestIdFrom(d)));
                             }
-                            break;
-                        case 'b':
+                        }
+                        case 'b' -> {
                             sb.append(cleanSpecPath((tld != null) ? getBestIdFrom(tld) : getBestIdFrom(d)));
                             final String sn = d.shortName();
                             final int pos = sn.indexOf(Family.SEP);
                             if (pos > 0) {
                                 sb.append(sn.substring(pos));
                             }
-                            break;
-                        case 'Y':
-                            sb.append(TimeUtil.getDate("yyyy", "GMT"));
-                            break;
-                        case 'M':
-                            sb.append(TimeUtil.getDate("MM", "GMT"));
-                            break;
-                        case 'D':
-                            sb.append(TimeUtil.getDate("dd", "GMT"));
-                            break;
-                        case 'J':
-                            sb.append(TimeUtil.getDate("DDD", "GMT"));
-                            break;
-                        default:
-                            sb.append(c).append(t).append(x);
+                        }
+                        case 'Y' -> sb.append(TimeUtil.getDate("yyyy", "GMT"));
+                        case 'M' -> sb.append(TimeUtil.getDate("MM", "GMT"));
+                        case 'D' -> sb.append(TimeUtil.getDate("dd", "GMT"));
+                        case 'J' -> sb.append(TimeUtil.getDate("DDD", "GMT"));
+                        default -> sb.append(c).append(t).append(x);
                     }
                     i += 2; // SUPPRESS CHECKSTYLE ModifiedControlVariable
                 } else {
@@ -425,7 +414,7 @@ public class DropOffUtil {
                 final int endpos = spec.indexOf("'", i + 7);
                 if (endpos > i + 7) {
                     final String token = spec.substring(i + 7, endpos);
-                    final String value = cleanSpecPath(d.getStringParameter(token));
+                    final String value = cleanSpecPath(d.getParameterAsString(token));
                     sb.append(nvl(value, "NO-" + token));
                     i += 8 + token.length(); // META{'token'} SUPPRESS CHECKSTYLE ModifiedControlVariable
                 } else {
@@ -436,7 +425,7 @@ public class DropOffUtil {
                 final int endpos = spec.indexOf("'", i + 6);
                 if (endpos > i + 6) {
                     final String token = spec.substring(i + 6, endpos);
-                    final String value = cleanSpecPath(tld.getStringParameter(token));
+                    final String value = cleanSpecPath(tld.getParameterAsString(token));
                     sb.append(nvl(value, "NO-" + token));
                     i += 7 + token.length(); // TLD{'token'} SUPPRESS CHECKSTYLE ModifiedControlVariable
                 } else {
@@ -471,8 +460,10 @@ public class DropOffUtil {
      */
     public String getBestIdFrom(final IBaseDataObject d) {
         for (final String s : this.idTokens) {
-            if (!StringUtils.isBlank(d.getStringParameter(s))) {
-                return d.getStringParameter(s);
+            for (final String v : d.getParameterAsStrings(s)) {
+                if (!StringUtils.isBlank(v)) {
+                    return v;
+                }
             }
             if (SHORTNAME.equals(s)) {
                 final String shortName = d.shortName();
@@ -511,8 +502,10 @@ public class DropOffUtil {
     public List<String> getExistingIdsList(final IBaseDataObject d) {
         final List<String> values = new ArrayList<>();
         for (final String s : this.idTokens) {
-            if (!StringUtils.isBlank(d.getStringParameter(s))) {
-                values.add(d.getStringParameter(s));
+            for (final String v : d.getParameterAsStrings(s)) {
+                if (!StringUtils.isBlank(v)) {
+                    values.add(v);
+                }
             }
             if (SHORTNAME.equals(s)) {
                 final String shortName = d.shortName();
@@ -543,9 +536,9 @@ public class DropOffUtil {
         if (StringUtils.isNotEmpty(fileName)) {
             logger.debug("usingPathFromSpec instead of TARGETBIN: {}", fileName);
             return fileName;
-        } else if (tld != null && tld.getStringParameter(TARGETBIN) != null) {
+        } else if (tld != null && tld.hasParameter(TARGETBIN)) {
             logger.debug("TARGETBIN is {}", tld.getParameter(TARGETBIN));
-            return fixFileNameSeparators(tld.getStringParameter(TARGETBIN));
+            return fixFileNameSeparators(tld.getParameterAsString(TARGETBIN));
         } else {
             logger.debug("TARGETBIN is null");
             return "NO-CASE" + SEPARATOR + TimeUtil.getCurrentDate();
@@ -669,7 +662,7 @@ public class DropOffUtil {
     public static String getAndPutFileType(final IBaseDataObject bdo, @Nullable final Map<String, String> metaData, @Nullable final String formsArg) {
         String forms = formsArg;
         if (forms == null) {
-            forms = bdo.getStringParameter(FileTypeCheckParameter.POPPED_FORMS.getFieldName());
+            forms = bdo.getParameterAsConcatString(FileTypeCheckParameter.POPPED_FORMS.getFieldName(), " ");
             if (forms == null) {
                 forms = "";
             }
@@ -677,9 +670,9 @@ public class DropOffUtil {
 
         String fileType;
         if (bdo.hasParameter(FileTypeCheckParameter.FILETYPE.getFieldName())) {
-            fileType = bdo.getStringParameter(FileTypeCheckParameter.FILETYPE.getFieldName());
+            fileType = bdo.getParameterAsString(FileTypeCheckParameter.FILETYPE.getFieldName());
         } else if (bdo.hasParameter(FileTypeCheckParameter.FINAL_ID.getFieldName())) {
-            fileType = bdo.getStringParameter(FileTypeCheckParameter.FINAL_ID.getFieldName());
+            fileType = bdo.getParameterAsString(FileTypeCheckParameter.FINAL_ID.getFieldName());
             logger.debug("FINAL_ID FileType is ({})", fileType);
             if (metaData != null) {
                 metaData.put(FileTypeCheckParameter.FILETYPE.getFieldName(), fileType);
@@ -750,7 +743,7 @@ public class DropOffUtil {
             if (AUTO_GENERATED_ID.equals(s)) {
                 String parentAutoGeneratedId = null;
                 if (tld != null) {
-                    parentAutoGeneratedId = tld.getStringParameter(PARENT_AUTO_GENERATED_ID);
+                    parentAutoGeneratedId = tld.getParameterAsString(PARENT_AUTO_GENERATED_ID);
                 }
                 if (StringUtils.isBlank(parentAutoGeneratedId)) {
                     String uuid = getRandomUuid(d);
@@ -769,7 +762,7 @@ public class DropOffUtil {
                 String uuid = null;
                 // try getting param from the tld
                 if (!StringUtils.isBlank(parentAutoGeneratedId) && (tld != null)) {
-                    uuid = tld.getStringParameter(PARENT_AUTO_GENERATED_ID);
+                    uuid = tld.getParameterAsString(PARENT_AUTO_GENERATED_ID);
                 }
                 if (!StringUtils.isBlank(uuid)) {
                     final String component = d.shortName();
@@ -791,10 +784,10 @@ public class DropOffUtil {
                     return shortName;
                 }
 
-                String path = d.getStringParameter(s);
+                String path = d.getParameterAsString(s);
                 // try getting shortname from the tld
                 if (StringUtils.isBlank(path) && (tld != null)) {
-                    path = tld.getStringParameter(s);
+                    path = tld.getParameterAsString(s);
                 }
                 if (!StringUtils.isBlank(path)) {
                     final String component = d.shortName();
@@ -807,8 +800,8 @@ public class DropOffUtil {
 
             }
             // the param from the tld has priority over any child
-            if ((tld != null) && !StringUtils.isBlank(tld.getStringParameter(s))) {
-                String path = tld.getStringParameter(s);
+            if ((tld != null) && !StringUtils.isBlank(tld.getParameterAsString(s))) {
+                String path = tld.getParameterAsString(s);
                 if (!StringUtils.isBlank(path)) {
                     final String component = d.shortName();
                     final int pos = component.indexOf(Family.SEP);
@@ -819,8 +812,8 @@ public class DropOffUtil {
                 }
             }
             // if the param is not in the tld
-            if (!StringUtils.isBlank(d.getStringParameter(s))) {
-                return d.getStringParameter(s);
+            if (!StringUtils.isBlank(d.getParameterAsString(s))) {
+                return d.getParameterAsString(s);
             }
 
         }
@@ -858,7 +851,7 @@ public class DropOffUtil {
      * @return the language or the default value (never null)
      */
     public String getLanguage(final IBaseDataObject d) {
-        String lang = d.getStringParameter("LANGUAGE");
+        String lang = d.getParameterAsString("LANGUAGE");
         if (lang == null) {
             lang = "NONE";
         }
@@ -882,17 +875,18 @@ public class DropOffUtil {
     @Nullable
     public Date extractEventDateFrom(final IBaseDataObject d, final boolean lastResortDefault) {
         for (final String paramName : this.dateTokens) {
-            final String value = d.getStringParameter(paramName);
-            if (value != null) {
-                try {
-                    ZonedDateTime zdt = FlexibleDateTimeParser.parse(value, DATE_ISO_8601);
-                    if (zdt == null) {
-                        logger.debug("FlexibleDateTimeParser returned null trying to parse EventDate");
-                    } else {
-                        return Date.from(zdt.toInstant());
+            for (final String value : d.getParameterAsStrings(paramName)) {
+                if (value != null) {
+                    try {
+                        ZonedDateTime zdt = FlexibleDateTimeParser.parse(value, DATE_ISO_8601);
+                        if (zdt == null) {
+                            logger.debug("FlexibleDateTimeParser returned null trying to parse EventDate");
+                        } else {
+                            return Date.from(zdt.toInstant());
+                        }
+                    } catch (DateTimeParseException ex) {
+                        logger.debug("Cannot parse EventDate", ex);
                     }
-                } catch (DateTimeParseException ex) {
-                    logger.debug("Cannot parse EventDate", ex);
                 }
             }
         }
@@ -931,7 +925,7 @@ public class DropOffUtil {
             // add the file extension if it is smaller than maxFilextLen
             final String fext = FilenameUtils.getExtension(filename);
             if (StringUtils.isNotBlank(fext) && fext.length() <= maxFilextLen) {
-                extensions.add(fext.toLowerCase(Locale.getDefault()));
+                extensions.add(fext.toLowerCase(Locale.ROOT));
             }
         }
         return extensions;
@@ -945,7 +939,7 @@ public class DropOffUtil {
      * @return The list of filenames found in the field Original-Filename or FILE_ABSOLUTEPATH
      */
     public static List<String> getFullFilepathsFromParams(IBaseDataObject d) {
-        return getFullFilepathsFromParams(d, new String[] {ORIGINAL_FILENAME, FILE_ABSOLUTEPATH});
+        return getFullFilepathsFromParams(d, List.of(ORIGINAL_FILENAME, FILE_ABSOLUTEPATH));
     }
 
     /**
@@ -960,7 +954,7 @@ public class DropOffUtil {
     @Deprecated
     @SuppressWarnings("AvoidObjectArrays")
     public static List<String> getFullFilepathsFromParams(IBaseDataObject d, String[] filenameFields) {
-        return getFullFilepathsFromParams(d, Arrays.asList(filenameFields));
+        return getFullFilepathsFromParams(d, List.of(filenameFields));
     }
 
     /**
@@ -997,24 +991,23 @@ public class DropOffUtil {
 
         // Keep track of parent's filetype to output; relies on the attachments being sorted
         final Map<String, String> parentTypes = new HashMap<>();
-        final IBaseDataObject tld = payloadList.get(0);
+        final IBaseDataObject tld = payloadList.getFirst();
         final List<String> extendedFileTypes = new ArrayList<>();
         parentTypes.put("1", tld.getFileType());
-        for (int i = 0; i < parentParams.size(); i++) {
-            final String param = parentParams.get(i);
+        for (final String param : parentParams) {
             if (tld.hasParameter(param)) {
-                parentTypes.put("1" + param, tld.getStringParameter(param));
+                parentTypes.put("1" + param, tld.getParameterAsString(param));
             }
         }
 
         for (final IBaseDataObject p : payloadList) {
             final int level = StringUtils.countMatches(p.shortName(), Family.SEP) + 1;
             // save specified metadata items for children to grab
-            parentTypes.put("" + level, p.getFileType());
+            parentTypes.put(String.valueOf(level), p.getFileType());
 
             extractUniqueFileExtensions(p);
 
-            if (p.getStringParameter(EXTENDED_FILETYPE) == null) {
+            if (!p.hasParameter(EXTENDED_FILETYPE)) {
                 extendedFileTypes.clear();
                 for (final Map.Entry<String, Collection<Object>> entry : p.getParameters().entrySet()) {
                     final String key = entry.getKey();
@@ -1029,21 +1022,19 @@ public class DropOffUtil {
                 }
                 if (!extendedFileTypes.isEmpty()) {
                     final StringBuilder extft = new StringBuilder(getFileType(p));
-                    for (int j = 0; j < extendedFileTypes.size(); j++) {
-                        final String s = extendedFileTypes.get(j);
+                    for (final String s : extendedFileTypes) {
                         extft.append("//").append(s);
                     }
                     p.setParameter(EXTENDED_FILETYPE, extft.toString());
                 }
             }
 
-            for (int j = 0; j < parentParams.size(); j++) {
-                final String param = parentParams.get(j);
+            for (final String param : parentParams) {
                 if (p.hasParameter(param)) {
-                    parentTypes.put("" + level + param, p.getStringParameter(param));
+                    parentTypes.put(level + param, p.getParameterAsString(param));
                 } else {
                     // Must clear to keep my children from getting their uncle's value
-                    parentTypes.remove("" + level + param);
+                    parentTypes.remove(level + param);
                 }
 
             }
@@ -1052,16 +1043,15 @@ public class DropOffUtil {
                 // then it might want some PARENT info
 
                 final int parentLevel = level - 1;
-                final String pType = parentTypes.get("" + parentLevel);
+                final String pType = parentTypes.get(String.valueOf(parentLevel));
                 if (StringUtils.isNotBlank(pType)) {
                     p.setParameter(PARENT_FILETYPE, pType);
                 } else if (StringUtils.isNotBlank(parentTypes.get("1"))) {
                     p.setParameter(PARENT_FILETYPE, parentTypes.get("1"));
                 }
-                for (int j = 0; j < parentParams.size(); j++) {
-                    final String param = parentParams.get(j);
+                for (final String param : parentParams) {
                     int plvl = parentLevel;
-                    while (plvl > 1 && !parentTypes.containsKey("" + plvl + param)) {
+                    while (plvl > 1 && !parentTypes.containsKey(plvl + param)) {
                         plvl--;
                     }
                     if (StringUtils.isNotBlank(parentTypes.get(plvl + param))) {
@@ -1075,14 +1065,13 @@ public class DropOffUtil {
                 childObjList.sort(new ShortNameComparator());
                 for (final IBaseDataObject child : childObjList) {
                     final int parentLevel = StringUtils.countMatches(child.shortName(), Family.SEP);
-                    final String parentFileType = parentTypes.get("" + parentLevel);
+                    final String parentFileType = parentTypes.get(String.valueOf(parentLevel));
                     if (StringUtils.isNotBlank(parentFileType)) {
                         child.setParameter(PARENT_FILETYPE, parentFileType);
                     }
-                    for (int k = 0; k < parentParams.size(); k++) {
-                        final String param = parentParams.get(k);
+                    for (final String param : parentParams) {
                         int plvl = parentLevel;
-                        while (plvl > 1 && !parentTypes.containsKey("" + plvl + param)) {
+                        while (plvl > 1 && !parentTypes.containsKey(plvl + param)) {
                             plvl--;
                         }
                         if (StringUtils.isNotBlank(parentTypes.get(plvl + param))) {

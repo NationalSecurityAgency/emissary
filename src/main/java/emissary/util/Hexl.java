@@ -1,13 +1,15 @@
 package emissary.util;
 
-import org.apache.commons.codec.binary.Hex;
 import org.apache.commons.io.IOUtils;
 
 import java.io.DataInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
-import java.nio.file.Paths;
+import java.nio.file.Path;
+import java.util.HexFormat;
+
+import static java.nio.charset.StandardCharsets.UTF_8;
 
 /**
  * Pretend to be Emacs hexl mode
@@ -22,7 +24,7 @@ public class Hexl {
      * Unformatted hex string
      */
     public static String toUnformattedHexString(byte[] data) {
-        return Hex.encodeHexString(data);
+        return HexFormat.of().formatHex(data);
     }
 
 
@@ -60,7 +62,7 @@ public class Hexl {
 
             // end a line
             if (j >= CHARS_PER_LINE) {
-                output.append("  ").append(new String(rhs));
+                output.append("  ").append(new String(rhs, UTF_8));
                 output.append(System.getProperty("line.separator", "\n"));
                 j = 0;
                 lineCount++;
@@ -104,7 +106,7 @@ public class Hexl {
         while (j < CHARS_PER_LINE) {
             rhs[j++] = (byte) ' ';
         }
-        output.append(new String(rhs));
+        output.append(new String(rhs, UTF_8));
 
         return output.toString();
     }
@@ -124,7 +126,7 @@ public class Hexl {
 
         for (int i = 0; i < argv.length; i++) {
 
-            try (InputStream theFile = Files.newInputStream(Paths.get(argv[i]));
+            try (InputStream theFile = Files.newInputStream(Path.of(argv[i]));
                     DataInputStream theStream = new DataInputStream(theFile)) {
                 theContent = IOUtils.toByteArray(theStream);
             } catch (IOException e) {

@@ -30,6 +30,7 @@ import jakarta.annotation.Nullable;
 import org.apache.commons.collections4.CollectionUtils;
 
 import java.io.IOException;
+import java.io.Serial;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
@@ -118,6 +119,7 @@ public class JsonOutputFilter extends AbstractRollableFilter {
         public void serializeAsField(Object pojo, JsonGenerator jgen, SerializerProvider provider, PropertyWriter writer) throws Exception {
 
             String key = writer.getName();
+            // Serialized map values are stored as a Collection, so the unchecked cast is safe
             @SuppressWarnings("unchecked")
             Collection<Object> values = (Collection<Object>) ((Map<?, ?>) pojo).get(key);
 
@@ -182,7 +184,7 @@ public class JsonOutputFilter extends AbstractRollableFilter {
         }
 
         protected String transform(String name) {
-            return normalize(strip(name.toUpperCase(Locale.getDefault())));
+            return normalize(strip(name.toUpperCase(Locale.ROOT)));
         }
 
         protected String strip(String name) {
@@ -215,6 +217,7 @@ public class JsonOutputFilter extends AbstractRollableFilter {
      * Ibdo {@link Module} implementation that allows registration of serializers
      */
     class IbdoModule extends SimpleModule {
+        @Serial
         private static final long serialVersionUID = -8129967131240053241L;
 
         public IbdoModule() {
@@ -265,6 +268,9 @@ public class JsonOutputFilter extends AbstractRollableFilter {
         @JsonProperty("members")
         @JsonInclude(NON_EMPTY)
         abstract List<IBaseDataObject> getExtractedRecords();
+
+        @JsonIgnore
+        abstract IBaseDataObject getTld();
 
         @JsonIgnore
         abstract SeekableByteChannelFactory getChannelFactory();

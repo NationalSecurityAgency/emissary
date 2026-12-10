@@ -12,6 +12,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
+
 /**
  * A very simple minded parser implementation that assumes each input channel is one session. This parser has no idea
  * about headers and footers, just the basic session and not much of an idea about that.
@@ -85,8 +87,8 @@ public class SimpleNioParser extends NIOSessionParser {
             Object tmp = entry.getValue();
             if (tmp != null) {
                 String value;
-                if (tmp instanceof PositionRecord) {
-                    value = new String(makeDataSlice((PositionRecord) tmp)).trim();
+                if (tmp instanceof PositionRecord positionRecord) {
+                    value = new String(makeDataSlice(positionRecord), UTF_8).trim();
                 } else {
                     value = tmp.toString();
                 }
@@ -180,7 +182,7 @@ public class SimpleNioParser extends NIOSessionParser {
             return null;
         }
         if (records.size() == 1) {
-            return makeDataSlice(records.get(0));
+            return makeDataSlice(records.getFirst());
         }
 
         int total = 0;

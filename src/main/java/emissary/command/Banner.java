@@ -5,12 +5,18 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
+
 public class Banner {
 
-    static final String DEFAULT_TEXT = " ________  ________ _____ _____  ___  ________   __\n"
-            + "|  ___|  \\/  |_   _/  ___/  ___|/ _ \\ | ___ \\ \\ / /\n" + "| |__ | .  . | | | \\ `--.\\ `--./ /_\\ \\| |_/ /\\ V / \n"
-            + "|  __|| |\\/| | | |  `--. \\`--. \\  _  ||    /  \\ /  \n" + "| |___| |  | |_| |_/\\__/ /\\__/ / | | || |\\ \\  | |  \n"
-            + "\\____/\\_|  |_/\\___/\\____/\\____/\\_| |_/\\_| \\_| \\_/  \n";
+    static final String DEFAULT_TEXT = """
+             ________  ________ _____ _____  ___  ________   __
+            |  ___|  \\/  |_   _/  ___/  ___|/ _ \\ | ___ \\ \\ / /
+            | |__ | .  . | | | \\ `--.\\ `--./ /_\\ \\| |_/ /\\ V /\s
+            |  __|| |\\/| | | |  `--. \\`--. \\  _  ||    /  \\ / \s
+            | |___| |  | |_| |_/\\__/ /\\__/ / | | || |\\ \\  | | \s
+            \\____/\\_|  |_/\\___/\\____/\\____/\\_| |_/\\_| \\_| \\_/ \s
+            """;
 
     private final String bannerText;
 
@@ -21,7 +27,7 @@ public class Banner {
         } else {
             String bText = DEFAULT_TEXT;
             try {
-                BufferedReader reader = new BufferedReader(new InputStreamReader(in));
+                BufferedReader reader = new BufferedReader(new InputStreamReader(in, UTF_8));
                 StringBuilder result = new StringBuilder();
                 String line;
                 while ((line = reader.readLine()) != null) {

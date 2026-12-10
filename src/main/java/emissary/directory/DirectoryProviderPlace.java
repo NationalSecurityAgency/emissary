@@ -20,7 +20,6 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.stream.Collectors;
 
 import static emissary.core.constants.Configurations.PLACE_NAME;
 import static emissary.core.constants.Configurations.SERVICE_COST;
@@ -53,7 +52,7 @@ public abstract class DirectoryProviderPlace implements IServiceProviderPlace {
 
     /**
      * set of keys for this place read from configG. Each of the values defined by
-     * SERVICE_PROXY.SERCVICE_TYPE.SERVICE_NAME.PLACE_LOCATION$EXPENSE from the config file or KEY values from the config
+     * SERVICE_PROXY.SERVICE_TYPE.SERVICE_NAME.PLACE_LOCATION$EXPENSE from the config file or KEY values from the config
      * file.
      */
     protected List<String> keys = new ArrayList<>();
@@ -110,7 +109,7 @@ public abstract class DirectoryProviderPlace implements IServiceProviderPlace {
         }
 
         // Backwards compatibility setup items
-        DirectoryEntry firstentry = new DirectoryEntry(keys.get(0));
+        DirectoryEntry firstentry = new DirectoryEntry(keys.getFirst());
         myKey = firstentry.getKey();
         serviceCost = firstentry.getCost();
         serviceQuality = firstentry.getQuality();
@@ -159,7 +158,7 @@ public abstract class DirectoryProviderPlace implements IServiceProviderPlace {
                 localDirPlace = DirectoryPlace.lookup();
                 dirPlace = localDirPlace.toString();
             } catch (EmissaryException ex) {
-                if (EmissaryServer.exists() && !(this instanceof DirectoryPlace)) {
+                if (EmissaryServer.getInstance().isServerRunning() && !(this instanceof DirectoryPlace)) {
                     logger.warn("Unable to find DirectoryPlace in local namespace", ex);
                     return false;
                 }
@@ -168,7 +167,7 @@ public abstract class DirectoryProviderPlace implements IServiceProviderPlace {
             dirPlace = theDir;
             localDirPlace = null;
             try {
-                String myUrl = KeyManipulator.getServiceHostUrl(keys.get(0));
+                String myUrl = KeyManipulator.getServiceHostUrl(keys.getFirst());
                 String dirUrl = KeyManipulator.getServiceHostUrl(dirPlace);
                 if (Strings.CS.equals(dirUrl, myUrl)) {
                     localDirPlace = (IDirectoryPlace) Namespace.lookup(KeyManipulator.getServiceLocation(theDir));
@@ -199,7 +198,7 @@ public abstract class DirectoryProviderPlace implements IServiceProviderPlace {
      */
     @Override
     public DirectoryEntry getDirectoryEntry() {
-        return new DirectoryEntry(keys.get(0), serviceDescription, serviceCost, serviceQuality);
+        return new DirectoryEntry(keys.getFirst(), serviceDescription, serviceCost, serviceQuality);
     }
 
     /**
@@ -221,7 +220,7 @@ public abstract class DirectoryProviderPlace implements IServiceProviderPlace {
     protected void configureServicePlace(@Nullable String placeLocation) throws IOException {
         Configurator configG = getConfigurator();
         serviceDescription = configG.findStringEntry(SERVICE_DESCRIPTION);
-        if (serviceDescription == null || serviceDescription.length() == 0) {
+        if (serviceDescription == null || serviceDescription.isEmpty()) {
             serviceDescription = "Description not available";
         }
 
@@ -247,13 +246,13 @@ public abstract class DirectoryProviderPlace implements IServiceProviderPlace {
         int serviceQuality = configG.findIntEntry(SERVICE_QUALITY, -1);
 
         // Bah.
-        if (placeName != null && placeName.length() == 0) {
+        if (placeName != null && placeName.isEmpty()) {
             placeName = null;
         }
-        if (serviceName != null && serviceName.length() == 0) {
+        if (serviceName != null && serviceName.isEmpty()) {
             serviceName = null;
         }
-        if (serviceType != null && serviceType.length() == 0) {
+        if (serviceType != null && serviceType.isEmpty()) {
             serviceType = null;
         }
 
@@ -325,7 +324,7 @@ public abstract class DirectoryProviderPlace implements IServiceProviderPlace {
         if (localDirPlace != null) {
             return localDirPlace.nextKeys(dataId, payload, lastEntry);
         }
-        logger.error("No local directory in place {} with dir={}", keys.get(0), dirPlace);
+        logger.error("No local directory in place {} with dir={}", keys.getFirst(), dirPlace);
         return null;
     }
 
@@ -406,7 +405,7 @@ public abstract class DirectoryProviderPlace implements IServiceProviderPlace {
      */
     @Override
     public String getPrimaryProxy() {
-        String s = KeyManipulator.getDataType(keys.get(0));
+        String s = KeyManipulator.getDataType(keys.getFirst());
         if (s.equals(UNUSED_PROXY)) {
             s = "";
         }
@@ -419,7 +418,7 @@ public abstract class DirectoryProviderPlace implements IServiceProviderPlace {
      */
     @Override
     public String toString() {
-        return keys.get(0) + "[" + keys.size() + "]";
+        return keys.getFirst() + "[" + keys.size() + "]";
     }
 
     /**
@@ -427,7 +426,7 @@ public abstract class DirectoryProviderPlace implements IServiceProviderPlace {
      */
     @Override
     public String getKey() {
-        return KeyManipulator.removeExpense(keys.get(0));
+        return KeyManipulator.removeExpense(keys.getFirst());
     }
 
     /**
@@ -438,12 +437,12 @@ public abstract class DirectoryProviderPlace implements IServiceProviderPlace {
     @Override
     public void addServiceProxy(String serviceProxy) {
         // Add new one to the top key in the list
-        DirectoryEntry de = new DirectoryEntry(keys.get(0));
+        DirectoryEntry de = new DirectoryEntry(keys.getFirst());
         boolean keyAdded = false;
         if (!de.getDataType().equals(serviceProxy)) {
             // Clear out the placeholder
             if (de.getDataType().equals(UNUSED_PROXY)) {
-                keys.remove(0);
+                keys.removeFirst();
             }
 
             de.setDataType(serviceProxy);
@@ -471,9 +470,9 @@ public abstract class DirectoryProviderPlace implements IServiceProviderPlace {
     @Override
     public void addKey(String key) {
         if (KeyManipulator.isValid(key)) {
-            DirectoryEntry de = new DirectoryEntry(keys.get(0));
+            DirectoryEntry de = new DirectoryEntry(keys.getFirst());
             if (de.getDataType().equals(UNUSED_PROXY)) {
-                keys.remove(0);
+                keys.removeFirst();
             }
 
             logger.debug("Adding and registering new key {}", key);
@@ -599,7 +598,7 @@ public abstract class DirectoryProviderPlace implements IServiceProviderPlace {
 
         // Make sure we leave something on the keys list
         if (keys.isEmpty() && !keylist.isEmpty()) {
-            DirectoryEntry de = new DirectoryEntry(keylist.get(0));
+            DirectoryEntry de = new DirectoryEntry(keylist.getFirst());
             de.setCost(serviceCost);
             de.setQuality(serviceQuality);
             de.setDataType(UNUSED_PROXY);
@@ -640,7 +639,7 @@ public abstract class DirectoryProviderPlace implements IServiceProviderPlace {
         logger.debug("Called shutDown()");
 
         // Remove from directory a list of keys without expense
-        deregisterFromDirectory(keys.stream().map(KeyManipulator::removeExpense).collect(Collectors.toList()));
+        deregisterFromDirectory(keys.stream().map(KeyManipulator::removeExpense).toList());
 
         // Unbind from namespace
         unbindFromNamespace();
@@ -657,7 +656,7 @@ public abstract class DirectoryProviderPlace implements IServiceProviderPlace {
      */
     @Override
     public String getPlaceName() {
-        return KeyManipulator.getServiceClassname(keys.get(0));
+        return KeyManipulator.getServiceClassname(keys.getFirst());
     }
 
     @Override

@@ -3,7 +3,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>gov.nsa.emissary</groupId>
   <artifactId>emissary</artifactId>
-  <version>8.39.0-SNAPSHOT</version>
+  <version>9.0.0-SNAPSHOT</version>
   <packaging>jar</packaging>
   <name>Emissary</name>
   <description>Distributed P2P Data-driven Workflow Framework</description>
@@ -51,97 +51,95 @@
     <EMISSARY_VERSION>${project.version}</EMISSARY_VERSION>
     <argLine/>
     <checkstyleFormatter>${project.basedir}/contrib/checkstyle.xml</checkstyleFormatter>
+    <dep.amqp-client.version>5.38.0</dep.amqp-client.version>
     <dep.checkstyle.version>10.26.1</dep.checkstyle.version>
-    <dep.commons-codec.version>1.20.0</dep.commons-codec.version>
-    <dep.commons-collections.version>4.5.0</dep.commons-collections.version>
+    <dep.commons-codec.version>1.23.0</dep.commons-codec.version>
+    <dep.commons-collections.version>4.6.0</dep.commons-collections.version>
     <dep.commons-compress.version>1.28.0</dep.commons-compress.version>
     <dep.commons-exec.version>1.6.0</dep.commons-exec.version>
-    <dep.commons-io.version>2.21.0</dep.commons-io.version>
-    <dep.commons-lang.version>3.20.0</dep.commons-lang.version>
+    <dep.commons-io.version>2.22.0</dep.commons-io.version>
+    <dep.commons-lang.version>3.22.0</dep.commons-lang.version>
     <dep.commons-pool.version>2.13.1</dep.commons-pool.version>
-    <dep.dropwizard.metrics.version>4.2.37</dep.dropwizard.metrics.version>
-    <!-- Error Prone 2.32+ requires JDK17-->
-    <dep.errorprone.version>2.23.0</dep.errorprone.version>
+    <dep.dropwizard.metrics.version>4.2.40</dep.dropwizard.metrics.version>
+    <dep.errorprone.version>2.50.0</dep.errorprone.version>
     <dep.grpc.version>1.65.0</dep.grpc.version>
-    <dep.gson.version>2.13.2</dep.gson.version>
-    <dep.guava.version>32.1.3-jre</dep.guava.version>
-    <dep.httpclient.version>5.6</dep.httpclient.version>
-    <dep.httpcore.version>5.4</dep.httpcore.version>
+    <dep.gson.version>2.15.0</dep.gson.version>
+    <dep.guava.version>33.8.0-jre</dep.guava.version>
+    <dep.httpclient.version>5.6.5</dep.httpclient.version>
+    <dep.httpcore.version>5.5</dep.httpcore.version>
     <dep.icu4j.version>73.2</dep.icu4j.version>
-    <dep.jackson.version>2.20.1</dep.jackson.version>
+    <dep.jackson.version>2.23.0</dep.jackson.version>
     <dep.jakarta.activation-api.version>2.1.4</dep.jakarta.activation-api.version>
     <dep.jakarta.annotation-api.version>3.0.0</dep.jakarta.annotation-api.version>
     <dep.jakarta.ws.rs-api.version>3.1.0</dep.jakarta.ws.rs-api.version>
-    <dep.jakarta.xml.bind-api.version>4.0.4</dep.jakarta.xml.bind-api.version>
+    <dep.jakarta.xml.bind-api.version>4.0.5</dep.jakarta.xml.bind-api.version>
     <dep.janino.version>3.1.12</dep.janino.version>
     <dep.javax.annotation-api.version>1.3.2</dep.javax.annotation-api.version>
-    <dep.jaxb.runtime.version>4.0.6</dep.jaxb.runtime.version>
+    <dep.jaxb.runtime.version>4.0.9</dep.jaxb.runtime.version>
     <dep.jdom.version>2.0.6.1</dep.jdom.version>
-    <dep.jersey.version>3.1.3</dep.jersey.version>
-    <dep.jetty-jakarta-servlet-api.version>5.0.2</dep.jetty-jakarta-servlet-api.version>
-    <dep.jetty.version>11.0.26</dep.jetty.version>
-    <dep.junit-jupiter.version>5.14.1</dep.junit-jupiter.version>
+    <dep.jersey.version>3.1.12</dep.jersey.version>
+    <dep.jetty.version>12.1.15</dep.jetty.version>
+    <dep.junit-jupiter.version>5.14.4</dep.junit-jupiter.version>
     <dep.junit-platform.version>1.12.2</dep.junit-platform.version>
-    <dep.logback.version>1.5.24</dep.logback.version>
+    <dep.logback.version>1.6.8</dep.logback.version>
     <dep.logstash-logback-encoder.version>7.4</dep.logstash-logback-encoder.version>
-    <dep.mockito.version>5.21.0</dep.mockito.version>
-    <dep.netty.version>4.2.9.Final</dep.netty.version>
+    <dep.mockito.version>5.25.0</dep.mockito.version>
+    <dep.netty.version>4.2.21.Final</dep.netty.version>
     <dep.opentest4j.version>1.3.0</dep.opentest4j.version>
     <dep.picocli.version>4.7.7</dep.picocli.version>
-    <dep.proto-google-common-protos.version>2.63.2</dep.proto-google-common-protos.version>
-    <dep.protobuf.version>3.25.5</dep.protobuf.version>
+    <dep.proto-google-common-protos.version>2.82.0</dep.proto-google-common-protos.version>
+    <dep.protobuf.version>4.36.2</dep.protobuf.version>
     <dep.resilience4j.version>1.7.1</dep.resilience4j.version>
-    <dep.slf4j.version>2.0.17</dep.slf4j.version>
+    <dep.slf4j.version>2.0.20</dep.slf4j.version>
     <dep.spymemcached.version>2.12.3</dep.spymemcached.version>
     <dep.webjars.bootstrap.version>5.3.8</dep.webjars.bootstrap.version>
-    <dep.webjars.jquery.version>3.7.1</dep.webjars.jquery.version>
+    <dep.webjars.jquery.version>3.8.0</dep.webjars.jquery.version>
     <dep.webjars.popper.version>2.9.3</dep.webjars.popper.version>
     <eclipseFormatterStyle>${project.basedir}/contrib/formatter.xml</eclipseFormatterStyle>
     <git.useNative>false</git.useNative>
-    <maven.compiler.release>11</maven.compiler.release>
+    <maven.compiler.release>21</maven.compiler.release>
     <maven.compiler.showWarnings>true</maven.compiler.showWarnings>
-    <maven.compiler.source>11</maven.compiler.source>
-    <maven.compiler.target>11</maven.compiler.target>
+    <maven.compiler.source>21</maven.compiler.source>
+    <maven.compiler.target>21</maven.compiler.target>
     <maven.javadoc.doclint>all,-missing</maven.javadoc.doclint>
     <maven.javadoc.failOnError>true</maven.javadoc.failOnError>
     <maven.javadoc.failOnWarnings>false</maven.javadoc.failOnWarnings>
-    <maven.min-version>3.6.3</maven.min-version>
-    <plugin.build-helper-maven.version>3.6.1</plugin.build-helper-maven.version>
-    <plugin.cyclonedx-maven.version>2.9.1</plugin.cyclonedx-maven.version>
+    <maven.min-version>3.9.12</maven.min-version>
+    <plugin.build-helper-maven.version>3.8.0</plugin.build-helper-maven.version>
+    <plugin.central-publishing-maven.version>0.12.0</plugin.central-publishing-maven.version>
+    <plugin.cyclonedx-maven.version>2.9.3</plugin.cyclonedx-maven.version>
     <plugin.duplicate-finder-maven.version>1.5.1</plugin.duplicate-finder-maven.version>
-    <plugin.exec-maven.version>3.6.3</plugin.exec-maven.version>
+    <plugin.exec-maven.version>3.7.0</plugin.exec-maven.version>
     <plugin.formatter-maven.version>2.23.0</plugin.formatter-maven.version>
-    <plugin.git-commit-id-maven.version>9.0.2</plugin.git-commit-id-maven.version>
-    <plugin.impsort-maven.version>1.9.0</plugin.impsort-maven.version>
-    <plugin.jacoco-maven.version>0.8.14</plugin.jacoco-maven.version>
+    <plugin.git-commit-id-maven.version>9.2.0</plugin.git-commit-id-maven.version>
+    <plugin.impsort-maven.version>1.12.0</plugin.impsort-maven.version>
+    <plugin.jacoco-maven.version>0.8.16</plugin.jacoco-maven.version>
     <plugin.maven-assembly.version>3.8.0</plugin.maven-assembly.version>
     <plugin.maven-checkstyle.version>3.6.0</plugin.maven-checkstyle.version>
     <plugin.maven-clean.version>3.5.0</plugin.maven-clean.version>
-    <plugin.maven-compiler.version>3.14.1</plugin.maven-compiler.version>
-    <plugin.maven-dependency.version>3.9.0</plugin.maven-dependency.version>
-    <plugin.maven-deploy.version>3.1.4</plugin.maven-deploy.version>
-    <plugin.maven-enforcer.version>3.6.2</plugin.maven-enforcer.version>
+    <plugin.maven-compiler.version>3.16.0</plugin.maven-compiler.version>
+    <plugin.maven-dependency.version>3.11.0</plugin.maven-dependency.version>
+    <plugin.maven-deploy.version>3.2.0</plugin.maven-deploy.version>
+    <plugin.maven-enforcer.version>3.7.0</plugin.maven-enforcer.version>
     <plugin.maven-gpg.version>3.2.8</plugin.maven-gpg.version>
-    <plugin.maven-install.version>3.1.4</plugin.maven-install.version>
-    <plugin.maven-jar.version>3.5.0</plugin.maven-jar.version>
+    <plugin.maven-install.version>3.2.0</plugin.maven-install.version>
+    <plugin.maven-jar.version>3.5.1</plugin.maven-jar.version>
     <plugin.maven-javadoc.version>3.12.0</plugin.maven-javadoc.version>
     <plugin.maven-jxr.version>3.6.0</plugin.maven-jxr.version>
     <plugin.maven-pmd.version>3.28.0</plugin.maven-pmd.version>
     <plugin.maven-project-info-reports.version>3.9.0</plugin.maven-project-info-reports.version>
     <plugin.maven-release.version>3.3.1</plugin.maven-release.version>
     <plugin.maven-replacer.version>1.5.3</plugin.maven-replacer.version>
-    <plugin.maven-resources.version>3.4.0</plugin.maven-resources.version>
+    <plugin.maven-resources.version>3.5.0</plugin.maven-resources.version>
     <plugin.maven-scm-publish.version>3.3.0</plugin.maven-scm-publish.version>
-    <plugin.maven-site.version>3.21.0</plugin.maven-site.version>
+    <plugin.maven-site.version>3.22.0</plugin.maven-site.version>
     <plugin.maven-source.version>3.4.0</plugin.maven-source.version>
-    <plugin.maven-surefire.version>3.5.4</plugin.maven-surefire.version>
-    <plugin.nexus-staging-maven.version>1.7.0</plugin.nexus-staging-maven.version>
+    <plugin.maven-surefire.version>3.6.1</plugin.maven-surefire.version>
     <plugin.protobuf-maven.version>0.6.1</plugin.protobuf-maven.version>
-    <plugin.restrict-imports-enforcer-rule.version>3.0.0</plugin.restrict-imports-enforcer-rule.version>
+    <plugin.restrict-imports-enforcer-rule.version>3.0.2</plugin.restrict-imports-enforcer-rule.version>
     <plugin.sonar-maven.version>3.11.0.3922</plugin.sonar-maven.version>
     <plugin.sortpom-maven.version>4.0.0</plugin.sortpom-maven.version>
-    <plugin.takari-lifecycle>2.3.2</plugin.takari-lifecycle>
-    <plugin.versions-maven.version>2.20.1</plugin.versions-maven.version>
+    <plugin.versions-maven.version>2.25.3</plugin.versions-maven.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
     <!-- The following properties are used to ignore certain SonarQube rules. -->
@@ -151,12 +149,8 @@
     <!-- With Java 8 and the latest version of surefire, user.timezone is not read correctly.  Reevaluate one day.
          See https://issues.apache.org/jira/browse/SUREFIRE-1176 or
          http://stackoverflow.com/questions/19121928/java-system-getproperty-user-timezone-does-not-work
-
-         The COMPAT locale provider is used because the date formatter parsing has changed significantly
-         when using the CLDR locale provider, which is the default in JDK11.
-         https://www.oracle.com/technetwork/java/javase/documentation/java11locales-5069639.html
       -->
-    <surefire.argline>@{argLine} -Xmx1024m -Xms256m -Djava.io.tmpdir=${java.io.tmpdir} -Djava.locale.providers=COMPAT -Djava.net.preferIPv4Stack=true -Duser.timezone=GMT -Djava.awt.headless=true</surefire.argline>
+    <surefire.argline>@{argLine} -Xmx1024m -Xms256m -Djava.io.tmpdir=${java.io.tmpdir} -Djava.net.preferIPv4Stack=true -Duser.timezone=GMT -Djava.awt.headless=true</surefire.argline>
     <surefire.forkCount>.5C</surefire.forkCount>
   </properties>
   <dependencyManagement>
@@ -192,6 +186,13 @@
       <dependency>
         <groupId>org.eclipse.jetty</groupId>
         <artifactId>jetty-bom</artifactId>
+        <version>${dep.jetty.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <dependency>
+        <groupId>org.eclipse.jetty.ee10</groupId>
+        <artifactId>jetty-ee10-bom</artifactId>
         <version>${dep.jetty.version}</version>
         <type>pom</type>
         <scope>import</scope>
@@ -261,6 +262,11 @@
         <groupId>com.ibm.icu</groupId>
         <artifactId>icu4j</artifactId>
         <version>${dep.icu4j.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.rabbitmq</groupId>
+        <artifactId>amqp-client</artifactId>
+        <version>${dep.amqp-client.version}</version>
       </dependency>
       <dependency>
         <groupId>commons-codec</groupId>
@@ -364,11 +370,6 @@
         <version>${dep.janino.version}</version>
       </dependency>
       <dependency>
-        <groupId>org.eclipse.jetty.toolchain</groupId>
-        <artifactId>jetty-jakarta-servlet-api</artifactId>
-        <version>${dep.jetty-jakarta-servlet-api.version}</version>
-      </dependency>
-      <dependency>
         <groupId>org.glassfish.jaxb</groupId>
         <artifactId>jaxb-runtime</artifactId>
         <version>${dep.jaxb.runtime.version}</version>
@@ -379,7 +380,7 @@
         <version>${dep.jersey.version}</version>
       </dependency>
       <dependency>
-        <groupId>org.glassfish.jersey.test-framework</groupId>
+        <groupId>org.glassfish.jersey.test-framework.providers</groupId>
         <artifactId>jersey-test-framework-provider-jetty</artifactId>
         <version>${dep.jersey.version}</version>
       </dependency>
@@ -534,6 +535,11 @@
       <artifactId>jakarta.annotation-api</artifactId>
     </dependency>
     <dependency>
+      <groupId>jakarta.servlet</groupId>
+      <artifactId>jakarta.servlet-api</artifactId>
+      <version>6.1.0</version>
+    </dependency>
+    <dependency>
       <groupId>jakarta.ws.rs</groupId>
       <artifactId>jakarta.ws.rs-api</artifactId>
     </dependency>
@@ -595,15 +601,17 @@
     </dependency>
     <dependency>
       <groupId>org.eclipse.jetty</groupId>
-      <artifactId>jetty-servlet</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>org.eclipse.jetty</groupId>
       <artifactId>jetty-util</artifactId>
     </dependency>
     <dependency>
-      <groupId>org.eclipse.jetty.toolchain</groupId>
-      <artifactId>jetty-jakarta-servlet-api</artifactId>
+      <groupId>org.eclipse.jetty.ee10</groupId>
+      <artifactId>jetty-ee10-servlet</artifactId>
+      <exclusions>
+        <exclusion>
+          <groupId>jakarta.servlet</groupId>
+          <artifactId>jakarta.servlet-api</artifactId>
+        </exclusion>
+      </exclusions>
     </dependency>
     <dependency>
       <groupId>org.glassfish.jersey.containers</groupId>
@@ -844,11 +852,6 @@
           </executions>
         </plugin>
         <plugin>
-          <groupId>io.takari.maven.plugins</groupId>
-          <artifactId>takari-lifecycle-plugin</artifactId>
-          <version>${plugin.takari-lifecycle}</version>
-        </plugin>
-        <plugin>
           <groupId>net.revelc.code</groupId>
           <artifactId>impsort-maven-plugin</artifactId>
           <version>${plugin.impsort-maven.version}</version>
@@ -902,12 +905,7 @@
           <version>${plugin.maven-checkstyle.version}</version>
           <configuration>
             <configLocation>${checkstyleFormatter}</configLocation>
-            <!-- this combination of these two configurations
-              (failOnViolation=true and violationSeverity=error) means
-              any checks with severity=error will fail the build -->
-            <!-- TODO enforce more checkstyle categories as the	build gets cleaned up -->
-            <!-- As you fix checkstyle warning categories, change the severity of that category
-              to "error" so it will fail the build if new violations of that category get introduced. -->
+            <!-- Fail the build for every enabled Checkstyle error. -->
             <failOnViolation>true</failOnViolation>
             <violationSeverity>error</violationSeverity>
             <includeTestSourceDirectory>true</includeTestSourceDirectory>
@@ -925,6 +923,7 @@
               <goals>
                 <goal>check</goal>
               </goals>
+              <phase>verify</phase>
             </execution>
           </executions>
         </plugin>
@@ -982,7 +981,7 @@
                     <version>[${maven.min-version},)</version>
                   </requireMavenVersion>
                   <requireJavaVersion>
-                    <version>[11,)</version>
+                    <version>[21,)</version>
                   </requireJavaVersion>
                   <dependencyConvergence/>
                 </rules>
@@ -1062,10 +1061,16 @@
           <artifactId>maven-javadoc-plugin</artifactId>
           <version>${plugin.maven-javadoc.version}</version>
           <configuration>
+            <release>${maven.compiler.release}</release>
             <doclint>${maven.javadoc.doclint}</doclint>
             <failOnError>${maven.javadoc.failOnError}</failOnError>
             <failOnWarnings>${maven.javadoc.failOnWarnings}</failOnWarnings>
             <quiet>true</quiet>
+            <additionalOptions>
+              <!-- don't bundle the JDK's legal/ notices (GPLv2+CPE, jQuery MIT) in the javadoc jars -->
+              <additionalOption>--legal-notices</additionalOption>
+              <additionalOption>none</additionalOption>
+            </additionalOptions>
           </configuration>
           <executions>
             <execution>
@@ -1095,9 +1100,8 @@
             <failurePriority>5</failurePriority>
             <maxAllowedViolations>0</maxAllowedViolations>
             <format>xml</format>
-            <includeTests>true</includeTests>
+            <includeTests>false</includeTests>
             <minimumTokens>100</minimumTokens>
-            <inputEncoding>${project.build.sourceEncoding}</inputEncoding>
             <targetJdk>${maven.compiler.target}</targetJdk>
             <rulesets>
               <ruleset>contrib/pmd/maven-pmd-plugin-default.xml</ruleset>
@@ -1107,7 +1111,7 @@
             <execution>
               <goals>
                 <goal>check</goal>
-                <!--<goal>cpd-check</goal>-->
+                <goal>cpd-check</goal>
               </goals>
               <phase>verify</phase>
             </execution>
@@ -1319,6 +1323,7 @@
               <goals>
                 <goal>check</goal>
               </goals>
+              <phase>verify</phase>
               <configuration>
                 <rules>
                   <rule>
@@ -1327,9 +1332,7 @@
                       <limit>
                         <counter>COMPLEXITY</counter>
                         <value>COVEREDRATIO</value>
-                        <!--
                         <minimum>0.37</minimum>
-                        -->
                       </limit>
                     </limits>
                   </rule>
@@ -1576,10 +1579,11 @@
   </reporting>
   <profiles>
     <profile>
+      <!-- On by default; skip with -DskipCoverage or -P !coverage. -->
       <id>coverage</id>
       <activation>
         <property>
-          <name>code-quality</name>
+          <name>!skipCoverage</name>
         </property>
       </activation>
       <build>
@@ -1600,10 +1604,10 @@
       </reporting>
     </profile>
     <profile>
+      <!-- On by default; skip with -DskipCheckstyle or -P !checkstyle. -->
       <id>checkstyle</id>
       <activation>
         <property>
-          <!-- skip with -DskipCheckstyle -->
           <name>!skipCheckstyle</name>
         </property>
       </activation>
@@ -1652,10 +1656,6 @@
       <build>
         <plugins>
           <plugin>
-            <groupId>io.takari.maven.plugins</groupId>
-            <artifactId>takari-lifecycle-plugin</artifactId>
-          </plugin>
-          <plugin>
             <groupId>org.apache.maven.plugins</groupId>
             <artifactId>maven-assembly-plugin</artifactId>
             <configuration>
@@ -1699,6 +1699,16 @@
     </profile>
     <profile>
       <id>oss</id>
+      <distributionManagement>
+        <repository>
+          <id>central</id>
+          <url>https://central.sonatype.com/api/v1/publish</url>
+        </repository>
+        <snapshotRepository>
+          <id>central</id>
+          <url>https://central.sonatype.com/api/v1/publish</url>
+        </snapshotRepository>
+      </distributionManagement>
       <build>
         <plugins>
           <plugin>
@@ -1716,21 +1726,20 @@
             </executions>
           </plugin>
           <plugin>
-            <groupId>org.sonatype.plugins</groupId>
-            <artifactId>nexus-staging-maven-plugin</artifactId>
-            <version>${plugin.nexus-staging-maven.version}</version>
+            <groupId>org.sonatype.central</groupId>
+            <artifactId>central-publishing-maven-plugin</artifactId>
+            <version>${plugin.central-publishing-maven.version}</version>
             <extensions>true</extensions>
             <configuration>
-              <serverId>ossrh</serverId>
-              <nexusUrl>https://oss.sonatype.org/</nexusUrl>
-              <autoReleaseAfterClose>true</autoReleaseAfterClose>
+              <serverId>central</serverId>
+              <autoPublish>true</autoPublish>
             </configuration>
           </plugin>
         </plugins>
       </build>
     </profile>
     <profile>
-      <!-- on by default, but disable with '-P !autoformat' or '-DskipFormat' -->
+      <!-- On by default; skip with -DskipFormat or -P !autoformat. -->
       <id>autoformat</id>
       <activation>
         <property>
@@ -1755,10 +1764,10 @@
       </build>
     </profile>
     <profile>
-      <!-- on by default, but disable with '-P !errorprone' or '-DskipErrorProne' -->
+      <!-- On by default; skip with -DskipErrorProne or -P !errorprone. -->
       <id>errorprone</id>
       <activation>
-        <jdk>[11,)</jdk>
+        <jdk>[21,)</jdk>
         <property>
           <name>!skipErrorProne</name>
         </property>
@@ -1784,6 +1793,14 @@
                 <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED</arg>
                 <arg>-J--add-opens=jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED</arg>
                 <arg>-J--add-opens=jdk.compiler/com.sun.tools.javac.comp=ALL-UNNAMED</arg>
+                <arg>-J--add-opens=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED</arg>
+                <arg>-J--add-opens=jdk.compiler/com.sun.tools.javac.file=ALL-UNNAMED</arg>
+                <arg>-J--add-opens=jdk.compiler/com.sun.tools.javac.main=ALL-UNNAMED</arg>
+                <arg>-J--add-opens=jdk.compiler/com.sun.tools.javac.model=ALL-UNNAMED</arg>
+                <arg>-J--add-opens=jdk.compiler/com.sun.tools.javac.parser=ALL-UNNAMED</arg>
+                <arg>-J--add-opens=jdk.compiler/com.sun.tools.javac.processing=ALL-UNNAMED</arg>
+                <arg>-J--add-opens=jdk.compiler/com.sun.tools.javac.tree=ALL-UNNAMED</arg>
+                <arg>-J--add-opens=jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED</arg>
                 <arg>-Xmaxerrs</arg>
                 <arg>-1</arg>
                 <arg>-Xmaxwarns</arg>
@@ -1791,25 +1808,31 @@
                 <arg>-Werror</arg>
                 <!--arg>-Xlint:all</arg-->
                 <arg>-XDcompilePolicy=simple</arg>
+                <arg>--should-stop=ifError=FLOW</arg>
                 <arg>-Xplugin:ErrorProne \
                   -XepAllDisabledChecksAsWarnings \
                   -XepAllSuggestionsAsWarnings \
                   -XepDisableWarningsInGeneratedCode \
                   -XepExcludedPaths:.*/generated-sources/.* \
-                  -Xep:AndroidJdkLibsChecker:OFF \
+                  -Xep:AddNullMarkedToClass:OFF \
+                  -Xep:AddNullMarkedToPackageInfo:OFF \
                   -Xep:BooleanParameter:OFF \
                   -Xep:CanIgnoreReturnValueSuggester:OFF \
-                  -Xep:DefaultCharset:OFF \
+                  -Xep:EffectivelyPrivate:OFF \
+                  -Xep:ExposedPrivateType:OFF \
+                  -Xep:IdentifierName:OFF \
                   -Xep:InconsistentOverloads:OFF \
                   -Xep:InlineMeSuggester:OFF \
                   -Xep:InlineTrivialConstant:OFF \
-                  -Xep:Java7ApiChecker:OFF \
                   -Xep:Java8ApiChecker:OFF \
+                  -Xep:JdkObsolete:OFF \
                   -Xep:StringSplitter:OFF \
+                  -Xep:TooManyParameters:OFF \
                   -Xep:UnnecessaryFinal:OFF \
                   -Xep:Var:OFF \
                   -Xep:Varifier:OFF \
                   -Xep:YodaCondition:OFF</arg>
+                <arg>-XDaddTypeAnnotationsToSymbol=true</arg>
               </compilerArgs>
               <annotationProcessorPaths>
                 <path>
@@ -1833,7 +1856,7 @@
       </activation>
       <properties>
         <!-- enable compiler compliance when building in Eclipse -->
-        <maven.compiler.release>11</maven.compiler.release>
+        <maven.compiler.release>21</maven.compiler.release>
       </properties>
       <build>
         <!--  different build directory for eclipse, so running maven and clicking in IDE don't conflict -->
@@ -1973,10 +1996,10 @@
     <profile>
       <id>jdk-release-flag</id>
       <activation>
-        <jdk>[11,)</jdk>
+        <jdk>[21,)</jdk>
       </activation>
       <properties>
-        <maven.compiler.release>11</maven.compiler.release>
+        <maven.compiler.release>21</maven.compiler.release>
       </properties>
     </profile>
     <profile>

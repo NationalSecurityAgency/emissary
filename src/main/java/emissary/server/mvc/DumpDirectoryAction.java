@@ -9,6 +9,7 @@ import emissary.directory.IDirectoryPlace;
 import emissary.directory.KeyManipulator;
 import emissary.server.mvc.adapters.DirectoryAdapter;
 import emissary.server.mvc.adapters.RequestUtil;
+import emissary.server.util.BaseResourcePathUtil;
 
 import jakarta.annotation.Nullable;
 import jakarta.servlet.http.HttpServletRequest;
@@ -22,6 +23,10 @@ import org.glassfish.jersey.server.mvc.Template;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -43,6 +48,8 @@ public class DumpDirectoryAction {
         List<String> errors = new ArrayList<>();
 
         String cleanTargetDirectory = RequestUtil.sanitizeParameter(targetDir);
+
+        map.put("baseResourcePath", BaseResourcePathUtil.getBaseResourcePath());
 
         // get top level
         if (cleanTargetDirectory == null) {
@@ -113,15 +120,37 @@ public class DumpDirectoryAction {
     // TODO: move these to proper response objects
     public static class PeerInfo {
         final String link;
+        final boolean linkAvailable;
         final String peerkey;
         final String status;
 
         public PeerInfo(String peerkey, boolean healthy) {
             this.peerkey = peerkey;
-            this.link =
-                    KeyManipulator.getServiceHostUrl(peerkey) + "emissary/DumpDirectory.action?targetDir="
-                            + KeyManipulator.getServiceLocation(peerkey);
+            this.link = createPeerLink(peerkey);
+            this.linkAvailable = !this.link.isEmpty();
             this.status = healthy ? "" : "DOWN";
+        }
+
+        private static String createPeerLink(String peerkey) {
+            final String serviceHostUrl = KeyManipulator.getServiceHostUrl(peerkey);
+            final String serviceLocation = KeyManipulator.getServiceLocation(peerkey);
+            try {
+                final URI serviceUri = new URI(serviceHostUrl);
+                final String scheme = serviceUri.getScheme();
+                if (!("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))
+                        || serviceUri.getHost() == null
+                        || serviceUri.getRawUserInfo() != null
+                        || serviceUri.getRawQuery() != null
+                        || serviceUri.getRawFragment() != null
+                        || serviceUri.getRawPath() == null
+                        || !serviceUri.getRawPath().endsWith("/")) {
+                    return "";
+                }
+                final String encodedLocation = URLEncoder.encode(serviceLocation, StandardCharsets.UTF_8);
+                return serviceUri.resolve("emissary/DumpDirectory.action?targetDir=" + encodedLocation).toASCIIString();
+            } catch (URISyntaxException e) {
+                return "";
+            }
         }
     }
 

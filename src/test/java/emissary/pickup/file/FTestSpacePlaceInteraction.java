@@ -20,6 +20,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -58,10 +59,10 @@ class FTestSpacePlaceInteraction extends FunctionalTest {
         File testfile2 = File.createTempFile("temp", ".dat", inareadir);
         testfile2.deleteOnExit();
         FileOutputStream os = new FileOutputStream(testfile);
-        os.write("This is a test".getBytes());
+        os.write("This is a test".getBytes(UTF_8));
         os.close();
         os = new FileOutputStream(testfile2);
-        os.write("This is a test".getBytes());
+        os.write("This is a test".getBytes(UTF_8));
         os.close();
 
         // start jetty
@@ -199,7 +200,7 @@ class FTestSpacePlaceInteraction extends FunctionalTest {
             logger.debug("Created new input file at " + extrafile.getPath());
             FileOutputStream os = new FileOutputStream(extrafile);
             String extramsg = "This is an extra test file";
-            os.write(extramsg.getBytes());
+            os.write(extramsg.getBytes(UTF_8));
             os.close();
             pause(t4);
 
@@ -215,7 +216,7 @@ class FTestSpacePlaceInteraction extends FunctionalTest {
             assertEquals(1, space.getPendingQueueSize(), "File marked pending");
 
             assertEquals(1, bundle.size(), "Bundle should contain the one extra file");
-            assertEquals(extrafile.getPath(), bundle.getFileNameList().get(0), "Bundle should match extra file name");
+            assertEquals(extrafile.getPath(), bundle.getFileNameList().getFirst(), "Bundle should match extra file name");
             assertEquals(simple, bundle.getSimpleMode(), "Bundle should mirror work space simple mode");
             space.workCompleted(fakeKey, bundle.getBundleId(), true);
             pause(t4);
@@ -262,7 +263,7 @@ class FTestSpacePlaceInteraction extends FunctionalTest {
         @Override
         protected void dataObjectCreated(IBaseDataObject d, File f) {
             super.dataObjectCreated(d, f);
-            boolean foundSimple = Boolean.parseBoolean(d.getStringParameter("SIMPLE_MODE"));
+            boolean foundSimple = Boolean.parseBoolean(d.getParameterAsString("SIMPLE_MODE"));
             if (expectSimple == foundSimple) {
                 expectationsMetCount++;
             } else {

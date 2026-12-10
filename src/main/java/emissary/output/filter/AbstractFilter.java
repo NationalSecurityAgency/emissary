@@ -25,6 +25,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
+
 /**
  * Provides the base mechanism for a drop off filter
  */
@@ -155,8 +157,8 @@ public abstract class AbstractFilter implements IDropOffFilter {
             try {
                 final Object filterConditionObj = emissary.core.Factory.create(clazz);
 
-                if (filterConditionObj != null && filterConditionObj instanceof IFilterCondition) {
-                    this.filterCondition = (IFilterCondition) filterConditionObj;
+                if (filterConditionObj instanceof IFilterCondition iFilterCondition) {
+                    this.filterCondition = iFilterCondition;
                     // initialize using the config
                     filterCondition.initialize(filterConfig);
                 } else {
@@ -200,7 +202,7 @@ public abstract class AbstractFilter implements IDropOffFilter {
         for (String entry : config.findEntriesAsSet("DENYLIST")) {
             String viewName = validateAndRemoveDenylistFiletype(entry);
             if (matchesDenylistViewNameFormatPattern(viewName)) {
-                if (viewName.chars().filter(ch -> ch == '.').count() > 0) {
+                if (viewName.chars().anyMatch(ch -> ch == '.')) {
                     logger.warn("`DENYLIST = \"{}\"` viewName `{}` should not contain any `.` characters", entry, viewName);
                 }
 
@@ -267,8 +269,7 @@ public abstract class AbstractFilter implements IDropOffFilter {
     }
 
     /**
-     * Load the filter configuration with precendence of provided, named, default Preference order for loading
-     * configurations
+     * Load the filter configuration with precedence of provided, named, default Preference order for loading configurations
      * <ol>
      * <li>[filter-package].FILTER_NAME.cfg</li>
      * <li>[filter-package].[filter-class]-FILTER_NAME.cfg</li>
@@ -461,7 +462,7 @@ public abstract class AbstractFilter implements IDropOffFilter {
 
         if (s == null) {
             // from exception or no charset
-            s = new String(value, start, len);
+            s = new String(value, start, len, UTF_8);
         }
 
         return s;
@@ -476,14 +477,14 @@ public abstract class AbstractFilter implements IDropOffFilter {
      */
     protected String getCharset(final IBaseDataObject d, final String defaultCharset) {
         String lang = d.getFontEncoding();
-        if (lang == null || lang.toUpperCase(Locale.getDefault()).contains("ASCII") || lang.toUpperCase(Locale.getDefault()).contains("8859-1")) {
-            final String s = d.getStringParameter("HTML_CHARSET");
+        if (lang == null || lang.toUpperCase(Locale.ROOT).contains("ASCII") || lang.toUpperCase(Locale.ROOT).contains("8859-1")) {
+            final String s = d.getParameterAsString("HTML_CHARSET");
             if (s != null) {
                 lang = s;
             }
         }
-        if (lang == null || lang.toUpperCase(Locale.getDefault()).contains("ASCII") || lang.toUpperCase(Locale.getDefault()).contains("8859-1")) {
-            final String s = d.getStringParameter("MIME_CHARSET");
+        if (lang == null || lang.toUpperCase(Locale.ROOT).contains("ASCII") || lang.toUpperCase(Locale.ROOT).contains("8859-1")) {
+            final String s = d.getParameterAsString("MIME_CHARSET");
             if (s != null) {
                 lang = s;
             }

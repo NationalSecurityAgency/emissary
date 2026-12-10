@@ -4,10 +4,10 @@ ARG target_os=ubi8
 
 FROM redhat/ubi8 AS base_ubi8
 
-ENV JAVA_TOOL_OPTIONS -Dfile.encoding=UTF8
+ENV JAVA_TOOL_OPTIONS=-Dfile.encoding=UTF8
 ENV PROJECT_BASE=/opt/emissary
 
-ARG java_version=11
+ARG java_version=21
 ARG user=emissary
 ARG group=emissary
 ARG uid=1000
@@ -23,38 +23,12 @@ RUN rpm --import https://yum.corretto.aws/corretto.key \
 
 
 
-FROM centos:7 AS base_centos7
-
-ENV JAVA_TOOL_OPTIONS -Dfile.encoding=UTF8
-ENV PROJECT_BASE=/opt/emissary
-
-ARG java_version=11
-ARG user=emissary
-ARG group=emissary
-ARG uid=1000
-ARG gid=1000
-RUN sed -i s/mirrorlist.centos.org/vault.centos.org/g /etc/yum.repos.d/CentOS-*.repo \
-     && sed -i s/mirror.centos.org/vault.centos.org/g /etc/yum.repos.d/CentOS-*.repo \
-     && sed -i s/#baseurl/baseurl/g /etc/yum.repos.d/CentOS-*.repo \
-     && yum update -y \
-     && yum upgrade -y \
-     && rpm --import https://yum.corretto.aws/corretto.key \
-     && curl -L -o /etc/yum.repos.d/corretto.repo https://yum.corretto.aws/corretto.repo \
-     && yum install -y java-${java_version}-amazon-corretto-devel \
-     && yum install -y which lsof git \
-     && groupadd -g ${gid} ${group} \
-     && useradd -u ${uid} -g ${group} -m -s /bin/bash ${user} \
-     && yum clean all -y \
-     && rm -rf /var/cache/yum
-
-
-
 FROM alpine:3 AS base_alpine3
 
-ENV JAVA_TOOL_OPTIONS -Dfile.encoding=UTF8
+ENV JAVA_TOOL_OPTIONS=-Dfile.encoding=UTF8
 ENV PROJECT_BASE=/opt/emissary
 
-ARG java_version=11
+ARG java_version=21
 ARG user=emissary
 ARG group=emissary
 ARG uid=1000
@@ -74,10 +48,10 @@ RUN  apk update \
 
 FROM base_${target_os} AS build
 
-ENV MAVEN_OPTS -Xms512M -Xmx1024M -Xss1M -Djava.awt.headless=true
-ENV MAVEN_HOME /opt/maven
+ENV MAVEN_OPTS="-Xms512M -Xmx1024M -Xss1M -Djava.awt.headless=true"
+ENV MAVEN_HOME=/opt/maven
 
-ARG maven_version=3.9.10
+ARG maven_version=3.9.12
 RUN curl -L -o /tmp/maven.tar.gz https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/${maven_version}/apache-maven-${maven_version}-bin.tar.gz \
      && tar xvf /tmp/maven.tar.gz -C /opt \
      && ln -s /opt/apache-maven-${maven_version} ${MAVEN_HOME} \
@@ -96,7 +70,7 @@ RUN git init --quiet \
     && git add . \
     && git commit --quiet -am.
 
-ARG java_compiler=11
+ARG java_compiler=21
 ARG maven_phases='clean verify'
 ARG maven_profiles='-Pdist'
 RUN --mount=type=cache,uid=${uid},gid=${gid},target=/home/${user}/.m2 \

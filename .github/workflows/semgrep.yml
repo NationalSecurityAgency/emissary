@@ -1,0 +1,52 @@
+---
+name: Semgrep Security Scan
+
+on: # yamllint disable-line rule:truthy
+  push:
+    branches: [main, release/**, patch/**]
+  pull_request:
+    branches: [main, release/**, patch/**]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  semgrep:
+    name: Semgrep security scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install Semgrep
+        run: pipx install semgrep==1.186.0
+
+      # Fail the job when Semgrep reports a security finding.
+      - name: Scan source code and configuration
+        run: >-
+          semgrep scan
+          --config p/java
+          --config p/javascript
+          --config p/security-audit
+          --exclude target
+          --exclude node_modules
+          --error
+          --json
+          --output semgrep-report.json
+          .
+
+      - name: Upload Semgrep report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: semgrep-report
+          path: semgrep-report.json
+          if-no-files-found: ignore

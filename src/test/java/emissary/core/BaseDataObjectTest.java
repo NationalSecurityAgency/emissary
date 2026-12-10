@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mockito;
 
 import java.io.ByteArrayOutputStream;
@@ -42,6 +43,7 @@ import java.util.TreeSet;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Stream;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -49,6 +51,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
@@ -61,7 +64,7 @@ class BaseDataObjectTest extends UnitTest {
     @Override
     @BeforeEach
     public void setUp() throws Exception {
-        this.b = new BaseDataObject("This is a test".getBytes(), "filename.txt");
+        this.b = new BaseDataObject("This is a test".getBytes(UTF_8), "filename.txt");
         this.b.pushCurrentForm("ONE");
         this.b.pushCurrentForm("TWO");
         this.b.pushCurrentForm("THREE");
@@ -83,11 +86,11 @@ class BaseDataObjectTest extends UnitTest {
 
     @Test
     void testConstructors() {
-        final BaseDataObject b2 = new BaseDataObject("This is a test".getBytes(), "filename.txt", "ONE");
+        final BaseDataObject b2 = new BaseDataObject("This is a test".getBytes(UTF_8), "filename.txt", "ONE");
         assertEquals("ONE", b2.currentForm(), "Current form in ctor");
         assertNotNull(b2.getCreationTimestamp());
 
-        final BaseDataObject b3 = new BaseDataObject("test".getBytes(), "filename.txt", null);
+        final BaseDataObject b3 = new BaseDataObject("test".getBytes(UTF_8), "filename.txt", null);
         assertEquals("", b3.currentForm(), "Current form with null in ctor");
         assertNotNull(b3.getCreationTimestamp());
 
@@ -109,6 +112,19 @@ class BaseDataObjectTest extends UnitTest {
         assertNotNull(b5.getCreationTimestamp());
         assertEquals(tld, b5.getTld());
 
+    }
+
+    @Test
+    void testSetTld() {
+        final IBaseDataObject tld = new BaseDataObject();
+        final BaseDataObject child = new BaseDataObject("content".getBytes(UTF_8), "aChild", "UNKNOWN");
+        assertNull(child.getTld());
+
+        child.setTld(tld);
+        assertSame(tld, child.getTld());
+
+        child.setTld(null);
+        assertNull(child.getTld());
     }
 
     @Test
@@ -160,7 +176,7 @@ class BaseDataObjectTest extends UnitTest {
         final String testString = "test data";
         BaseDataObject bdo = Mockito.spy(this.b);
         Mockito.when(bdo.getChannelSize()).thenReturn(higherLength);
-        bdo.setChannelFactory(SeekableByteChannelHelper.memory(testString.getBytes()));
+        bdo.setChannelFactory(SeekableByteChannelHelper.memory(testString.getBytes(UTF_8)));
         assertEquals(higherLength.longValue(), bdo.getChannelSize());
         assertEquals(BaseDataObject.MAX_BYTE_ARRAY_SIZE, bdo.dataLength());
     }
@@ -169,7 +185,7 @@ class BaseDataObjectTest extends UnitTest {
     void testExceptionWhenGettingDataLengthWithChannel() throws IOException {
         BaseDataObject bdo = Mockito.spy(this.b);
         final String testString = "test data";
-        bdo.setChannelFactory(SeekableByteChannelHelper.memory(testString.getBytes()));
+        bdo.setChannelFactory(SeekableByteChannelHelper.memory(testString.getBytes(UTF_8)));
         Mockito.when(bdo.getChannelSize()).thenThrow(IOException.class);
         assertEquals(0, bdo.dataLength());
     }
@@ -177,15 +193,15 @@ class BaseDataObjectTest extends UnitTest {
     @Test
     void testGetDataWhenSmallerThanMaxInt() throws IOException {
         final String testString = "test data";
-        this.b.setChannelFactory(SeekableByteChannelHelper.memory(testString.getBytes()));
-        assertEquals(testString.getBytes().length, this.b.dataLength());
+        this.b.setChannelFactory(SeekableByteChannelHelper.memory(testString.getBytes(UTF_8)));
+        assertEquals(testString.getBytes(UTF_8).length, this.b.dataLength());
     }
 
     @Test
     void testExceptionWhenGettingChannelFactory() throws IOException {
         // Mock up a BDO with an SBCF and SBC instance that we control
         // Create an SBCF that we can work with
-        final SeekableByteChannelFactory sbcf = Mockito.spy(SeekableByteChannelHelper.memory("Test data".getBytes()));
+        final SeekableByteChannelFactory sbcf = Mockito.spy(SeekableByteChannelHelper.memory("Test data".getBytes(UTF_8)));
         // Hook into the SBCF
         this.b.setChannelFactory(sbcf);
         // Hook into an SBC
@@ -202,7 +218,7 @@ class BaseDataObjectTest extends UnitTest {
     @Test
     void testExceptionWhenGettingChannelSize() throws IOException {
         // Hook into the SBCF
-        final SeekableByteChannelFactory sbcf = Mockito.spy(SeekableByteChannelHelper.memory("Test data".getBytes()));
+        final SeekableByteChannelFactory sbcf = Mockito.spy(SeekableByteChannelHelper.memory("Test data".getBytes(UTF_8)));
         this.b.setChannelFactory(sbcf);
         // Hook into an SBC
         try (SeekableByteChannel sbc = Mockito.spy(this.b.getChannelFactory().create())) {
@@ -241,16 +257,16 @@ class BaseDataObjectTest extends UnitTest {
 
     @Test
     void testDataSliceLength() {
-        final byte[] ary = "abcdefghijk".getBytes();
+        final byte[] ary = "abcdefghijk".getBytes(UTF_8);
         this.b.setData(ary, 3, 4);
         assertEquals(4, this.b.dataLength(), "Array slice must use length");
     }
 
     @Test
     void testDataSliceData() {
-        final byte[] ary = "abcdefghijk".getBytes();
+        final byte[] ary = "abcdefghijk".getBytes(UTF_8);
         this.b.setData(ary, 3, 4);
-        assertEquals("defg", new String(this.b.data()), "Array slice must use proper data");
+        assertEquals("defg", new String(this.b.data(), UTF_8), "Array slice must use proper data");
     }
 
     @Test
@@ -274,13 +290,13 @@ class BaseDataObjectTest extends UnitTest {
     @Test
     @SuppressWarnings("ByteBufferBackingArray")
     void testByteArrays() {
-        this.b.setHeader("A fine header".getBytes());
-        this.b.setFooter("A good footer".getBytes());
-        this.b.addAlternateView("TESTVIEW", "alternate view".getBytes());
-        assertEquals("This is a test", new String(this.b.data()), "Data bytes retrieved");
-        assertEquals("A fine header", new String(this.b.header()), "Header bytes");
-        assertEquals("A good footer", new String(this.b.footer()), "Footer bytes");
-        assertEquals("alternate view", new String(this.b.getAlternateView("TESTVIEW")), "Alt view bytes");
+        this.b.setHeader("A fine header".getBytes(UTF_8));
+        this.b.setFooter("A good footer".getBytes(UTF_8));
+        this.b.addAlternateView("TESTVIEW", "alternate view".getBytes(UTF_8));
+        assertEquals("This is a test", new String(this.b.data(), UTF_8), "Data bytes retrieved");
+        assertEquals("A fine header", new String(this.b.header(), UTF_8), "Header bytes");
+        assertEquals("A good footer", new String(this.b.footer(), UTF_8), "Footer bytes");
+        assertEquals("alternate view", new String(this.b.getAlternateView("TESTVIEW"), UTF_8), "Alt view bytes");
 
         // remove @SuppressWarnings("ByteBufferBackingArray") when these deprecated calls are removed/updated
         final ByteBuffer hb = this.b.headerBuffer();
@@ -309,9 +325,9 @@ class BaseDataObjectTest extends UnitTest {
 
     @Test
     void testAltViews() {
-        this.b.addAlternateView("TESTVIEW1", "alternate view".getBytes());
-        this.b.addAlternateView("TESTVIEW2", "alternate view".getBytes());
-        this.b.addAlternateView("TESTVIEW3", "alternate view".getBytes());
+        this.b.addAlternateView("TESTVIEW1", "alternate view".getBytes(UTF_8));
+        this.b.addAlternateView("TESTVIEW2", "alternate view".getBytes(UTF_8));
+        this.b.addAlternateView("TESTVIEW3", "alternate view".getBytes(UTF_8));
 
         this.b.addAlternateView("TESTVIEW2", null);
         assertNull(this.b.getAlternateView("TESTVIEW2"), "Null view after removal");
@@ -320,15 +336,15 @@ class BaseDataObjectTest extends UnitTest {
 
     @Test
     void testAltViewSlice() {
-        this.b.addAlternateView("TESTVIEW1", "abcdefghij".getBytes(), 3, 4);
-        assertEquals("defg", new String(this.b.getAlternateView("TESTVIEW1")), "Alt view slice must use proper data");
+        this.b.addAlternateView("TESTVIEW1", "abcdefghij".getBytes(UTF_8), 3, 4);
+        assertEquals("defg", new String(this.b.getAlternateView("TESTVIEW1"), UTF_8), "Alt view slice must use proper data");
     }
 
     @Test
     void testSetOfAltViewNames() {
-        this.b.addAlternateView("TESTVIEW1", "alternate view".getBytes());
-        this.b.addAlternateView("TESTVIEW2", "alternate view".getBytes());
-        this.b.addAlternateView("TESTVIEW3", "alternate view".getBytes());
+        this.b.addAlternateView("TESTVIEW1", "alternate view".getBytes(UTF_8));
+        this.b.addAlternateView("TESTVIEW2", "alternate view".getBytes(UTF_8));
+        this.b.addAlternateView("TESTVIEW3", "alternate view".getBytes(UTF_8));
         final Set<String> vnames = this.b.getAlternateViewNames();
         assertEquals(3, vnames.size(), "Count of view names");
 
@@ -340,9 +356,9 @@ class BaseDataObjectTest extends UnitTest {
 
     @Test
     void testMapOfAltViews() {
-        this.b.addAlternateView("TESTVIEW1", "alternate view".getBytes());
-        this.b.addAlternateView("TESTVIEW2", "alternate view".getBytes());
-        this.b.addAlternateView("TESTVIEW3", "alternate view".getBytes());
+        this.b.addAlternateView("TESTVIEW1", "alternate view".getBytes(UTF_8));
+        this.b.addAlternateView("TESTVIEW2", "alternate view".getBytes(UTF_8));
+        this.b.addAlternateView("TESTVIEW3", "alternate view".getBytes(UTF_8));
         final Map<String, byte[]> v = this.b.getAlternateViews();
         assertEquals(3, v.size(), "Count of views");
 
@@ -354,28 +370,28 @@ class BaseDataObjectTest extends UnitTest {
 
     @Test
     void testAppendAltView() {
-        this.b.addAlternateView("T1", "alternate view".getBytes());
-        this.b.appendAlternateView("T1", " more stuff".getBytes());
-        assertEquals("alternate view more stuff", new String(this.b.getAlternateView("T1")), "Appended alternate view contents");
+        this.b.addAlternateView("T1", "alternate view".getBytes(UTF_8));
+        this.b.appendAlternateView("T1", " more stuff".getBytes(UTF_8));
+        assertEquals("alternate view more stuff", new String(this.b.getAlternateView("T1"), UTF_8), "Appended alternate view contents");
     }
 
     @Test
     void testAppendAltViewOnEmpty() {
-        this.b.appendAlternateView("T1", "more stuff".getBytes());
-        assertEquals("more stuff", new String(this.b.getAlternateView("T1")), "Appended alternate view contents");
+        this.b.appendAlternateView("T1", "more stuff".getBytes(UTF_8));
+        assertEquals("more stuff", new String(this.b.getAlternateView("T1"), UTF_8), "Appended alternate view contents");
     }
 
     @Test
     void testAppendAltViewSlice() {
-        this.b.addAlternateView("T1", "alternate view".getBytes());
-        this.b.appendAlternateView("T1", "xx more stuff xx".getBytes(), 2, 11);
-        assertEquals("alternate view more stuff", new String(this.b.getAlternateView("T1")), "Appended alternate view contents");
+        this.b.addAlternateView("T1", "alternate view".getBytes(UTF_8));
+        this.b.appendAlternateView("T1", "xx more stuff xx".getBytes(UTF_8), 2, 11);
+        assertEquals("alternate view more stuff", new String(this.b.getAlternateView("T1"), UTF_8), "Appended alternate view contents");
     }
 
     @Test
     void testAppendAltViewSliceOnEmpty() {
-        this.b.appendAlternateView("T1", "xx more stuff xx".getBytes(), 3, 10);
-        assertEquals("more stuff", new String(this.b.getAlternateView("T1")), "Appended alternate view contents");
+        this.b.appendAlternateView("T1", "xx more stuff xx".getBytes(UTF_8), 3, 10);
+        assertEquals("more stuff", new String(this.b.getAlternateView("T1"), UTF_8), "Appended alternate view contents");
     }
 
     @Test
@@ -524,7 +540,6 @@ class BaseDataObjectTest extends UnitTest {
     @Test
     void testStringParameterOnNonStringValue() {
         this.b.putParameter("A", 1L);
-        assertEquals("1", this.b.getStringParameter("A"), "Non-string parameters must call toString method");
         assertEquals("1", this.b.getParameterAsConcatString("A"), "Non-string parameters must call toString method");
         assertEquals("1", this.b.getParameterAsString("A"), "Non-string parameters must call toString method");
     }
@@ -532,7 +547,6 @@ class BaseDataObjectTest extends UnitTest {
     @Test
     void testStringParameterOnNullValue() {
         this.b.putParameter("A", null);
-        assertNull(this.b.getStringParameter("A"), "Null parameter must be returned as null");
         assertNull(this.b.getParameterAsConcatString("A"), "Null parameter must be returned as null");
         assertNull(this.b.getParameterAsString("A"), "Null parameter must be returned as null");
     }
@@ -540,7 +554,6 @@ class BaseDataObjectTest extends UnitTest {
     @Test
     void testStringParameterOnEmptyValue() {
         this.b.putParameter("A", "");
-        assertEquals("", this.b.getStringParameter("A"), "Empty parameter must be returned as empty string");
         assertEquals("", this.b.getParameterAsConcatString("A"), "Empty parameter must be returned as empty string");
         assertEquals("", this.b.getParameterAsString("A"), "Empty parameter must be returned as empty string");
     }
@@ -579,9 +592,9 @@ class BaseDataObjectTest extends UnitTest {
 
     @Test
     void testAlternateViewCount() {
-        this.b.addAlternateView("FOO", "abcd".getBytes());
+        this.b.addAlternateView("FOO", "abcd".getBytes(UTF_8));
         assertEquals(1, this.b.getNumAlternateViews(), "Number of alternate views failed");
-        this.b.addAlternateView("BAR", "abcd".getBytes());
+        this.b.addAlternateView("BAR", "abcd".getBytes(UTF_8));
         assertEquals(2, this.b.getNumAlternateViews(), "Number of alternate views failed to increment");
     }
 
@@ -700,7 +713,7 @@ class BaseDataObjectTest extends UnitTest {
     void testGetAllForms() {
         final List<String> al = this.b.getAllCurrentForms();
         assertEquals(3, al.size(), "Forms returned");
-        assertEquals("THREE", al.get(0), "Form order");
+        assertEquals("THREE", al.getFirst(), "Form order");
     }
 
     @Test
@@ -826,13 +839,10 @@ class BaseDataObjectTest extends UnitTest {
 
         this.b.mergeParameters(map);
 
-        assertEquals("uno", this.b.getStringParameter("ONE"), "When merging parameters previous values must override");
         assertEquals("uno", this.b.getParameterAsConcatString("ONE"), "When merging parameters previous values must override");
         assertEquals("uno", this.b.getParameterAsString("ONE"), "When merging parameters previous values must override");
-        assertEquals("deux", this.b.getStringParameter("TWO"), "When merging parameters previous values must override");
         assertEquals("deux", this.b.getParameterAsConcatString("TWO"), "When merging parameters previous values must override");
         assertEquals("deux", this.b.getParameterAsString("TWO"), "When merging parameters previous values must override");
-        assertEquals("tres", this.b.getStringParameter("THREE"), "When merging  parameters new keys must be stored");
         assertEquals("tres", this.b.getParameterAsConcatString("THREE"), "When merging  parameters new keys must be stored");
         assertEquals("tres", this.b.getParameterAsString("THREE"), "When merging  parameters new keys must be stored");
     }
@@ -850,13 +860,10 @@ class BaseDataObjectTest extends UnitTest {
 
         this.b.putParameters(map, IBaseDataObject.MergePolicy.KEEP_ALL);
 
-        assertEquals("uno;uno", this.b.getStringParameter("ONE"), "When specifying KEEP_ALL values must all stay");
         assertEquals("uno;uno", this.b.getParameterAsConcatString("ONE"), "When specifying KEEP_ALL values must all stay");
         assertEquals("uno;uno", this.b.getParameterAsString("ONE"), "When specifying KEEP_ALL first value should be retained");
-        assertEquals("deux;dos", this.b.getStringParameter("TWO"), "When specifying KEEP_ALL values must all stay");
         assertEquals("deux;dos", this.b.getParameterAsConcatString("TWO"), "When specifying KEEP_ALL values must all stay");
         assertEquals("deux;dos", this.b.getParameterAsString("TWO"), "When specifying KEEP_ALL first value should be retained");
-        assertEquals("tres", this.b.getStringParameter("THREE"), "When specifying KEEP_ALL new keys must be stored");
         assertEquals("tres", this.b.getParameterAsConcatString("THREE"), "When specifying KEEP_ALL new keys must be stored");
         assertEquals("tres", this.b.getParameterAsString("THREE"), "When specifying KEEP_ALL first value should be retained");
     }
@@ -887,7 +894,6 @@ class BaseDataObjectTest extends UnitTest {
     @Test
     void testParameters() {
         this.b.putParameter("ME", "YOU");
-        assertEquals("YOU", this.b.getStringParameter("ME"), "Gotten parameter");
         assertEquals("YOU", this.b.getParameterAsConcatString("ME"), "Gotten parameter");
         assertEquals("YOU", this.b.getParameterAsString("ME"), "Gotten parameter");
         final Map<String, Object> map = new HashMap<>();
@@ -895,16 +901,12 @@ class BaseDataObjectTest extends UnitTest {
         map.put("TWO", "dos");
         map.put("THREE", "tres");
         this.b.putParameters(map);
-        assertEquals("uno", this.b.getStringParameter("ONE"), "Map put parameter gotten");
         assertEquals("uno", this.b.getParameterAsConcatString("ONE"), "Map put parameter gotten");
         assertEquals("uno", this.b.getParameterAsString("ONE"), "Map put parameter gotten");
-        assertEquals("dos", this.b.getStringParameter("TWO"), "Map put parameter gotten");
         assertEquals("dos", this.b.getParameterAsConcatString("TWO"), "Map put parameter gotten");
         assertEquals("dos", this.b.getParameterAsString("TWO"), "Map put parameter gotten");
-        assertEquals("tres", this.b.getStringParameter("THREE"), "Map put parameter gotten");
         assertEquals("tres", this.b.getParameterAsConcatString("THREE"), "Map put parameter gotten");
         assertEquals("tres", this.b.getParameterAsString("THREE"), "Map put parameter gotten");
-        assertEquals("YOU", this.b.getStringParameter("ME"), "Gotten parameter");
         assertEquals("YOU", this.b.getParameterAsConcatString("ME"), "Gotten parameter");
         assertEquals("YOU", this.b.getParameterAsString("ME"), "Gotten parameter");
 
@@ -914,7 +916,6 @@ class BaseDataObjectTest extends UnitTest {
 
         // Overwrite
         this.b.putParameter("ME", "THEM");
-        assertEquals("THEM", this.b.getStringParameter("ME"), "Gotten parameter");
         assertEquals("THEM", this.b.getParameterAsConcatString("ME"), "Gotten parameter");
         assertEquals("THEM", this.b.getParameterAsString("ME"), "Gotten parameter");
 
@@ -950,7 +951,6 @@ class BaseDataObjectTest extends UnitTest {
     void testAppendDuplicateParameters() {
         this.b.appendParameter("YO", "GABBA");
         this.b.appendParameter("YO", "GABBA");
-        assertEquals("GABBA;GABBA", this.b.getStringParameter("YO"), "Appended duplicate parameters should be preserved");
         assertEquals("GABBA;GABBA", this.b.getParameterAsConcatString("YO"), "Appended duplicate parameters should be preserved");
         assertEquals("GABBA;GABBA", this.b.getParameterAsString("YO"), "Appended duplicate parameters first value should be preserved");
         assertTrue(this.b.hasParameter("YO"), "HasParameter should be true");
@@ -960,7 +960,6 @@ class BaseDataObjectTest extends UnitTest {
     void testAppendUniqueParameters() {
         this.b.appendUniqueParameter("YO", "GABBA");
         this.b.appendUniqueParameter("YO", "GABBA");
-        assertEquals("GABBA", this.b.getStringParameter("YO"), "Appended unique parameters should be collapsed");
         assertEquals("GABBA", this.b.getParameterAsConcatString("YO"), "Appended unique parameters should be collapsed");
         assertEquals("GABBA", this.b.getParameterAsString("YO"), "Appended unique parameters should be collapsed");
         assertTrue(this.b.hasParameter("YO"), "HasParameter should be true");
@@ -977,9 +976,6 @@ class BaseDataObjectTest extends UnitTest {
         this.b.putParameters(p);
         assertEquals(3, this.b.getParameter("FOO").size(), "Returned list size should match what was put in");
         this.b.appendParameter("FOO", "FOO4");
-        assertEquals("FOO1;FOO2;FOO3;FOO4",
-                this.b.getStringParameter("FOO"),
-                "Returned string should be combination of initial list and added value");
         assertEquals("FOO1;FOO2;FOO3;FOO4",
                 this.b.getParameterAsConcatString("FOO"),
                 "Returned string should be combination of initial list and added value");
@@ -999,7 +995,6 @@ class BaseDataObjectTest extends UnitTest {
         this.b.putParameters(p);
         assertEquals(3, this.b.getParameter("FOO").size(), "Returned list size should match what was put in");
         this.b.appendParameter("FOO", "FOO4");
-        assertEquals("FOO1;FOO2;FOO3;FOO4", this.b.getStringParameter("FOO"), "Returned string should be combination of initial set and added value");
         assertEquals("FOO1;FOO2;FOO3;FOO4", this.b.getParameterAsConcatString("FOO"),
                 "Returned string should be combination of initial set and added value");
         assertEquals("FOO1;FOO2;FOO3;FOO4", this.b.getParameterAsString("FOO"),
@@ -1034,7 +1029,6 @@ class BaseDataObjectTest extends UnitTest {
     void testAppendParameter() {
         this.b.putParameter("ME", "YOU");
         this.b.appendParameter("ME", "FOO");
-        assertEquals("YOU;FOO", this.b.getStringParameter("ME"), "Appended parameter value");
         assertEquals("YOU;FOO", this.b.getParameterAsConcatString("ME"), "Appended parameter value");
         assertEquals("YOU;FOO", this.b.getParameterAsString("ME"), "Appended parameter value");
     }
@@ -1043,7 +1037,6 @@ class BaseDataObjectTest extends UnitTest {
     void testAppendParameterIterables() {
         this.b.putParameter("ME", "YOU");
         this.b.appendParameter("ME", Arrays.asList("FOO", "BAR", "BAZ"));
-        assertEquals("YOU;FOO;BAR;BAZ", this.b.getStringParameter("ME"), "Appended parameter value");
         assertEquals("YOU;FOO;BAR;BAZ", this.b.getParameterAsConcatString("ME"), "Appended parameter value");
         assertEquals("YOU;FOO;BAR;BAZ", this.b.getParameterAsString("ME"), "First value from appended parameter value");
 
@@ -1053,7 +1046,6 @@ class BaseDataObjectTest extends UnitTest {
         s.add("OOF");
         this.b.appendParameter("ME", s);
 
-        assertEquals("YOU;FOO;BAR;BAZ;OOF;RAB;ZAB", this.b.getStringParameter("ME"), "Appended set parameter value");
         assertEquals("YOU;FOO;BAR;BAZ;OOF;RAB;ZAB", this.b.getParameterAsConcatString("ME"), "Appended set parameter value");
         assertEquals("YOU;FOO;BAR;BAZ;OOF;RAB;ZAB", this.b.getParameterAsString("ME"), "First value from appended set parameter value");
     }
@@ -1061,7 +1053,6 @@ class BaseDataObjectTest extends UnitTest {
     @Test
     void testAppendParameterOntoEmpty() {
         this.b.appendParameter("ME", "FOO");
-        assertEquals("FOO", this.b.getStringParameter("ME"), "Appended parameter value");
         assertEquals("FOO", this.b.getParameterAsConcatString("ME"), "Appended parameter value");
         assertEquals("FOO", this.b.getParameterAsString("ME"), "First value from appended parameter value");
     }
@@ -1160,12 +1151,12 @@ class BaseDataObjectTest extends UnitTest {
             this.b.popCurrentForm();
             assertEquals(this.b.currentFormSize(), clone.currentFormSize() - 1, "Current form stack must be detached after clone");
             final String newData = "some new data";
-            final SeekableByteChannelFactory sbcf = InMemoryChannelFactory.create(newData.getBytes());
+            final SeekableByteChannelFactory sbcf = InMemoryChannelFactory.create(newData.getBytes(UTF_8));
             this.b.setChannelFactory(sbcf);
             final IBaseDataObject cloneSbc = this.b.clone();
             assertEquals(13, cloneSbc.getChannelFactory().create().read(ByteBuffer.allocate(newData.length())));
 
-            assertEquals(newData, new String(cloneSbc.data()));
+            assertEquals(newData, new String(cloneSbc.data(), UTF_8));
 
         } catch (CloneNotSupportedException ex) {
             fail("Clone must be supported on BaseDataObject", ex);
@@ -1224,7 +1215,7 @@ class BaseDataObjectTest extends UnitTest {
     @Test
     void testSettingChannelFactoryWhenCurrentlyNull() throws IOException {
         final String testData = "This is a test";
-        final SeekableByteChannelFactory sbcf = SeekableByteChannelHelper.memory(testData.getBytes());
+        final SeekableByteChannelFactory sbcf = SeekableByteChannelHelper.memory(testData.getBytes(UTF_8));
         final BaseDataObject bdo = new BaseDataObject();
         bdo.setChannelFactory(sbcf);
         assertEquals(sbcf, bdo.getChannelFactory());
@@ -1233,11 +1224,11 @@ class BaseDataObjectTest extends UnitTest {
     @Test
     void testCanRetrieveChannelFactoryFromByteArray() throws IOException {
         final String testData = "This is a test";
-        this.b.setData(testData.getBytes()); // nulls out channelFactory
+        this.b.setData(testData.getBytes(UTF_8)); // nulls out channelFactory
         final ByteBuffer buff = ByteBuffer.allocate(testData.length());
         final SeekableByteChannelFactory sbcf = this.b.getChannelFactory();
         sbcf.create().read(buff);
-        assertArrayEquals(testData.getBytes(), buff.array());
+        assertArrayEquals(testData.getBytes(UTF_8), buff.array());
     }
 
     @Test
@@ -1245,9 +1236,9 @@ class BaseDataObjectTest extends UnitTest {
             throws IOException, NoSuchFieldException, IllegalAccessException {
         final BaseDataObject bdo = new BaseDataObject();
         final String testData = "This is a test";
-        bdo.setChannelFactory(SeekableByteChannelHelper.memory(testData.getBytes()));
+        bdo.setChannelFactory(SeekableByteChannelHelper.memory(testData.getBytes(UTF_8)));
         Field theData = bdo.getClass().getDeclaredField("theData");
-        theData.set(bdo, testData.getBytes());
+        theData.set(bdo, testData.getBytes(UTF_8));
 
         final String msg = "Should throw an error when trying to access data on a BDO where we have a byte array and a channel";
 
@@ -1260,29 +1251,29 @@ class BaseDataObjectTest extends UnitTest {
     @Test
     void testBasicDataMethods() throws IOException {
         final String testData = "This is a test";
-        final byte[] testArray = testData.getBytes();
+        final byte[] testArray = testData.getBytes(UTF_8);
         final int testLength = testArray.length;
 
         // data() check with byte[]
         byte[] existingData = this.b.data();
-        assertEquals(testData, new String(existingData));
+        assertEquals(testData, new String(existingData, UTF_8));
 
         // getSeekableByteChannelFactory() check with byte[]
         ByteBuffer buff = ByteBuffer.allocate(testLength);
         this.b.getChannelFactory().create().read(buff);
-        assertEquals(testData, new String(buff.array()));
+        assertEquals(testData, new String(buff.array(), UTF_8));
 
         final SeekableByteChannelFactory sbcf = InMemoryChannelFactory.create(testArray);
         this.b.setChannelFactory(sbcf);
 
         // data() check with sbcf
         existingData = this.b.data();
-        assertEquals(testData, new String(existingData));
+        assertEquals(testData, new String(existingData, UTF_8));
 
         // getSeekableByteChannelFactory() check with sbcf
         buff = ByteBuffer.allocate(testLength);
         this.b.getChannelFactory().create().read(buff);
-        assertEquals(testData, new String(buff.array()));
+        assertEquals(testData, new String(buff.array(), UTF_8));
     }
 
     @Test
@@ -1349,6 +1340,93 @@ class BaseDataObjectTest extends UnitTest {
         this.b.addExtractedRecords(elist);
         assertEquals(4, this.b.getExtractedRecordCount(), "Expected extended records to be added");
 
+    }
+
+    @Test
+    void testSetExtractedRecordsPopulatesTld() {
+        final BaseDataObject child = new BaseDataObject();
+        final ExtractedRecord sibling = new ExtractedRecord();
+        this.b.setExtractedRecords(List.of(child, sibling));
+
+        assertSame(this.b, child.getTld());
+        assertSame(this.b, sibling.getTld());
+        assertNull(this.b.getTld());
+
+        final ExtractedRecord grandchild = new ExtractedRecord();
+        final ExtractedRecord grandchildSibling = new ExtractedRecord();
+        child.setExtractedRecords(List.of(grandchild, grandchildSibling));
+
+        assertSame(this.b, grandchild.getTld());
+        assertSame(this.b, grandchildSibling.getTld());
+    }
+
+    @Test
+    void testAddExtractedRecordPopulatesTld() {
+        final BaseDataObject child = new BaseDataObject();
+        this.b.addExtractedRecord(child);
+
+        assertSame(this.b, child.getTld());
+        assertNull(this.b.getTld());
+
+        final ExtractedRecord grandchild = new ExtractedRecord();
+        child.addExtractedRecord(grandchild);
+
+        assertSame(this.b, grandchild.getTld());
+    }
+
+    @Test
+    void testAddExtractedRecordsPopulatesTld() {
+        final BaseDataObject child = new BaseDataObject();
+        final ExtractedRecord sibling = new ExtractedRecord();
+        this.b.addExtractedRecords(List.of(child, sibling));
+
+        assertSame(this.b, child.getTld());
+        assertSame(this.b, sibling.getTld());
+        assertNull(this.b.getTld());
+
+        final ExtractedRecord grandchild = new ExtractedRecord();
+        final ExtractedRecord grandchildSibling = new ExtractedRecord();
+        child.addExtractedRecords(List.of(grandchild, grandchildSibling));
+
+        assertSame(this.b, grandchild.getTld());
+        assertSame(this.b, grandchildSibling.getTld());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"setExtractedRecords", "addExtractedRecord", "addExtractedRecords"})
+    void testAttachExistingExtractedSubtreePopulatesTld(String attachmentMethod) {
+        final BaseDataObject child = new BaseDataObject();
+        final BaseDataObject grandchild = new BaseDataObject();
+        final ExtractedRecord greatGrandchild = new ExtractedRecord();
+        grandchild.addExtractedRecord(greatGrandchild);
+        child.addExtractedRecord(grandchild);
+
+        switch (attachmentMethod) {
+            case "setExtractedRecords" -> this.b.setExtractedRecords(List.of(child));
+            case "addExtractedRecord" -> this.b.addExtractedRecord(child);
+            case "addExtractedRecords" -> this.b.addExtractedRecords(List.of(child));
+            default -> throw new IllegalArgumentException(attachmentMethod);
+        }
+
+        assertNull(this.b.getTld());
+        assertSame(this.b, child.getTld());
+        assertSame(this.b, grandchild.getTld());
+        assertSame(this.b, greatGrandchild.getTld());
+    }
+
+    @Test
+    void testSetTldPropagatesToExistingExtractedRecords() {
+        final BaseDataObject child = new BaseDataObject();
+        final ExtractedRecord grandchild = new ExtractedRecord();
+        child.addExtractedRecord(grandchild);
+
+        child.setTld(this.b);
+        assertSame(this.b, child.getTld());
+        assertSame(this.b, grandchild.getTld());
+
+        child.setTld(null);
+        assertNull(child.getTld());
+        assertSame(child, grandchild.getTld());
     }
 
     @Test
@@ -1424,7 +1502,6 @@ class BaseDataObjectTest extends UnitTest {
             this.b.appendParameter("A", "THREE");
             assertEquals("1;TWO;THREE", this.b.getParameterAsString("A"));
             assertEquals("1;TWO;THREE", this.b.getParameterAsConcatString("A"));
-            assertEquals("1;TWO;THREE", this.b.getStringParameter("A"));
             LogbackTester.SimplifiedLogEvent logEvent = new LogbackTester.SimplifiedLogEvent(Level.WARN,
                     "Multiple values for parameter, parameter:A, number of values:3", null);
             logbackTester.checkLogList(Collections.singletonList(logEvent));
@@ -1433,33 +1510,27 @@ class BaseDataObjectTest extends UnitTest {
         this.b.putParameter("A", 2L);
         assertEquals("2", this.b.getParameterAsString("A"));
         assertEquals("2", this.b.getParameterAsConcatString("A"));
-        assertEquals("2", this.b.getStringParameter("A"));
 
         this.b.putParameter("A", "THREE");
         assertEquals("THREE", this.b.getParameterAsString("A"));
         assertEquals("THREE", this.b.getParameterAsConcatString("A"));
-        assertEquals("THREE", this.b.getStringParameter("A"));
 
         this.b.putParameter("A", null);
         assertNull(this.b.getParameterAsString("A"));
         assertNull(this.b.getParameterAsConcatString("A"));
-        assertNull(this.b.getStringParameter("A"));
 
         this.b.putParameter("A", "");
         assertEquals("", this.b.getParameterAsString("A"));
         assertEquals("", this.b.getParameterAsConcatString("A"));
-        assertEquals("", this.b.getStringParameter("A"));
 
         assertNull(this.b.getParameterAsString("DNE"));
         assertNull(this.b.getParameterAsConcatString("DNE"));
-        assertNull(this.b.getStringParameter("DNE"));
 
         this.b.putParameter("A", null);
         this.b.appendParameter("A", "FOUR");
         this.b.appendParameter("A", "  ");
         assertEquals("null;FOUR;  ", this.b.getParameterAsString("A"));
         assertEquals("null;FOUR;  ", this.b.getParameterAsConcatString("A"));
-        assertEquals("null;FOUR;  ", this.b.getStringParameter("A"));
     }
 
 }

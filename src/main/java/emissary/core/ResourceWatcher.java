@@ -11,6 +11,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.lang.reflect.Field;
+import java.time.Duration;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.Queue;
@@ -95,6 +96,20 @@ public class ResourceWatcher implements Runnable {
     }
 
     /**
+     * Start timing a place for stats purposes only, without enrolling the agent in watchdog interruption for this resource.
+     * Used for coordination places, where the coordinated child places are already tracked (and interruptible)
+     * individually, so an outer watchdog would double-enforce timeouts and interrupt the agent while children are still
+     * within their own limits.
+     *
+     * @param agent the agent to associate with the timer
+     * @param place place executing
+     * @return TimedResource that records stats on close but never triggers interruption
+     */
+    public TimedResource startingWithoutTracking(final IMobileAgent agent, final IServiceProviderPlace place) {
+        return new TimedResource(agent, place, -1, metrics.timer(place.getPlaceName()));
+    }
+
+    /**
      * Lookup the default ResourceWatcher in the Namespace
      * 
      * @return The registered ResourceWatcher
@@ -139,7 +154,7 @@ public class ResourceWatcher implements Runnable {
         while (!this.timeToQuit) {
             // Delay this loop
             try {
-                Thread.sleep(100);
+                Thread.sleep(Duration.ofMillis(100));
             } catch (InterruptedException ignore) {
                 Thread.currentThread().interrupt();
             }

@@ -31,6 +31,7 @@ import java.nio.file.Files;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import static emissary.core.constants.Configurations.PLACE_NAME;
 import static emissary.core.constants.Configurations.SERVICE_KEY;
@@ -74,6 +75,21 @@ public class Executrix {
     public static final int INPATH = 5;
     public static final int OUTPATH = 6;
 
+    protected static final Pattern INVALID_PLACE_NAME_CHARS = Pattern.compile("[^a-zA-Z0-9_-]");
+
+    /**
+     * Allowlist for file ending values. A leading dot is permitted so that normal extensions like {@code .out} are accepted
+     * unchanged; every other character must be alphanumeric, underscore, or hyphen.
+     */
+    protected static final Pattern INVALID_FILE_ENDING_CHARS = Pattern.compile("[^a-zA-Z0-9_.\\-]");
+
+    /**
+     * Allowlist for temp directory values. Permits absolute path characters (alphanumerics, underscore, hyphen, dot,
+     * slash); every other character is replaced with {@code _} so that shell metacharacters cannot pass through into the
+     * {@code /bin/sh -c} string built by {@link #getCommand(String[], String, int, int)}.
+     */
+    protected static final Pattern INVALID_TEMP_DIR_CHARS = Pattern.compile("[^a-zA-Z0-9_./\\-]");
+
     /**
      * Create using all defaults
      */
@@ -115,12 +131,12 @@ public class Executrix {
         final Configurator configG = (configGArg != null) ? configGArg : new ServiceConfigGuide();
 
         this.command = configG.findStringEntry("EXEC_COMMAND", "echo 'YouForGotToSetEXEC_COMMAND' | tee bla.txt");
-        this.inFileEnding = configG.findStringEntry("IN_FILE_ENDING", "");
-        this.outFileEnding = configG.findStringEntry("OUT_FILE_ENDING", this.inFileEnding.isEmpty() ? ".out" : "");
+        this.inFileEnding = cleanFileEnding(configG.findStringEntry("IN_FILE_ENDING", ""));
+        this.outFileEnding = cleanFileEnding(configG.findStringEntry("OUT_FILE_ENDING", this.inFileEnding.isEmpty() ? ".out" : ""));
         this.output = configG.findStringEntry("OUTPUT_TYPE", "STD");
         this.order = configG.findStringEntry("ORDER", "NORMAL");
         this.numArgs = configG.findStringEntry("NUM_ARGS", "");
-        this.tmpDir = configG.findStringEntry("TEMP_DIR", System.getProperty("java.io.tmpdir", "/tmp"));
+        this.tmpDir = cleanTempDir(configG.findStringEntry("TEMP_DIR", System.getProperty("java.io.tmpdir", "/tmp")));
         this.tmpDirFile = new File(this.tmpDir);
         this.minimumDataSize = configG.findIntEntry("MINIMUM_DATA_SIZE", 0);
         this.maximumDataSize = configG.findIntEntry("MAXIMUM_DATA_SIZE", 64 * 1024);
@@ -129,11 +145,46 @@ public class Executrix {
             final String key = configG.findStringEntry(SERVICE_KEY, null);
             this.placeName = key == null ? "UNKNOWN" : KeyManipulator.getServiceName(key);
         }
-        this.placeName = this.placeName.replace(' ', '_');
+        this.placeName = cleanPlaceName(this.placeName);
         this.vmSizeLimit = configG.findIntEntry("VM_SIZE_LIMIT", DEFAULT_VM_SIZE_LIMIT);
         this.cpuTimeLimit = configG.findIntEntry("CPU_TIME_LIMIT", DEFAULT_CPU_TIME_LIMIT);
         // Set to 0 to disable watchdog monitoring
         this.processMaxMillis = configG.findLongEntry("PROCESS_MAX_MILLIS", DEFAULT_PROCESS_MAX_MILLIS);
+    }
+
+    /**
+     * Remove invalid characters from the place name, see {@link Executrix#INVALID_PLACE_NAME_CHARS}
+     *
+     * @param placeName the name of the place
+     * @return a cleaned string without invalid characters
+     */
+    protected static String cleanPlaceName(final String placeName) {
+        return INVALID_PLACE_NAME_CHARS.matcher(placeName).replaceAll("_");
+    }
+
+    /**
+     * Remove invalid characters from a file ending value, see {@link Executrix#INVALID_FILE_ENDING_CHARS}
+     *
+     * @param fileEnding the raw file ending (e.g. {@code .out})
+     * @return a cleaned string with shell-unsafe characters replaced by {@code _}
+     */
+    protected static String cleanFileEnding(final String fileEnding) {
+        return INVALID_FILE_ENDING_CHARS.matcher(fileEnding).replaceAll("_");
+    }
+
+    /**
+     * Remove invalid characters from a temp directory value, see {@link Executrix#INVALID_TEMP_DIR_CHARS}.
+     * <p>
+     * The {@code TEMP_DIR} configuration value is concatenated into the {@code /bin/sh -c "...; cd TEMP_DIR; ..."} command
+     * argument built by {@link #getCommand(String[], String, int, int)}, so any shell metacharacter in the raw value would
+     * be interpreted by the shell. Replacing disallowed characters with {@code _} preserves normal absolute-path values
+     * while removing the injection primitive.
+     *
+     * @param tempDir the raw temp directory value
+     * @return a cleaned string with shell-unsafe characters replaced by {@code _}
+     */
+    protected static String cleanTempDir(final String tempDir) {
+        return INVALID_TEMP_DIR_CHARS.matcher(tempDir).replaceAll("_");
     }
 
     /**
@@ -1161,7 +1212,7 @@ public class Executrix {
      * @param argInFileEnding Value to assign to this.inFileEnding
      */
     public void setInFileEnding(final String argInFileEnding) {
-        this.inFileEnding = argInFileEnding;
+        this.inFileEnding = cleanFileEnding(argInFileEnding);
     }
 
     /**
@@ -1179,7 +1230,7 @@ public class Executrix {
      * @param argOutFileEnding Value to assign to this.outFileEnding
      */
     public void setOutFileEnding(final String argOutFileEnding) {
-        this.outFileEnding = argOutFileEnding;
+        this.outFileEnding = cleanFileEnding(argOutFileEnding);
     }
 
     /**
@@ -1265,11 +1316,11 @@ public class Executrix {
 
     /**
      * Sets the value of tmpDir
-     * 
+     *
      * @param argTmpDir Value to assign to this.tempDir
      */
     public void setTmpDir(final String argTmpDir) {
-        this.tmpDir = argTmpDir;
+        this.tmpDir = cleanTempDir(argTmpDir);
     }
 
     /**
@@ -1389,7 +1440,7 @@ public class Executrix {
                 // Try 2
                 if (!deleted && dir.exists()) {
                     try {
-                        Thread.sleep(10);
+                        Thread.sleep(Duration.ofMillis(10));
                     } catch (InterruptedException ignore) {
                         Thread.currentThread().interrupt();
                     }
@@ -1401,7 +1452,7 @@ public class Executrix {
                 // Try 3
                 if (!deleted && dir.exists()) {
                     try {
-                        Thread.sleep(10);
+                        Thread.sleep(Duration.ofMillis(10));
                     } catch (InterruptedException ignore) {
                         Thread.currentThread().interrupt();
                     }

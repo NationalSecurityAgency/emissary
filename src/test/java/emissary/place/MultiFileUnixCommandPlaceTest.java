@@ -3,6 +3,7 @@ package emissary.place;
 import emissary.core.DataObjectFactory;
 import emissary.core.Form;
 import emissary.core.IBaseDataObject;
+import emissary.core.Namespace;
 import emissary.test.core.junit5.UnitTest;
 import emissary.util.io.ResourceReader;
 import emissary.util.io.UnitTestFileUtils;
@@ -24,6 +25,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -48,6 +50,8 @@ class MultiFileUnixCommandPlaceTest extends UnitTest {
 
     @BeforeEach
     public void setUp(@TempDir Path workDir) throws Exception {
+        Namespace.clear();
+
 
         this.scriptFile = new File(TMPDIR, "testMultiFileUnixCommand.sh");
 
@@ -66,7 +70,7 @@ class MultiFileUnixCommandPlaceTest extends UnitTest {
             logger.error("Cannot create MultiFileUnixCommandPlace", ex);
         }
 
-        payload = DataObjectFactory.getInstance(new Object[] {PAYLOAD_STRING.getBytes(), "myPayload", FORM});
+        payload = DataObjectFactory.getInstance(PAYLOAD_STRING.getBytes(UTF_8), "myPayload", FORM);
 
         payload.putParameter("COPY_THIS", "copy value");
         payload.putParameter("IGNORE_THIS", "ignore value");
@@ -75,6 +79,7 @@ class MultiFileUnixCommandPlaceTest extends UnitTest {
     @Override
     @AfterEach
     public void tearDown() throws Exception {
+        Namespace.clear();
         super.tearDown();
         place = null;
         payload = null;
@@ -90,19 +95,17 @@ class MultiFileUnixCommandPlaceTest extends UnitTest {
 
         List<IBaseDataObject> att = place.processHeavyDuty(payload);
         assertEquals(1, att.size(), "Attachments should be created");
-        assertEquals("UNKNOWN", att.get(0).currentForm(), "Attachment current form set");
-        assertEquals(W, new String(att.get(0).data()).trim(), "Clean UTF-8 coming from the script must in attachment");
+        assertEquals("UNKNOWN", att.getFirst().currentForm(), "Attachment current form set");
+        assertEquals(W, new String(att.getFirst().data(), UTF_8).trim(), "Clean UTF-8 coming from the script must in attachment");
         assertEquals("UCP-PROCESSED", payload.currentForm(), "Payload should have configured current form");
-        assertEquals(W, new String(payload.data()).trim(), "Clean UTF-8 coming from script must be in parent");
+        assertEquals(W, new String(payload.data(), UTF_8).trim(), "Clean UTF-8 coming from script must be in parent");
         assertEquals(1, payload.currentFormSize(), "Single form remaining for parent");
-        assertEquals(1, att.get(0).currentFormSize(), "Single form for child");
+        assertEquals(1, att.getFirst().currentFormSize(), "Single form for child");
 
-        assertEquals("copy value", att.get(0).getStringParameter("COPY_THIS"), "Child should have propagating metadata value");
-        assertEquals("copy value", att.get(0).getParameterAsConcatString("COPY_THIS"), "Child should have propagating metadata value");
-        assertEquals("copy value", att.get(0).getParameterAsString("COPY_THIS"), "Child should have propagating metadata value");
-        assertNull(att.get(0).getStringParameter("IGNORE_THIS"), "Child should not have non-propagating metadata value");
-        assertNull(att.get(0).getParameterAsConcatString("IGNORE_THIS"), "Child should not have non-propagating metadata value");
-        assertNull(att.get(0).getParameterAsString("IGNORE_THIS"), "Child should not have non-propagating metadata value");
+        assertEquals("copy value", att.getFirst().getParameterAsConcatString("COPY_THIS"), "Child should have propagating metadata value");
+        assertEquals("copy value", att.getFirst().getParameterAsString("COPY_THIS"), "Child should have propagating metadata value");
+        assertNull(att.getFirst().getParameterAsConcatString("IGNORE_THIS"), "Child should not have non-propagating metadata value");
+        assertNull(att.getFirst().getParameterAsString("IGNORE_THIS"), "Child should not have non-propagating metadata value");
     }
 
     @Test
@@ -114,17 +117,15 @@ class MultiFileUnixCommandPlaceTest extends UnitTest {
         List<IBaseDataObject> att = place.processHeavyDuty(payload);
         assertEquals("UCP-PROCESSED", payload.currentForm(), "Payload should have configured current form");
         assertEquals(2, att.size(), "Attachments should be created");
-        assertEquals("UNKNOWN", att.get(0).currentForm(), "Attachment current form set");
-        assertEquals(W, new String(att.get(0).data()).trim(), "Clean UTF-8 coming from the script must be maintained");
+        assertEquals("UNKNOWN", att.getFirst().currentForm(), "Attachment current form set");
+        assertEquals(W, new String(att.getFirst().data(), UTF_8).trim(), "Clean UTF-8 coming from the script must be maintained");
         assertEquals(1, payload.currentFormSize(), "Single form remaining for parent");
-        assertEquals(1, att.get(0).currentFormSize(), "Single form for child");
+        assertEquals(1, att.getFirst().currentFormSize(), "Single form for child");
 
-        assertEquals("copy value", att.get(0).getStringParameter("COPY_THIS"), "Child should have propagating metadata value");
-        assertEquals("copy value", att.get(0).getParameterAsConcatString("COPY_THIS"), "Child should have propagating metadata value");
-        assertEquals("copy value", att.get(0).getParameterAsString("COPY_THIS"), "Child should have propagating metadata value");
-        assertNull(att.get(0).getStringParameter("IGNORE_THIS"), "Child should not have non-propagating metadata value");
-        assertNull(att.get(0).getParameterAsConcatString("IGNORE_THIS"), "Child should not have non-propagating metadata value");
-        assertNull(att.get(0).getParameterAsString("IGNORE_THIS"), "Child should not have non-propagating metadata value");
+        assertEquals("copy value", att.getFirst().getParameterAsConcatString("COPY_THIS"), "Child should have propagating metadata value");
+        assertEquals("copy value", att.getFirst().getParameterAsString("COPY_THIS"), "Child should have propagating metadata value");
+        assertNull(att.getFirst().getParameterAsConcatString("IGNORE_THIS"), "Child should not have non-propagating metadata value");
+        assertNull(att.getFirst().getParameterAsString("IGNORE_THIS"), "Child should not have non-propagating metadata value");
     }
 
     @Test
@@ -136,13 +137,11 @@ class MultiFileUnixCommandPlaceTest extends UnitTest {
         List<IBaseDataObject> att = place.processHeavyDuty(payload);
         assertEquals(0, att.size(), "Attachments should not be created");
         assertEquals("UNKNOWN", payload.currentForm(), "Current form set due to processing");
-        assertEquals(W, new String(payload.data()).trim(), "Clean UTF-8 coming from the script must be maintained");
+        assertEquals(W, new String(payload.data(), UTF_8).trim(), "Clean UTF-8 coming from the script must be maintained");
         assertEquals(1, payload.currentFormSize(), "Single form remaining for parent");
 
-        assertEquals("copy value", payload.getStringParameter("COPY_THIS"), "Parent should have propagating metadata value");
         assertEquals("copy value", payload.getParameterAsConcatString("COPY_THIS"), "Parent should have propagating metadata value");
         assertEquals("copy value", payload.getParameterAsString("COPY_THIS"), "Parent should have propagating metadata value");
-        assertEquals("ignore value", payload.getStringParameter("IGNORE_THIS"), "Parent should still have non-propagating metadata value");
         assertEquals("ignore value", payload.getParameterAsConcatString("IGNORE_THIS"), "Parent should still have non-propagating metadata value");
         assertEquals("ignore value", payload.getParameterAsString("IGNORE_THIS"), "Parent should still have non-propagating metadata value");
     }
@@ -158,8 +157,8 @@ class MultiFileUnixCommandPlaceTest extends UnitTest {
 
         List<IBaseDataObject> att = place.processHeavyDuty(payload);
         assertEquals(1, att.size(), "One Attachment should be created");
-        assertEquals(PAYLOAD_STRING, new String(payload.data()), "Parent data should be preserved");
-        assertEquals(W, new String(att.get(0).data()).trim(), "Child payload should match script output");
+        assertEquals(PAYLOAD_STRING, new String(payload.data(), UTF_8), "Parent data should be preserved");
+        assertEquals(W, new String(att.getFirst().data(), UTF_8).trim(), "Child payload should match script output");
     }
 
     @Test
@@ -213,11 +212,11 @@ class MultiFileUnixCommandPlaceTest extends UnitTest {
 
             // Add messages to the log file, name matched to serviceName from place key
             for (String msg : LOG_MSGS) {
-                fos.write(("echo '" + msg + "' >> UCP.log\n").getBytes());
+                fos.write(("echo '" + msg + "' >> UCP.log\n").getBytes(UTF_8));
             }
 
             // Make some output
-            fos.write("cat ${1} ${2}\n".getBytes());
+            fos.write("cat ${1} ${2}\n".getBytes(UTF_8));
             scriptFile.setExecutable(true); // jdk 1.6+ only
         }
     }
@@ -225,7 +224,7 @@ class MultiFileUnixCommandPlaceTest extends UnitTest {
     private OutputStream startScript() throws IOException {
         Files.deleteIfExists(scriptFile.toPath());
         OutputStream fos = Files.newOutputStream(scriptFile.toPath());
-        fos.write("#!/bin/bash\n".getBytes());
+        fos.write("#!/bin/bash\n".getBytes(UTF_8));
         return fos;
     }
 
@@ -233,23 +232,23 @@ class MultiFileUnixCommandPlaceTest extends UnitTest {
         try (OutputStream fos = startScript()) {
             // Write a line to either stdout or outfile.one
             if (outputCount >= 1) {
-                fos.write(("echo '" + W + "'").getBytes());
+                fos.write(("echo '" + W + "'").getBytes(UTF_8));
                 if (ot == Executrix.OUTPUT_TYPE.FILE) {
-                    fos.write(" > outfile.one".getBytes());
+                    fos.write(" > outfile.one".getBytes(UTF_8));
                 }
                 fos.write('\n');
             }
 
             // Write a line to outfile.two
             if (outputCount >= 2) {
-                fos.write(("echo '" + W + "'").getBytes());
-                fos.write(" > outfile.two".getBytes());
+                fos.write(("echo '" + W + "'").getBytes(UTF_8));
+                fos.write(" > outfile.two".getBytes(UTF_8));
                 fos.write('\n');
             }
 
             // Write nothing to outfile.three
             if (outputCount >= 3) {
-                fos.write(" > outfile.three".getBytes());
+                fos.write(" > outfile.three".getBytes(UTF_8));
                 fos.write('\n');
             }
 

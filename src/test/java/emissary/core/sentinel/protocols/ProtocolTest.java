@@ -88,16 +88,6 @@ class ProtocolTest extends UnitTest {
     }
 
     @Test
-    void generatePlaceAgentStats() {
-        Map<String, AgentProtocol.PlaceAgentStats> paStats = protocol.generatePlaceAgentStats(trackers);
-        AgentProtocol.PlaceAgentStats stats = paStats.get("thePlace");
-        assertEquals("thePlace", stats.getPlace());
-        assertEquals(5, stats.getCount());
-        assertEquals(6, stats.getMinTimeInPlace());
-        assertEquals(10, stats.getMaxTimeInPlace());
-    }
-
-    @Test
     void init() {
         Configurator config = new ServiceConfigGuide();
         config.addEntry("ENABLED", "true");
@@ -232,7 +222,12 @@ class ProtocolTest extends UnitTest {
                 agentPool.when(AgentPool::lookup).thenReturn(pool);
                 when(pool.getCurrentPoolSize()).thenReturn(poolSize);
                 protocol.runRules(trackers);
-                verify(action, times(expected)).trigger((Map) trackers);
+                verify(action, times(expected)).trigger(trackers.entrySet()
+                        .stream()
+                        .filter(e -> e.getValue().isFlagged())
+                        .collect(Collectors.toMap(
+                                Map.Entry::getKey,
+                                Map.Entry::getValue)));
             }
         }
 
@@ -287,7 +282,7 @@ class ProtocolTest extends UnitTest {
         protocol.trackers.put("MobileAgent-20", tracker3);
 
         List<AgentTracker> sorted = protocol.trackers.values().stream().sorted().collect(Collectors.toList());
-        assertEquals("MobileAgent-01", sorted.get(0).getAgentName());
+        assertEquals("MobileAgent-01", sorted.getFirst().getAgentName());
         assertEquals("MobileAgent-10", sorted.get(1).getAgentName());
         assertEquals("MobileAgent-20", sorted.get(2).getAgentName());
     }
@@ -302,6 +297,7 @@ class ProtocolTest extends UnitTest {
         when(hdma.getName()).thenReturn(agentKey);
         when(hdma.isInUse()).thenReturn(true);
         when(hdma.agentId()).thenReturn("Agent-1234-" + shortname);
+        when(hdma.getShortName()).thenReturn(shortname);
         when(hdma.getLastPlaceProcessed()).thenReturn("http://host.domain.com:8001/" + placename);
 
         Sentinel sm = mock(Sentinel.class);

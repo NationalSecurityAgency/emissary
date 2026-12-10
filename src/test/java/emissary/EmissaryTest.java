@@ -19,6 +19,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -113,15 +114,26 @@ class EmissaryTest extends UnitTest {
 
     @Test
     void testVerbose() {
-        Map<String, EmissaryCommand> cmds = new HashMap<>();
-        // like is done in the emissary script
-        System.setProperty("set.picocli.debug", "true");
-        cmds.put("another", new AnotherBaseCommand());
+        final String previousDebugProperty = System.getProperty("set.picocli.debug");
+        final CommandLine.TraceLevel previousTraceLevel = CommandLine.tracer().getLevel();
+        try {
+            // like is done in the emissary script
+            System.setProperty("set.picocli.debug", "true");
+            Map<String, EmissaryCommand> cmds = new HashMap<>();
+            cmds.put("another", new AnotherBaseCommand());
 
-        Emissary2 emissary = new Emissary2(cmds);
+            Emissary2 emissary = new Emissary2(cmds);
 
-        emissary.execute(makeArgs("another"));
-        assertTrue(emissary.getErr().contains("picocli INFO] Parsing 1 command line args [another]"));
+            emissary.execute(makeArgs("another"));
+            assertTrue(emissary.getErr().contains("picocli INFO] Parsing 1 command line args [another]"));
+        } finally {
+            if (previousDebugProperty == null) {
+                System.clearProperty("set.picocli.debug");
+            } else {
+                System.setProperty("set.picocli.debug", previousDebugProperty);
+            }
+            CommandLine.tracer().setLevel(previousTraceLevel);
+        }
     }
 
     private static String[] makeArgs(String... args) {
@@ -137,11 +149,11 @@ class EmissaryTest extends UnitTest {
         final ByteArrayOutputStream errContent = new ByteArrayOutputStream();
 
         public String getOut() {
-            return outContent.toString();
+            return outContent.toString(UTF_8);
         }
 
         public String getErr() {
-            return errContent.toString();
+            return errContent.toString(UTF_8);
         }
 
         protected Emissary2() {
@@ -155,8 +167,8 @@ class EmissaryTest extends UnitTest {
         @Override
         // hook in Emissary so we can capture the output
         protected void reconfigureLogHook() {
-            System.setOut(new PrintStream(outContent));
-            System.setErr(new PrintStream(errContent));
+            System.setOut(new PrintStream(outContent, true, UTF_8));
+            System.setErr(new PrintStream(errContent, true, UTF_8));
         }
 
         @Override
@@ -166,14 +178,14 @@ class EmissaryTest extends UnitTest {
 
         public void addReturnCodeToOutContent(String retOutput) {
             try {
-                outContent.write(retOutput.getBytes());
+                outContent.write(retOutput.getBytes(UTF_8));
             } catch (IOException e) {
                 fail("OutContent should never throw IOException", e);
             }
         }
     }
 
-    @Command()
+    @Command
     static class JunkCommand implements EmissaryCommand {
         static final Logger LOG = LoggerFactory.getLogger(JunkCommand.class);
 
@@ -199,7 +211,7 @@ class EmissaryTest extends UnitTest {
         }
     }
 
-    @Command()
+    @Command
     static class BrokeCommand implements EmissaryCommand {
 
         @Override
@@ -224,7 +236,7 @@ class EmissaryTest extends UnitTest {
         }
     }
 
-    @Command()
+    @Command
     static class AnotherBaseCommand extends BaseCommand {
         // need to extend BaseCommand to get verbose options
         static final Logger LOG = LoggerFactory.getLogger(AnotherBaseCommand.class);

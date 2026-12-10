@@ -13,6 +13,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.HashMap;
@@ -27,7 +28,7 @@ import java.util.regex.Pattern;
 public class PayloadUtil {
     public static final Logger logger = LoggerFactory.getLogger(PayloadUtil.class);
 
-    private static final String LS = System.getProperty("line.separator");
+    private static final String LS = System.lineSeparator();
     private static final Pattern validFormRegex = Pattern.compile("^[\\w-)(/+]+$");
 
     protected static final Map<String, String> historyPreference = new HashMap<>();
@@ -38,6 +39,9 @@ public class PayloadUtil {
     @SuppressWarnings("NonFinalStaticField")
     protected static boolean compactHistory;
 
+    @SuppressWarnings("NonFinalStaticField")
+    protected static boolean showCompletionInfo;
+
     static {
         configure();
     }
@@ -47,6 +51,7 @@ public class PayloadUtil {
         try {
             configG = ConfigUtil.getConfigInfo(PayloadUtil.class);
             compactHistory = configG.findBooleanEntry("COMPACT_HISTORY", false);
+            showCompletionInfo = configG.findBooleanEntry("SHOW_COMPLETION_INFO", false);
         } catch (IOException e) {
             logger.error("Cannot open default config file", e);
         }
@@ -63,7 +68,7 @@ public class PayloadUtil {
     }
 
     /**
-     * Check if fileType is already mapped to history preference. If not, set fileType -$gt; preference in map
+     * Check if fileType is already mapped to history preference. If not, set fileType -&gt; preference in map
      *
      * @param fileType current fileType pulled from cfg
      * @param preference preference associated with current cfg fileType
@@ -75,8 +80,10 @@ public class PayloadUtil {
                 logger.warn("FileType {} is assigned to {} in cfg more than once.", fileType, preference);
             } else {
                 // log if filetype already has previous preference assignment
-                logger.warn("FileType {} already has history preference {} assigned. {} will be ignored.", fileType,
-                        historyPreference.get(fileType), preference);
+                if (logger.isWarnEnabled()) {
+                    logger.warn("FileType {} already has history preference {} assigned. {} will be ignored.", fileType,
+                            historyPreference.get(fileType), preference);
+                }
             }
         } else {
             historyPreference.put(fileType, preference);
@@ -88,12 +95,12 @@ public class PayloadUtil {
      */
     public static String getName(final Object o) {
         String payloadName = o.getClass().getName();
-        if (o instanceof IBaseDataObject) {
-            payloadName = ((IBaseDataObject) o).shortName();
-        } else if (o instanceof Collection) {
-            final Iterator<?> pi = ((Collection<?>) o).iterator();
+        if (o instanceof IBaseDataObject ibdo) {
+            payloadName = ibdo.shortName();
+        } else if (o instanceof Collection<?> collection) {
+            final Iterator<?> pi = collection.iterator();
             if (pi.hasNext()) {
-                payloadName = ((IBaseDataObject) pi.next()).shortName() + "(" + ((Collection<?>) o).size() + ")";
+                payloadName = ((IBaseDataObject) pi.next()).shortName() + "(" + collection.size() + ")";
             }
         }
         return payloadName;
@@ -122,7 +129,12 @@ public class PayloadUtil {
         final List<String> currentForms = payload.getAllCurrentForms();
         final Instant creationTimestamp = payload.getCreationTimestamp();
 
-        sb.append("\n").append("filename: ").append(fileName).append("\n").append("   creationTimestamp: ").append(creationTimestamp).append("\n")
+        sb.append("\n").append("filename: ").append(fileName).append("\n");
+        if (showCompletionInfo) {
+            sb.append("   internal id: ").append(payload.getInternalId()).append("\n")
+                    .append("   processingTime: ").append(Duration.between(creationTimestamp, Instant.now()).toMillis()).append("ms\n");
+        }
+        sb.append("   creationTimestamp: ").append(creationTimestamp).append("\n")
                 .append("   currentForms: ").append(currentForms).append("\n").append("   filetype: ").append(fileType).append("\n")
                 .append("   transform history (").append(th.size(true)).append(") :").append("\n");
 
@@ -182,7 +194,7 @@ public class PayloadUtil {
             if (pos > 0) {
                 final String prefix = h.substring(0, pos);
                 if (!prev.equals(prefix)) {
-                    if (prev.length() != 0) {
+                    if (!prev.isEmpty()) {
                         sb.append(",");
                     }
                     sb.append(prefix);
@@ -222,7 +234,7 @@ public class PayloadUtil {
         }
         final Element meta = new Element("metadata");
         for (final String key : d.getParameters().keySet()) {
-            final Element m = JDOMUtil.protectedElement("param", d.getStringParameter(key));
+            final Element m = JDOMUtil.protectedElement("param", d.getParameterAsString(key));
             m.setAttribute("name", key);
             meta.addContent(m);
         }
@@ -302,7 +314,7 @@ public class PayloadUtil {
 
     /**
      * Checks whether the form complies with form rules established by a regex
-     *
+     * <p>
      * Approved forms can contain alpha-numerics, '-', '_', '()', '/', '+'
      *
      * @param form The form to be tested

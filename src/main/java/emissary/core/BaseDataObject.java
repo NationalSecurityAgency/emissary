@@ -18,6 +18,7 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.Serial;
 import java.io.Serializable;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
@@ -47,6 +48,7 @@ public class BaseDataObject implements Serializable, Cloneable, Remote, IBaseDat
     public static final int MAX_BYTE_ARRAY_SIZE = Integer.MAX_VALUE - 8;
 
     /* Including this here make serialization of this object faster. */
+    @Serial
     private static final long serialVersionUID = 7362181964652092657L;
 
     /* Actual data - migrate away from this towards byte channels. */
@@ -193,7 +195,7 @@ public class BaseDataObject implements Serializable, Cloneable, Remote, IBaseDat
     protected SeekableByteChannelFactory seekableByteChannelFactory;
 
     @Nullable
-    protected final IBaseDataObject tld;
+    protected IBaseDataObject tld;
 
     protected enum DataState {
         NO_DATA, CHANNEL_ONLY, BYTE_ARRAY_ONLY, BYTE_ARRAY_AND_CHANNEL
@@ -381,17 +383,13 @@ public class BaseDataObject implements Serializable, Cloneable, Remote, IBaseDat
     @Override
     @SuppressWarnings("UnnecessaryDefaultInEnumSwitch")
     public SeekableByteChannelFactory getChannelFactory() {
-        switch (getDataState()) {
-            case BYTE_ARRAY_AND_CHANNEL:
-                throw new IllegalStateException(String.format(INVALID_STATE_MSG, shortName()));
-            case CHANNEL_ONLY:
-                return seekableByteChannelFactory;
-            case BYTE_ARRAY_ONLY:
-                return SeekableByteChannelHelper.memory(this.theData);
-            case NO_DATA:
-            default:
-                return null;
-        }
+        return switch (getDataState()) {
+            case BYTE_ARRAY_AND_CHANNEL -> throw new IllegalStateException(String.format(INVALID_STATE_MSG, shortName()));
+            case CHANNEL_ONLY -> seekableByteChannelFactory;
+            case BYTE_ARRAY_ONLY -> SeekableByteChannelHelper.memory(this.theData);
+            case NO_DATA -> null;
+            default -> null;
+        };
     }
 
     /**
@@ -428,18 +426,16 @@ public class BaseDataObject implements Serializable, Cloneable, Remote, IBaseDat
     @Override
     @SuppressWarnings("UnnecessaryDefaultInEnumSwitch")
     public byte[] data() {
-        switch (getDataState()) {
-            case BYTE_ARRAY_AND_CHANNEL:
-                throw new IllegalStateException(String.format(INVALID_STATE_MSG, shortName()));
-            case BYTE_ARRAY_ONLY:
-                return theData;
-            case CHANNEL_ONLY:
+        return switch (getDataState()) {
+            case BYTE_ARRAY_AND_CHANNEL -> throw new IllegalStateException(String.format(INVALID_STATE_MSG, shortName()));
+            case BYTE_ARRAY_ONLY -> theData;
+            case CHANNEL_ONLY -> {
                 // Max size here is slightly less than the true max size to avoid memory issues
-                return SeekableByteChannelHelper.getByteArrayFromBdo(this, MAX_BYTE_ARRAY_SIZE);
-            case NO_DATA:
-            default:
-                return null; // NOSONAR maintains backwards compatibility
-        }
+                yield SeekableByteChannelHelper.getByteArrayFromBdo(this, MAX_BYTE_ARRAY_SIZE);
+            }
+            case NO_DATA -> null;
+            default -> null; // NOSONAR maintains backwards compatibility
+        };
     }
 
     /**
@@ -495,19 +491,17 @@ public class BaseDataObject implements Serializable, Cloneable, Remote, IBaseDat
     @Override
     @SuppressWarnings("UnnecessaryDefaultInEnumSwitch")
     public long getChannelSize() throws IOException {
-        switch (getDataState()) {
-            case BYTE_ARRAY_AND_CHANNEL:
-                throw new IllegalStateException(String.format(INVALID_STATE_MSG, shortName()));
-            case BYTE_ARRAY_ONLY:
-                return ArrayUtils.getLength(theData);
-            case CHANNEL_ONLY:
+        return switch (getDataState()) {
+            case BYTE_ARRAY_AND_CHANNEL -> throw new IllegalStateException(String.format(INVALID_STATE_MSG, shortName()));
+            case BYTE_ARRAY_ONLY -> ArrayUtils.getLength(theData);
+            case CHANNEL_ONLY -> {
                 try (SeekableByteChannel sbc = this.seekableByteChannelFactory.create()) {
-                    return sbc.size();
+                    yield sbc.size();
                 }
-            case NO_DATA:
-            default:
-                return 0;
-        }
+            }
+            case NO_DATA -> 0L;
+            default -> 0L;
+        };
     }
 
     /**
@@ -519,22 +513,20 @@ public class BaseDataObject implements Serializable, Cloneable, Remote, IBaseDat
     @Override
     @SuppressWarnings("UnnecessaryDefaultInEnumSwitch")
     public int dataLength() {
-        switch (getDataState()) {
-            case BYTE_ARRAY_AND_CHANNEL:
-                throw new IllegalStateException(String.format(INVALID_STATE_MSG, shortName()));
-            case BYTE_ARRAY_ONLY:
-                return ArrayUtils.getLength(theData);
-            case CHANNEL_ONLY:
+        return switch (getDataState()) {
+            case BYTE_ARRAY_AND_CHANNEL -> throw new IllegalStateException(String.format(INVALID_STATE_MSG, shortName()));
+            case BYTE_ARRAY_ONLY -> ArrayUtils.getLength(theData);
+            case CHANNEL_ONLY -> {
                 try {
-                    return (int) Math.min(getChannelSize(), MAX_BYTE_ARRAY_SIZE);
+                    yield (int) Math.min(getChannelSize(), MAX_BYTE_ARRAY_SIZE);
                 } catch (final IOException ioe) {
                     logger.error("Couldn't get size of channel on object {}", shortName(), ioe);
-                    return 0;
+                    yield 0;
                 }
-            case NO_DATA:
-            default:
-                return 0;
-        }
+            }
+            case NO_DATA -> 0;
+            default -> 0;
+        };
     }
 
     @Override
@@ -623,7 +615,7 @@ public class BaseDataObject implements Serializable, Cloneable, Remote, IBaseDat
         if (this.currentForm.isEmpty()) {
             return null;
         } else {
-            return this.currentForm.remove(0);
+            return this.currentForm.removeFirst();
         }
     }
 
@@ -727,7 +719,7 @@ public class BaseDataObject implements Serializable, Cloneable, Remote, IBaseDat
 
             // If deleted, add it back on top
             if (count > 0) {
-                this.currentForm.add(0, curForm);
+                this.currentForm.addFirst(curForm);
             }
         }
     }
@@ -868,8 +860,8 @@ public class BaseDataObject implements Serializable, Cloneable, Remote, IBaseDat
     public void putParameter(final String key, final Object val) {
         this.parameters.removeAll(key);
 
-        if (val instanceof Iterable) {
-            this.parameters.putAll(key, (Iterable<?>) val);
+        if (val instanceof Iterable<?> iterable) {
+            this.parameters.putAll(key, iterable);
         } else {
             this.parameters.put(key, val);
         }
@@ -909,8 +901,8 @@ public class BaseDataObject implements Serializable, Cloneable, Remote, IBaseDat
                 continue;
             }
 
-            if (value instanceof Iterable) {
-                for (final Object v : (Iterable<?>) value) {
+            if (value instanceof Iterable<?> iterable) {
+                for (final Object v : iterable) {
                     if (policy == MergePolicy.KEEP_ALL || policy == MergePolicy.KEEP_EXISTING) {
                         this.parameters.put(name, v);
                     } else if (policy == MergePolicy.DISTINCT) {
@@ -1024,7 +1016,7 @@ public class BaseDataObject implements Serializable, Cloneable, Remote, IBaseDat
     public Map<String, String> getCookedParameters() {
         final Map<String, String> ext = new TreeMap<>();
         for (final String key : this.parameters.keySet()) {
-            ext.put(key.toString(), getStringParameter(key));
+            ext.put(key.toString(), getParameterAsString(key));
         }
         return ext;
     }
@@ -1181,7 +1173,7 @@ public class BaseDataObject implements Serializable, Cloneable, Remote, IBaseDat
 
     @Override
     public String getFileType() {
-        return getStringParameter(FILETYPE);
+        return getParameterAsString(FILETYPE);
     }
 
     @Override
@@ -1400,6 +1392,11 @@ public class BaseDataObject implements Serializable, Cloneable, Remote, IBaseDat
             }
         }
 
+        final IBaseDataObject currentTld = this.getTld() == null ? this : this.getTld();
+        for (final IBaseDataObject r : records) {
+            r.setTld(currentTld);
+        }
+
         this.extractedRecords = new ArrayList<>(records);
     }
 
@@ -1413,6 +1410,8 @@ public class BaseDataObject implements Serializable, Cloneable, Remote, IBaseDat
             this.extractedRecords = new ArrayList<>();
         }
 
+        final IBaseDataObject currentTld = this.getTld() == null ? this : this.getTld();
+        record.setTld(currentTld);
         this.extractedRecords.add(record);
     }
 
@@ -1430,6 +1429,11 @@ public class BaseDataObject implements Serializable, Cloneable, Remote, IBaseDat
 
         if (this.extractedRecords == null) {
             this.extractedRecords = new ArrayList<>();
+        }
+
+        final IBaseDataObject currentTld = this.getTld() == null ? this : this.getTld();
+        for (final IBaseDataObject r : records) {
+            r.setTld(currentTld);
         }
 
         this.extractedRecords.addAll(records);
@@ -1496,8 +1500,19 @@ public class BaseDataObject implements Serializable, Cloneable, Remote, IBaseDat
     }
 
     @Override
+    @Nullable
     public IBaseDataObject getTld() {
         return tld;
     }
 
+    @Override
+    public void setTld(@Nullable IBaseDataObject tld) {
+        this.tld = tld;
+        if (this.extractedRecords != null) {
+            final IBaseDataObject currentTld = tld == null ? this : tld;
+            for (final IBaseDataObject record : this.extractedRecords) {
+                record.setTld(currentTld);
+            }
+        }
+    }
 }

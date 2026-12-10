@@ -13,20 +13,24 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 class RehashingPlaceTest extends UnitTest {
 
-    private static final byte[] configKeyData = ("TGT_HOST = \"myhost.example.com\"\n" + "TGT_PORT = \"9999\"\n"
-            + "SERVICE_KEY = \"TPROXY.TRANSFORM.TNAME.http://@{TGT_HOST}:@{TGT_PORT}/TPlaceName$5050\"\n" + "SERVICE_DESCRIPTION = \"test place\"\n")
-            .getBytes();
+    private static final byte[] configKeyData = """
+            TGT_HOST = "myhost.example.com"
+            TGT_PORT = "9999"
+            SERVICE_KEY = "TPROXY.TRANSFORM.TNAME.http://@{TGT_HOST}:@{TGT_PORT}/TPlaceName$5050"
+            SERVICE_DESCRIPTION = "test place"
+            """.getBytes(UTF_8);
 
     @Test
     void testRehash() throws Exception {
-        byte[] DATA = "abcdefghijklmnopqrstuvwxyz".getBytes();
-        byte[] DOUBLE_DATA = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ".getBytes();
+        byte[] DATA = "abcdefghijklmnopqrstuvwxyz".getBytes(UTF_8);
+        byte[] DOUBLE_DATA = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ".getBytes(UTF_8);
 
 
         InputStream config = new ByteArrayInputStream(configKeyData);
@@ -50,7 +54,8 @@ class RehashingPlaceTest extends UnitTest {
         tp.agentProcessCall(payload);
 
         // Check the new ORIG SIZE parameter
-        assertEquals("" + payload.dataLength(), payload.getStringParameter(SessionParser.ORIG_DOC_SIZE_KEY), "Original Size must be reset on rehash");
+        assertEquals("" + payload.dataLength(), payload.getParameterAsString(SessionParser.ORIG_DOC_SIZE_KEY),
+                "Original Size must be reset on rehash");
 
         // Check the new hash values
         String newhash = KffDataObjectHandler.getHashValue(payload);

@@ -142,7 +142,7 @@ class DecomposedSessionTest extends UnitTest {
         assertFalse(d.hasMetaData(), "Null keyed metadata must not be added");
 
         Map<String, List<Object>> m = new HashMap<>();
-        m.put("foo", Arrays.asList(new Object[] {"bar1", "bar2"}));
+        m.put("foo", Arrays.asList("bar1", "bar2"));
         d.addMetaData(m);
         assertTrue(d.hasMetaData(), "Mapped metadata must be present");
         assertEquals(2, d.getMetaDataItem("foo").size(), "Mapped metadata values must be present");
@@ -164,13 +164,13 @@ class DecomposedSessionTest extends UnitTest {
         d.addInitialForm("foo");
         assertNotNull(d.getInitialForms(), "Initial forms set");
         assertEquals(1, d.getInitialForms().size(), "Proper number of initial forms");
-        assertEquals("foo", d.getInitialForms().get(0), "Proper initial form set");
+        assertEquals("foo", d.getInitialForms().getFirst(), "Proper initial form set");
         List<String> newForms = new ArrayList<>();
         newForms.add("bar");
         newForms.add("baz");
         d.setInitialForms(newForms);
         assertEquals(2, d.getInitialForms().size(), "Proper number of initial forms in list");
-        assertEquals("bar", d.getInitialForms().get(0), "Propert initial form set");
+        assertEquals("bar", d.getInitialForms().getFirst(), "Propert initial form set");
 
         d.addInitialForm(null);
         assertEquals(2, d.getInitialForms().size(), "Null form does not get added to list");

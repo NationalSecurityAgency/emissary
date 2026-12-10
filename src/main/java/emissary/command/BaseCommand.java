@@ -23,8 +23,9 @@ import java.io.PrintStream;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.List;
+
+import static java.nio.charset.StandardCharsets.UTF_8;
 
 @Command(description = "Base Command")
 public abstract class BaseCommand implements EmissaryCommand {
@@ -39,7 +40,7 @@ public abstract class BaseCommand implements EmissaryCommand {
 
     @Option(names = {"-b", "--projectBase"}, description = "defaults to PROJECT_BASE, errors if different\nDefault: ${DEFAULT-VALUE}",
             converter = ProjectBaseConverter.class)
-    private Path projectBase = Paths.get(System.getenv("PROJECT_BASE"));
+    private Path projectBase = Path.of(System.getenv("PROJECT_BASE"));
 
     @Option(names = "--logbackConfig", description = "logback configuration file, defaults to <configDir>/logback.xml")
     @Nullable
@@ -162,7 +163,7 @@ public abstract class BaseCommand implements EmissaryCommand {
             throw new EmissaryException("Cannot construct command", e);
         }
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
-        PrintStream ps = new PrintStream(baos);
+        PrintStream ps = new PrintStream(baos, true, UTF_8);
         PrintStream old = System.out;
         System.setOut(ps);
 
@@ -176,7 +177,7 @@ public abstract class BaseCommand implements EmissaryCommand {
             System.setOut(old);
         }
         if (cl != null && code == 2) {
-            throw new ParameterException(cl, baos.toString());
+            throw new ParameterException(cl, baos.toString(UTF_8));
         }
         cmd.setup();
         return cmd;
@@ -210,7 +211,7 @@ public abstract class BaseCommand implements EmissaryCommand {
             // logCfg can be null if Emissary.setupLogbackForConsole is called
             LOG.warn("Not using {}, staying with test config {}", getLogbackConfig(), logCfg);
             doLogbackReinit(loggerContext, logCfg.getPath());
-        } else if (Files.exists(Paths.get(getLogbackConfig()))) {
+        } else if (Files.exists(Path.of(getLogbackConfig()))) {
             doLogbackReinit(loggerContext, getLogbackConfig());
         } else {
             LOG.warn("logback configuration not found {}, not reconfiguring logging", getLogbackConfig());

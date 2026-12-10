@@ -2,8 +2,9 @@
 <html lang="en">
   <head>
     <title>Directory Listing</title>
-    <link rel="stylesheet" href="/css/lib/bootstrap.min.css">
-    <link type="text/css" rel="stylesheet" href="/css/emissary.css"/>
+    <base href="{{baseResourcePath}}/">
+    <link rel="stylesheet" href="css/lib/bootstrap.min.css">
+    <link type="text/css" rel="stylesheet" href="css/emissary.css"/>
   </head>
 
   <body>
@@ -52,15 +53,24 @@
     <h4>Peer Directories</h4>
     <ul>
       {{#peers}}
-        <li> <a href="{{link}}">{{peerkey}}</a> {{status}}</li>
+        <li>
+          {{#linkAvailable}}
+            <!-- nosemgrep: generic.html-templates.security.var-in-href.var-in-href -- PeerInfo permits only validated http(s) URLs and URL-encodes targetDir. -->
+            <a href="{{link}}">{{peerkey}}</a>
+          {{/linkAvailable}}
+          {{^linkAvailable}}
+            {{peerkey}}
+          {{/linkAvailable}}
+          {{status}}
+        </li>
       {{/peers}}
     </ul>
   </main>
 
-  <script src="/js/lib/jquery.min.js"></script>
-  <script src="/js/lib/popper.min.js"></script>
-  <script src="/js/lib/bootstrap.min.js"></script>
-  <script src="/js/emissary.js" type="text/javascript" ></script>
+  <script src="js/lib/jquery.min.js"></script>
+  <script src="js/lib/popper.min.js"></script>
+  <script src="js/lib/bootstrap.min.js"></script>
+  <script src="js/emissary.js" type="text/javascript" ></script>
 
   </body>
 </html>

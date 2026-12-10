@@ -1,5 +1,6 @@
 package emissary.util;
 
+import java.io.Serial;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -9,6 +10,7 @@ import java.util.Map;
  */
 public class CaseInsensitiveMap<K, V> extends HashMap<K, V> {
     // serializable
+    @Serial
     static final long serialVersionUID = -8692638820306464417L;
 
     // For remapping string keys to through a case-insensitive layer
@@ -49,12 +51,12 @@ public class CaseInsensitiveMap<K, V> extends HashMap<K, V> {
     @Override
     // @SuppressWarnings("unchecked")
     public V put(K key, V value) {
-        if (key instanceof String) {
-            String uckey = ((String) key).toLowerCase(Locale.getDefault());
+        if (key instanceof String s) {
+            String uckey = s.toLowerCase(Locale.ROOT);
             if (remap.containsKey(uckey)) {
                 this.remove(uckey);
             }
-            remap.put(uckey, (String) key);
+            remap.put(uckey, s);
         }
 
         return super.put(key, value);
@@ -68,8 +70,8 @@ public class CaseInsensitiveMap<K, V> extends HashMap<K, V> {
     public V get(Object key) {
         Object realkey = key;
 
-        if (key instanceof String) {
-            String strkey = remap.get(((String) key).toLowerCase(Locale.getDefault()));
+        if (key instanceof String s) {
+            String strkey = remap.get(s.toLowerCase(Locale.ROOT));
             if (strkey != null) {
                 realkey = strkey;
             }
@@ -95,8 +97,8 @@ public class CaseInsensitiveMap<K, V> extends HashMap<K, V> {
     public boolean containsKey(Object key) {
         Object realkey = key;
 
-        if (key instanceof String) {
-            String strkey = remap.get(((String) key).toLowerCase(Locale.getDefault()));
+        if (key instanceof String s) {
+            String strkey = remap.get(s.toLowerCase(Locale.ROOT));
             if (strkey != null) {
                 realkey = strkey;
             }
@@ -112,8 +114,8 @@ public class CaseInsensitiveMap<K, V> extends HashMap<K, V> {
     public V remove(Object key) {
         Object realkey = key;
 
-        if (key instanceof String) {
-            String uckey = ((String) key).toLowerCase(Locale.getDefault());
+        if (key instanceof String s) {
+            String uckey = s.toLowerCase(Locale.ROOT);
             String strkey = remap.get(uckey);
             if (strkey != null) {
                 realkey = strkey;

@@ -12,7 +12,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
 import java.nio.file.Files;
-import java.nio.file.Paths;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -164,7 +164,7 @@ public class ConfigUtil {
         for (final String dir : dirs) {
             final String dirNoTrailingSlash = removeTrailingSlash(dir);
             // only add directories that exist
-            if (Files.exists(Paths.get(dirNoTrailingSlash))) {
+            if (Files.exists(Path.of(dirNoTrailingSlash))) {
                 configDirs.add(dirNoTrailingSlash);
             } else {
                 logger.warn("Directory configured but didn't exist: {}", dirNoTrailingSlash);
@@ -216,7 +216,7 @@ public class ConfigUtil {
      * If there is only one config dir, it just returned
      */
     public static String getFirstConfigDir() {
-        return getConfigDirs().get(0);
+        return getConfigDirs().getFirst();
     }
 
     /**
@@ -234,7 +234,7 @@ public class ConfigUtil {
             final List<String> candidates = new ArrayList<>();
             for (final String dir : getConfigDirs()) {
                 final String fname = dir + "/" + file;
-                if (Files.exists(Paths.get(fname))) {
+                if (Files.exists(Path.of(fname))) {
                     candidates.add(fname);
                 }
             }
@@ -244,8 +244,8 @@ public class ConfigUtil {
             } else if (candidates.size() > 1) {
                 logger.error("Multiple files found in the configured directories: {}, returning the first.", file);
             }
-            logger.trace("Returning {}", candidates.get(0));
-            return candidates.get(0);
+            logger.trace("Returning {}", candidates.getFirst());
+            return candidates.getFirst();
         } else { // much more efficient to do this, no file check each time
             final String cfgFile = getFirstConfigDir() + "/" + file;
             logger.trace("Returning {}", cfgFile);
@@ -307,7 +307,7 @@ public class ConfigUtil {
     @Deprecated
     @SuppressWarnings("AvoidObjectArrays")
     public static Configurator getConfigInfo(final String[] preferences) throws IOException {
-        return getConfigInfo(Arrays.asList(preferences));
+        return getConfigInfo(List.of(preferences));
     }
 
     /**
@@ -452,13 +452,13 @@ public class ConfigUtil {
      */
     private static List<String> toResourceName(final String name) {
         String r = name.replace('.', '/');
-        if (r.toUpperCase(Locale.getDefault()).endsWith("/CFG")) {
+        if (r.toUpperCase(Locale.ROOT).endsWith("/CFG")) {
             r = r.substring(0, r.length() - CONFIG_FILE_ENDING.length()) + CONFIG_FILE_ENDING;
-        } else if (r.toUpperCase(Locale.getDefault()).endsWith("/XML")) {
+        } else if (r.toUpperCase(Locale.ROOT).endsWith("/XML")) {
             r = r.substring(0, r.length() - XML_FILE_ENDING.length()) + XML_FILE_ENDING;
-        } else if (r.toUpperCase(Locale.getDefault()).endsWith("/PROPERTIES")) {
+        } else if (r.toUpperCase(Locale.ROOT).endsWith("/PROPERTIES")) {
             r = r.substring(0, r.length() - PROP_FILE_ENDING.length()) + PROP_FILE_ENDING;
-        } else if (r.toUpperCase(Locale.getDefault()).endsWith("/JS")) {
+        } else if (r.toUpperCase(Locale.ROOT).endsWith("/JS")) {
             r = r.substring(0, r.length() - JS_FILE_ENDING.length()) + JS_FILE_ENDING;
         }
         final List<String> prefs = new ArrayList<>();
@@ -545,7 +545,7 @@ public class ConfigUtil {
         // Add config.dir part if not already absolute
         final String filename = f.startsWith("/") ? f : getConfigFile(f);
 
-        return Files.newInputStream(Paths.get(filename));
+        return Files.newInputStream(Path.of(filename));
     }
 
     /**
@@ -568,7 +568,7 @@ public class ConfigUtil {
             // sort the files, to put emissary.admin.ClassNameInventory.cfg before emissary.admin.ClassNameInventory-blah.cfg
             if (files != null) {
                 Arrays.sort(files);
-                classNameInventory.addAll(Arrays.asList(files));
+                classNameInventory.addAll(List.of(files));
             }
         }
         // check to make sure we have at least one
@@ -585,7 +585,7 @@ public class ConfigUtil {
             }
             if (null != configFlavors) {
                 final String cfgFlavor = getFlavorsFromCfgFile(f);
-                if (configFlavors.equals(cfgFlavor) || Arrays.asList(configFlavors.split(",")).contains(cfgFlavor)) {
+                if (configFlavors.equals(cfgFlavor) || List.of(configFlavors.split(",")).contains(cfgFlavor)) {
                     logger.warn("Config file {} appeared to be flavored with {}.", f.getName(), cfgFlavor);
                 }
             }
@@ -594,16 +594,16 @@ public class ConfigUtil {
             } else {
                 final Set<String> existingKeys = scg.entryKeys();
                 final Configurator scgToMerge = new ServiceConfigGuide(Files.newInputStream(f.toPath()), "ClassNameInventory");
-                boolean noErrorsForFile = true;
+                boolean hasErrorsForFile = false;
                 for (final String key : scgToMerge.entryKeys()) {
                     if (existingKeys.contains(key)) {
                         logger.error("Tried to overwrite existing key from ClassNameInventory:{} in {}", key, f.getAbsolutePath());
-                        noErrorsForFile = false;
+                        hasErrorsForFile = true;
                         // System.exit(43); // this is swallowed in JettyServer in jetty 6
                     }
                 }
                 // only merge if there are no errors
-                if (noErrorsForFile) {
+                if (!hasErrorsForFile) {
                     scg.merge(scgToMerge);
                 }
             }

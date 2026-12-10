@@ -14,10 +14,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class ServiceProviderPlaceGetTLDTest extends UnitTest {
@@ -37,9 +39,9 @@ class ServiceProviderPlaceGetTLDTest extends UnitTest {
         IMobileAgent agent = pool.borrowAgent();
 
         // Build family tree
-        IBaseDataObject payload = DataObjectFactory.getInstance("test".getBytes(), "test.1", "PARENT");
+        IBaseDataObject payload = DataObjectFactory.getInstance("test".getBytes(UTF_8), "test.1", "PARENT");
         payload.putParameter("PARENT_INFO", "this is a secret held by the parent");
-        IBaseDataObject child = DataObjectFactory.getInstance("test child".getBytes(), "test.1" + Family.SEP + "1", "CHILD");
+        IBaseDataObject child = DataObjectFactory.getInstance("test child".getBytes(UTF_8), "test.1" + Family.SEP + "1", "CHILD");
         List<IBaseDataObject> payloadList = new ArrayList<>();
         payloadList.add(child);
         payloadList.add(payload);
@@ -47,11 +49,11 @@ class ServiceProviderPlaceGetTLDTest extends UnitTest {
         // Hand payload to agent and wait for agent to be idle
         agent.arrive(payloadList, place, 0, new ArrayList<>());
         while (agent.isInUse()) {
-            Thread.sleep(10);
+            Thread.sleep(Duration.ofMillis(10));
         }
 
-        assertEquals(payload.getStringParameter("PARENT_INFO").toUpperCase(Locale.getDefault()),
-                child.getStringParameter("CHILD_INFO"),
+        assertEquals(payload.getParameterAsString("PARENT_INFO").toUpperCase(Locale.ROOT),
+                child.getParameterAsString("CHILD_INFO"),
                 "Child should have obtained access to parent metadata");
 
         place.shutDown();
@@ -71,7 +73,7 @@ class ServiceProviderPlaceGetTLDTest extends UnitTest {
         public void process(IBaseDataObject d) {
             IBaseDataObject p = getTld();
             if (p != null && p.hasParameter("PARENT_INFO")) {
-                d.putParameter("CHILD_INFO", p.getStringParameter("PARENT_INFO").toUpperCase(Locale.getDefault()));
+                d.putParameter("CHILD_INFO", p.getParameterAsString("PARENT_INFO").toUpperCase(Locale.ROOT));
             } else {
                 logger.warn("Could not get parent {}", p);
             }

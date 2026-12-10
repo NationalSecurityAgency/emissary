@@ -18,6 +18,7 @@ import java.io.FileOutputStream;
 import java.util.ArrayList;
 import java.util.List;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -75,10 +76,10 @@ class FTestMultipleWorkSpaces extends FunctionalTest {
         workingFilePaths.add("subdir1/" + testfile2.getName());
         testfile2.deleteOnExit();
         FileOutputStream os = new FileOutputStream(testfile);
-        os.write("This is a test".getBytes());
+        os.write("This is a test".getBytes(UTF_8));
         os.close();
         os = new FileOutputStream(testfile2);
-        os.write("This is a test".getBytes());
+        os.write("This is a test".getBytes(UTF_8));
         os.close();
 
         inarea2 = new File(TMPDIR + "/multipicktest/space2/in");
@@ -100,10 +101,10 @@ class FTestMultipleWorkSpaces extends FunctionalTest {
         workingFilePaths.add("subdir2/" + testfile4.getName());
         testfile4.deleteOnExit();
         os = new FileOutputStream(testfile3);
-        os.write("This is a test".getBytes());
+        os.write("This is a test".getBytes(UTF_8));
         os.close();
         os = new FileOutputStream(testfile4);
-        os.write("This is a test".getBytes());
+        os.write("This is a test".getBytes(UTF_8));
         os.close();
 
 
@@ -123,8 +124,8 @@ class FTestMultipleWorkSpaces extends FunctionalTest {
 
         // Create and configure a WorkSpace
         space1 =
-                new WorkSpace(FeedCommand.parse(FeedCommand.class, new String[] {"-ns", "WorkSpace1", "-c", TMPDIR, "-i",
-                        TMPDIR + "/multipicktest/space1/in:10"}));
+                new WorkSpace(FeedCommand.parse(FeedCommand.class, "-ns", "WorkSpace1", "-c", TMPDIR, "-i",
+                        TMPDIR + "/multipicktest/space1/in:10"));
         space1.setEatPrefix(TMPDIR + "/multipicktest/space1/in");
         space1.setOutputRoot(TMPDIR + "/multipicktest/space1/out");
         space1.setCaseId("space1case");
@@ -135,8 +136,8 @@ class FTestMultipleWorkSpaces extends FunctionalTest {
 
         // Create and configure a second WorkSpace
         space2 =
-                new WorkSpace(FeedCommand.parse(FeedCommand.class, new String[] {"-ns", "WorkSpace2", "-c", TMPDIR, "-i",
-                        TMPDIR + "/multipicktest/space2/in:10"}));
+                new WorkSpace(FeedCommand.parse(FeedCommand.class, "-ns", "WorkSpace2", "-c", TMPDIR, "-i",
+                        TMPDIR + "/multipicktest/space2/in:10"));
         space2.setEatPrefix(TMPDIR + "/multipicktest/space2/in");
         space2.setOutputRoot(TMPDIR + "/multipicktest/space2/out");
         space2.setCaseId("space2case");

@@ -14,7 +14,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -95,7 +94,7 @@ public abstract class ServiceProviderRefreshablePlace extends ServiceProviderPla
             Preconditions.checkNotNull(this.configG, "The configurator is null");
             final var path = configG.findStringEntry("MONITORING_PATH");
             if (StringUtils.isNotBlank(path)) {
-                final var intervalMinutes = configG.findLongEntry("MONITORING_INTERVAL_MINUTES", 15);
+                final long intervalMinutes = configG.findLongEntry("MONITORING_INTERVAL_MINUTES", 15);
                 this.monitor = new Monitor(this, path, intervalMinutes);
                 logger.info("Monitoring [{}] for changes every {} minutes", path, intervalMinutes);
             }
@@ -204,7 +203,7 @@ public abstract class ServiceProviderRefreshablePlace extends ServiceProviderPla
             Preconditions.checkArgument(StringUtils.isNotBlank(path), "Path cannot be blank");
             Preconditions.checkArgument(intervalMinutes > 0, "Monitoring interval is not greater than 0");
 
-            final Path file = Paths.get(path);
+            final Path file = Path.of(path);
             Preconditions.checkArgument(Files.exists(file), "Path does not exist");
 
             final FileAlterationObserver observer;

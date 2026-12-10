@@ -11,6 +11,8 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
+
 /**
  * This class takes a SessionParser and produces data objects from the sessions coming out of the session parser.
  */
@@ -90,7 +92,7 @@ public class SessionProducer {
             sName = defaultSessionName;
         }
 
-        IBaseDataObject dataObject = DataObjectFactory.getInstance(new Object[] {theData, sName});
+        IBaseDataObject dataObject = DataObjectFactory.getInstance(theData, sName);
 
         // Pop default form if we have something to say
         if (initialForms != null && !initialForms.isEmpty()) {
@@ -133,10 +135,10 @@ public class SessionProducer {
                     Collection<Object> values = entry.getValue();
                     for (Object valueItem : values) {
                         String viewName = baseViewName + (viewCounter > 0 ? ("." + Integer.toString(viewCounter)) : "");
-                        if (valueItem instanceof byte[]) {
-                            dataObject.addAlternateView(viewName, (byte[]) valueItem);
+                        if (valueItem instanceof byte[] bytes) {
+                            dataObject.addAlternateView(viewName, bytes);
                         } else {
-                            dataObject.addAlternateView(viewName, valueItem.toString().getBytes());
+                            dataObject.addAlternateView(viewName, valueItem.toString().getBytes(UTF_8));
                         }
                         viewCounter++;
                     }

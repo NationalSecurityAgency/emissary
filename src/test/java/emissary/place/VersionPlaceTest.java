@@ -16,7 +16,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URISyntaxException;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -33,7 +32,7 @@ class VersionPlaceTest extends UnitTest {
     @BeforeEach
     public void setUp() throws Exception {
         payload = DataObjectFactory.getInstance();
-        gitRepositoryFile = Paths.get(new ResourceReader().getResource("emissary/util/test.git.properties").toURI());
+        gitRepositoryFile = Path.of(new ResourceReader().getResource("emissary/util/test.git.properties").toURI());
         testGitRepoState = GitRepositoryState.getRepositoryState(gitRepositoryFile);
     }
 
@@ -52,7 +51,7 @@ class VersionPlaceTest extends UnitTest {
         place = new MyVersionPlace();
 
         place.process(payload);
-        assertEquals(testGitRepoState.getBuildVersion() + "-20240828141716", payload.getStringParameter("EMISSARY_VERSION"),
+        assertEquals(testGitRepoState.getBuildVersion() + "-20240828141716", payload.getParameterAsString("EMISSARY_VERSION"),
                 "added version should contain the date.");
     }
 
@@ -63,8 +62,8 @@ class VersionPlaceTest extends UnitTest {
         place = new MyVersionPlace(is);
 
         place.process(payload);
-        assertFalse(payload.getStringParameter("EMISSARY_VERSION").contains("-20240828141716"), "the date should not be added to the version");
-        assertEquals(testGitRepoState.getBuildVersion(), payload.getStringParameter("EMISSARY_VERSION"), "the version should be added");
+        assertFalse(payload.getParameterAsString("EMISSARY_VERSION").contains("-20240828141716"), "the date should not be added to the version");
+        assertEquals(testGitRepoState.getBuildVersion(), payload.getParameterAsString("EMISSARY_VERSION"), "the version should be added");
     }
 
     @Test
@@ -73,7 +72,7 @@ class VersionPlaceTest extends UnitTest {
         place = new MyVersionPlace();
 
         place.process(payload);
-        assertEquals(testGitRepoState.getCommitIdAbbrev(), payload.getStringParameter("EMISSARY_VERSION_HASH").substring(0, 7),
+        assertEquals(testGitRepoState.getCommitIdAbbrev(), payload.getParameterAsString("EMISSARY_VERSION_HASH").substring(0, 7),
                 "EMISSARY_VERSION_HASH should contain (at least) the abbreviated hash");
     }
 
@@ -81,7 +80,7 @@ class VersionPlaceTest extends UnitTest {
     void testVersionRegex() throws IOException, URISyntaxException {
         // uses different test gitRepoState properties file with version number that matches default regex
         // passes this file to getVersion() to verify version returned has no date
-        Path regexTestFile = Paths.get(new ResourceReader().getResource("emissary/util/test.version.regex.git.properties").toURI());
+        Path regexTestFile = Path.of(new ResourceReader().getResource("emissary/util/test.version.regex.git.properties").toURI());
         GitRepositoryState regexRepoState = GitRepositoryState.getRepositoryState(regexTestFile);
 
         // create the place, using the normal class cfg

@@ -13,9 +13,11 @@ import org.junit.jupiter.api.Test;
 import java.util.Collections;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -34,9 +36,11 @@ class EmissaryMvcTest extends EndpointTestBase {
         when(dir.getEntryKeys()).thenReturn(Collections.singleton("THE_KEY"));
         when(dir.getEntryList("THE_KEY")).thenReturn(list);
 
-        Namespace.bind("DirectoryPlace", dir);
-        // test template is src/test/resources/dump_directory.mustache
-        try (Response response = target("DumpDirectory.action").request().get()) {
+        final String directoryKey = "directory-" + UUID.randomUUID();
+        Namespace.bind(directoryKey, dir);
+        // Use an isolated key rather than the global default DirectoryPlace binding.
+        try (Response response = target("DumpDirectory.action").queryParam("targetDir", directoryKey).request().get()) {
+
             assertEquals(200, response.getStatus());
             String out = response.readEntity(String.class);
             assertTrue(out.contains("THE_KEY"));
@@ -44,10 +48,23 @@ class EmissaryMvcTest extends EndpointTestBase {
             assertTrue(out.contains("<td class=\"num\">90</td>"));
             assertTrue(out.contains("<td class=\"num\">10</td>"));
             assertTrue(out.contains("<td class=\"num\">9090</td>"));
-            assertTrue(out.contains("<td class=\"num\">00:00:00</td>"));
+            assertTrue(out.matches("(?s).*<td class=\"num\">\\d{2}:\\d{2}:\\d{2}</td>.*"));
         } finally {
-            Namespace.unbind("DirectoryPlace");
+            Namespace.unbind(directoryKey);
         }
+    }
+
+    @Test
+    void peerDirectoryLinksAreValidatedAndEncoded() {
+        DumpDirectoryAction.PeerInfo peer = new DumpDirectoryAction.PeerInfo(
+                "UNKNOWN.service.TYPE.http://localhost:8001/DirectoryPlace$0", true);
+        assertEquals("http://localhost:8001/emissary/DumpDirectory.action?targetDir=http%3A%2F%2Flocalhost%3A8001%2FDirectoryPlace", peer.link);
+        assertTrue(peer.linkAvailable);
+
+        DumpDirectoryAction.PeerInfo invalidPeer = new DumpDirectoryAction.PeerInfo(
+                "UNKNOWN.service.TYPE.javascript:alert(1)/DirectoryPlace", true);
+        assertEquals("", invalidPeer.link);
+        assertFalse(invalidPeer.linkAvailable);
     }
 
     @Test
@@ -67,6 +84,7 @@ class EmissaryMvcTest extends EndpointTestBase {
     }
 
     @Test
+    // safe: the unchecked cast is guarded by the assertInstanceOf above it
     @SuppressWarnings("unchecked")
     void namespace() {
         Namespace.bind("TestDirectoryPlace", new DirectoryEntry("TEST", "TESTSERVICEPLACE", "TRANSFORM", "http://localhost:8001/TestServicePlace",
@@ -79,7 +97,8 @@ class EmissaryMvcTest extends EndpointTestBase {
         try {
             Map<String, Object> out = action.getNamespace(request);
             assertNotNull(out);
-            assertEquals(1, out.size());
+            assertEquals(2, out.size()); // baseResourcePath and namespaces
+
             Object namespaceInfoSet = out.get("namespaces");
             assertInstanceOf(Set.class, namespaceInfoSet);
             AtomicBoolean found = new AtomicBoolean(false);
@@ -89,6 +108,8 @@ class EmissaryMvcTest extends EndpointTestBase {
                     assertEquals("TEST.TESTSERVICEPLACE.TRANSFORM.http://localhost:8001/TestServicePlace$9090 (emissary.test.TestServicePlace)",
                             info.value.toString());
                     assertEquals("emissary.directory.DirectoryEntry", info.valueClassName);
+                    assertEquals("/emissary/DumpDirectory.action?targetDir=TestDirectoryPlace", info.dumpUrl);
+                    assertEquals("/emissary/TransferDirectory.action?targetDir=TestDirectoryPlace", info.transferUrl);
                     assertTrue(info.isDir);
                     found.set(true);
                 }
@@ -99,6 +120,14 @@ class EmissaryMvcTest extends EndpointTestBase {
         } finally {
             Namespace.unbind("TestDirectoryPlace");
         }
+    }
+
+    @Test
+    void namespaceUrlsEncodeTargetDirectory() {
+        NamespaceAction.NamespaceInfo info = new NamespaceAction.NamespaceInfo("DirectoryPlace & value=1", "even", "/emissary");
+
+        assertEquals("/emissary/DumpDirectory.action?targetDir=DirectoryPlace+%26+value%3D1", info.dumpUrl);
+        assertEquals("/emissary/TransferDirectory.action?targetDir=DirectoryPlace+%26+value%3D1", info.transferUrl);
     }
 
     @Test

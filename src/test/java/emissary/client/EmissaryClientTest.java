@@ -14,11 +14,11 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.concurrent.TimeUnit;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class EmissaryClientTest extends UnitTest {
@@ -28,8 +28,8 @@ class EmissaryClientTest extends UnitTest {
     @Test
     void testDefaultRequestConfig() {
         logger.debug("Starting testDefaultRequestConfig");
-        Path origCfg = Paths.get(ConfigUtil.getProjectBase() + "/classes/emissary/client/EmissaryClient.cfg");
-        Path hiddenCfg = Paths.get(ConfigUtil.getProjectBase() + "/classes/emissary/client/EmissaryClient.cfg.hideme");
+        Path origCfg = Path.of(ConfigUtil.getProjectBase() + "/classes/emissary/client/EmissaryClient.cfg");
+        Path hiddenCfg = Path.of(ConfigUtil.getProjectBase() + "/classes/emissary/client/EmissaryClient.cfg.hideme");
         try {
             // remove EmissaryClient.cfg from classpath
             Files.move(origCfg, hiddenCfg, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
@@ -72,7 +72,7 @@ class EmissaryClientTest extends UnitTest {
     @Test
     void testRequestConfigFromConfigDir() throws IOException {
         logger.debug("Starting testRequestConfigFromConfigDir");
-        Path cfgFile = Paths.get(ConfigUtil.getConfigDirs().get(0) + "/emissary.client.EmissaryClient.cfg");
+        Path cfgFile = Path.of(ConfigUtil.getConfigDirs().getFirst() + "/emissary.client.EmissaryClient.cfg");
         try (OutputStream out = Files.newOutputStream(cfgFile, StandardOpenOption.CREATE, StandardOpenOption.APPEND)) {
             int newConnectionTimeout = 5000;
             int newConnectionManagerTimeout = 4000;
@@ -80,7 +80,7 @@ class EmissaryClientTest extends UnitTest {
             String cfg =
                     "connectionTimeout = " + newConnectionTimeout + "\n" + "connectionManagerTimeout = " + newConnectionManagerTimeout + "\n"
                             + "socketTimeout = " + newSocketTimeout;
-            byte[] data = cfg.getBytes();
+            byte[] data = cfg.getBytes(UTF_8);
             out.write(data, 0, data.length);
             EmissaryClient.configure();
             EmissaryClient client = new EmissaryClient();

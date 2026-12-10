@@ -6,6 +6,7 @@ import com.google.common.collect.ArrayListMultimap;
 import com.google.common.collect.Multimap;
 import jakarta.annotation.Nullable;
 
+import java.io.Serial;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -17,6 +18,7 @@ import java.util.Map;
 public class DecomposedSession {
 
     // Serializable
+    @Serial
     static final long serialVersionUID = 8714610712515636160L;
 
     // Keys for the decomposed session map
@@ -230,8 +232,8 @@ public class DecomposedSession {
             for (Map.Entry<String, ?> entry : m.entrySet()) {
                 String key = entry.getKey();
                 Object v = entry.getValue();
-                if (v instanceof Iterable) {
-                    metadata.putAll(key, (Iterable<?>) v);
+                if (v instanceof Iterable<?> iterable) {
+                    metadata.putAll(key, iterable);
                 } else {
                     metadata.put(key, v);
                 }

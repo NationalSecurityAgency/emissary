@@ -28,6 +28,7 @@ import static emissary.core.constants.Parameters.FILEXT;
 import static emissary.core.constants.Parameters.FILE_ABSOLUTEPATH;
 import static emissary.core.constants.Parameters.FILE_DATE;
 import static emissary.core.constants.Parameters.ORIGINAL_FILENAME;
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -65,7 +66,7 @@ class DropOffUtilTest extends UnitTest {
         cfg.addEntry("PARENT_PARAM", "FOO");
 
         this.util = new DropOffUtil(cfg);
-        this.payload = DataObjectFactory.getInstance("This is a test".getBytes(), "/eat/prefix/testPath", "UNKNOWN");
+        this.payload = DataObjectFactory.getInstance("This is a test".getBytes(UTF_8), "/eat/prefix/testPath", "UNKNOWN");
     }
 
     @AfterEach
@@ -87,7 +88,7 @@ class DropOffUtilTest extends UnitTest {
     @Test
     void testGetBestId() {
         // Test auto gen //////////////////////////////
-        final IBaseDataObject tld = DataObjectFactory.getInstance("This is another test".getBytes(), "/eat/prefix/anotherTestPath", "UNKNOWN");
+        final IBaseDataObject tld = DataObjectFactory.getInstance("This is another test".getBytes(UTF_8), "/eat/prefix/anotherTestPath", "UNKNOWN");
         Configurator cfg = new ServiceConfigGuide();
         final List<String> dates = new ArrayList<>();
         dates.add(EVENT_DATE);
@@ -103,10 +104,9 @@ class DropOffUtilTest extends UnitTest {
         cfg.addEntry("AUTO_GENERATED_ID_PREFIX", "ABCDEFGH");
 
         this.util = new DropOffUtil(cfg);
-        this.payload = DataObjectFactory.getInstance("This is a test".getBytes(), "/eat/prefix/testPath", "UNKNOWN");
+        this.payload = DataObjectFactory.getInstance("This is a test".getBytes(UTF_8), "/eat/prefix/testPath", "UNKNOWN");
         String id = this.util.getBestId(this.payload, tld);
         assertTrue(id.startsWith("ABCD"), "auto gen id should start with a (truncated to 4 char) prefix");
-        assertEquals("yes", this.payload.getStringParameter("AUTO_GENERATED_ID"), "an auto gen id parameter should have been set");
         assertEquals("yes", this.payload.getParameterAsConcatString("AUTO_GENERATED_ID"), "an auto gen id parameter should have been set");
         assertEquals("yes", this.payload.getParameterAsString("AUTO_GENERATED_ID"), "an auto gen id parameter should have been set");
 
@@ -115,9 +115,8 @@ class DropOffUtilTest extends UnitTest {
         cfg.removeEntry("AUTO_GENERATED_ID_PREFIX", "ABCDEFGH");
 
         this.util = new DropOffUtil(cfg);
-        this.payload = DataObjectFactory.getInstance("This is a test".getBytes(), "/eat/prefix/testPath", "UNKNOWN");
+        this.payload = DataObjectFactory.getInstance("This is a test".getBytes(UTF_8), "/eat/prefix/testPath", "UNKNOWN");
         assertNotNull(this.util.getBestId(this.payload, tld));
-        assertEquals("yes", this.payload.getStringParameter("AUTO_GENERATED_ID"), "an auto gen id parameter should have been set");
         assertEquals("yes", this.payload.getParameterAsConcatString("AUTO_GENERATED_ID"), "an auto gen id parameter should have been set");
         assertEquals("yes", this.payload.getParameterAsString("AUTO_GENERATED_ID"), "an auto gen id parameter should have been set");
 
@@ -130,12 +129,11 @@ class DropOffUtilTest extends UnitTest {
         ids.add("AUTO_GENERATED_ID");
         cfg.addEntries("ID", ids);
 
-        this.payload = DataObjectFactory.getInstance("This is a test".getBytes(), "/eat/prefix/testPath", "UNKNOWN");
+        this.payload = DataObjectFactory.getInstance("This is a test".getBytes(UTF_8), "/eat/prefix/testPath", "UNKNOWN");
         this.payload.setParameter("MY_ID", "672317892139");
         this.util = new DropOffUtil(cfg);
         id = this.util.getBestId(this.payload, tld);
 
-        assertNull(this.payload.getStringParameter("AUTO_GENERATED_ID"), "an auto gen id parameter should NOT have been set");
         assertNull(this.payload.getParameterAsConcatString("AUTO_GENERATED_ID"), "an auto gen id parameter should NOT have been set");
         assertNull(this.payload.getParameterAsString("AUTO_GENERATED_ID"), "an auto gen id parameter should NOT have been set");
         assertEquals("672317892139", id, "the MY_ID parameter should have been used");
@@ -148,12 +146,11 @@ class DropOffUtilTest extends UnitTest {
         ids.add("AUTO_GENERATED_ID");
         cfg.addEntries("ID", ids);
 
-        this.payload = DataObjectFactory.getInstance("This is a test".getBytes(), "/eat/prefix/testPath", "UNKNOWN");
+        this.payload = DataObjectFactory.getInstance("This is a test".getBytes(UTF_8), "/eat/prefix/testPath", "UNKNOWN");
 
         this.util = new DropOffUtil(cfg);
         id = this.util.getBestId(this.payload, tld);
 
-        assertNull(this.payload.getStringParameter("AUTO_GENERATED_ID"), "an auto gen id parameter should NOT have been set");
         assertNull(this.payload.getParameterAsConcatString("AUTO_GENERATED_ID"), "an auto gen id parameter should NOT have been set");
         assertNull(this.payload.getParameterAsString("AUTO_GENERATED_ID"), "an auto gen id parameter should NOT have been set");
         assertEquals("testPath", id, "the SHORTNAME parameter should have been used");
@@ -169,12 +166,11 @@ class DropOffUtilTest extends UnitTest {
 
         cfg.addEntry("AUTO_GENERATED_ID_PREFIX", "ABCDEFGH");
 
-        this.payload = DataObjectFactory.getInstance("This is a test".getBytes(), "", "UNKNOWN");// shortname is blank
+        this.payload = DataObjectFactory.getInstance("This is a test".getBytes(UTF_8), "", "UNKNOWN");// shortname is blank
 
         this.util = new DropOffUtil(cfg);
         id = this.util.getBestId(this.payload, tld);
 
-        assertEquals("yes", this.payload.getStringParameter("AUTO_GENERATED_ID"), "an auto gen id parameter should have been set");
         assertEquals("yes", this.payload.getParameterAsConcatString("AUTO_GENERATED_ID"), "an auto gen id parameter should have been set");
         assertEquals("yes", this.payload.getParameterAsString("AUTO_GENERATED_ID"), "an auto gen id parameter should have been set");
         assertNotEquals("testPath", id, "the SHORTNAME parameter should NOT have been used");
@@ -190,12 +186,11 @@ class DropOffUtilTest extends UnitTest {
 
         cfg.addEntry("AUTO_GENERATED_ID_PREFIX", "ABCDEFGH");
 
-        this.payload = DataObjectFactory.getInstance("This is a test".getBytes(), "", "UNKNOWN");// shortname is blank
+        this.payload = DataObjectFactory.getInstance("This is a test".getBytes(UTF_8), "", "UNKNOWN");// shortname is blank
 
         this.util = new DropOffUtil(cfg);
         id = this.util.getBestId(this.payload, tld);
 
-        assertEquals("yes", this.payload.getStringParameter("AUTO_GENERATED_ID"), "an auto gen id parameter should have been set");
         assertEquals("yes", this.payload.getParameterAsConcatString("AUTO_GENERATED_ID"), "an auto gen id parameter should have been set");
         assertEquals("yes", this.payload.getParameterAsString("AUTO_GENERATED_ID"), "an auto gen id parameter should have been set");
         assertNotEquals("testPath", id, "the SHORTNAME parameter should NOT have been used");
@@ -220,10 +215,9 @@ class DropOffUtilTest extends UnitTest {
         cfg.addEntry("AUTO_GENERATED_ID_PREFIX", "ABCDEFGH");
 
         this.util = new DropOffUtil(cfg);
-        this.payload = DataObjectFactory.getInstance("This is a test".getBytes(), "/eat/prefix/testPath", "UNKNOWN");
+        this.payload = DataObjectFactory.getInstance("This is a test".getBytes(UTF_8), "/eat/prefix/testPath", "UNKNOWN");
         String id = this.util.getBestIdFrom(this.payload);
         assertTrue(id.startsWith("ABCD"), "auto gen id should start with a (truncated to 4 char) prefix");
-        assertEquals("yes", this.payload.getStringParameter("AUTO_GENERATED_ID"), "an auto gen id parameter should have been set");
         assertEquals("yes", this.payload.getParameterAsConcatString("AUTO_GENERATED_ID"), "an auto gen id parameter should have been set");
         assertEquals("yes", this.payload.getParameterAsString("AUTO_GENERATED_ID"), "an auto gen id parameter should have been set");
 
@@ -232,10 +226,9 @@ class DropOffUtilTest extends UnitTest {
         cfg.removeEntry("AUTO_GENERATED_ID_PREFIX", "ABCDEFGH");
 
         this.util = new DropOffUtil(cfg);
-        this.payload = DataObjectFactory.getInstance("This is a test".getBytes(), "/eat/prefix/testPath", "UNKNOWN");
+        this.payload = DataObjectFactory.getInstance("This is a test".getBytes(UTF_8), "/eat/prefix/testPath", "UNKNOWN");
         id = this.util.getBestIdFrom(this.payload);
         assertFalse(id.startsWith("ABCD"), "auto gen id should NOT start with a (truncated to 4 char) prefix");
-        assertEquals("yes", this.payload.getStringParameter("AUTO_GENERATED_ID"), "an auto gen id parameter should have been set");
         assertEquals("yes", this.payload.getParameterAsConcatString("AUTO_GENERATED_ID"), "an auto gen id parameter should have been set");
         assertEquals("yes", this.payload.getParameterAsString("AUTO_GENERATED_ID"), "an auto gen id parameter should have been set");
 
@@ -248,12 +241,11 @@ class DropOffUtilTest extends UnitTest {
         ids.add("AUTO_GENERATED_ID");
         cfg.addEntries("ID", ids);
 
-        this.payload = DataObjectFactory.getInstance("This is a test".getBytes(), "/eat/prefix/testPath", "UNKNOWN");
+        this.payload = DataObjectFactory.getInstance("This is a test".getBytes(UTF_8), "/eat/prefix/testPath", "UNKNOWN");
         this.payload.setParameter("MY_ID", "672317892139");
         this.util = new DropOffUtil(cfg);
         id = this.util.getBestIdFrom(this.payload);
 
-        assertNull(this.payload.getStringParameter("AUTO_GENERATED_ID"), "an auto gen id parameter should NOT have been set");
         assertNull(this.payload.getParameterAsConcatString("AUTO_GENERATED_ID"), "an auto gen id parameter should NOT have been set");
         assertNull(this.payload.getParameterAsString("AUTO_GENERATED_ID"), "an auto gen id parameter should NOT have been set");
         assertEquals("672317892139", id, "the MY_ID parameter should have been used");
@@ -266,12 +258,11 @@ class DropOffUtilTest extends UnitTest {
         ids.add("AUTO_GENERATED_ID");
         cfg.addEntries("ID", ids);
 
-        this.payload = DataObjectFactory.getInstance("This is a test".getBytes(), "/eat/prefix/testPath", "UNKNOWN");
+        this.payload = DataObjectFactory.getInstance("This is a test".getBytes(UTF_8), "/eat/prefix/testPath", "UNKNOWN");
 
         this.util = new DropOffUtil(cfg);
         id = this.util.getBestIdFrom(this.payload);
 
-        assertNull(this.payload.getStringParameter("AUTO_GENERATED_ID"), "an auto gen id parameter should NOT have been set");
         assertNull(this.payload.getParameterAsConcatString("AUTO_GENERATED_ID"), "an auto gen id parameter should NOT have been set");
         assertNull(this.payload.getParameterAsString("AUTO_GENERATED_ID"), "an auto gen id parameter should NOT have been set");
         assertEquals("testPath", id, "the SHORTNAME parameter should have been used");
@@ -287,12 +278,11 @@ class DropOffUtilTest extends UnitTest {
 
         cfg.addEntry("AUTO_GENERATED_ID_PREFIX", "ABCDEFGH");
 
-        this.payload = DataObjectFactory.getInstance("This is a test".getBytes(), "", "UNKNOWN");// shortname is blank
+        this.payload = DataObjectFactory.getInstance("This is a test".getBytes(UTF_8), "", "UNKNOWN");// shortname is blank
 
         this.util = new DropOffUtil(cfg);
         id = this.util.getBestIdFrom(this.payload);
 
-        assertEquals("yes", this.payload.getStringParameter("AUTO_GENERATED_ID"), "an auto gen id parameter should have been set");
         assertEquals("yes", this.payload.getParameterAsConcatString("AUTO_GENERATED_ID"), "an auto gen id parameter should have been set");
         assertEquals("yes", this.payload.getParameterAsString("AUTO_GENERATED_ID"), "an auto gen id parameter should have been set");
         assertNotEquals("testPath", id, "the SHORTNAME parameter should NOT have been used");
@@ -308,12 +298,11 @@ class DropOffUtilTest extends UnitTest {
 
         cfg.addEntry("AUTO_GENERATED_ID_PREFIX", "ABCDEFGH");
 
-        this.payload = DataObjectFactory.getInstance("This is a test".getBytes(), "", "UNKNOWN");// shortname is blank
+        this.payload = DataObjectFactory.getInstance("This is a test".getBytes(UTF_8), "", "UNKNOWN");// shortname is blank
 
         this.util = new DropOffUtil(cfg);
         id = this.util.getBestIdFrom(this.payload);
 
-        assertEquals("yes", this.payload.getStringParameter("AUTO_GENERATED_ID"), "an auto gen id parameter should have been set");
         assertEquals("yes", this.payload.getParameterAsConcatString("AUTO_GENERATED_ID"), "an auto gen id parameter should have been set");
         assertEquals("yes", this.payload.getParameterAsString("AUTO_GENERATED_ID"), "an auto gen id parameter should have been set");
         assertNotEquals("testPath", id, "the SHORTNAME parameter should NOT have been used");
@@ -332,17 +321,16 @@ class DropOffUtilTest extends UnitTest {
         ids.add("AUTO_GENERATED_ID");
         cfg.addEntries("ID", ids);
 
-        this.payload = DataObjectFactory.getInstance("This is a test".getBytes(), "/eat/prefix/testPath", "UNKNOWN");
+        this.payload = DataObjectFactory.getInstance("This is a test".getBytes(UTF_8), "/eat/prefix/testPath", "UNKNOWN");
         this.payload.setParameter("MY_ID", "672317892139");
         this.util = new DropOffUtil(cfg);
-        String[] values = this.util.getExistingIds(this.payload);
+        List<String> values = this.util.getExistingIdsList(this.payload);
 
-        assertNull(this.payload.getStringParameter("AUTO_GENERATED_ID"), "an auto gen id parameter should not have been set");
         assertNull(this.payload.getParameterAsConcatString("AUTO_GENERATED_ID"), "an auto gen id parameter should not have been set");
         assertNull(this.payload.getParameterAsString("AUTO_GENERATED_ID"), "an auto gen id parameter should not have been set");
-        assertEquals("672317892139", values[0], "the MY_ID parameter should have been used FIRST");
-        assertEquals("testPath", values[1], "the SHORTNAME should have been used SECOND");
-        assertEquals(2, values.length, "the size of the return values is incorrect");
+        assertEquals("672317892139", values.getFirst(), "the MY_ID parameter should have been used FIRST");
+        assertEquals("testPath", values.get(1), "the SHORTNAME should have been used SECOND");
+        assertEquals(2, values.size(), "the size of the return values is incorrect");
 
         // Test empty return value by specifying a blank shortname
 
@@ -354,12 +342,12 @@ class DropOffUtilTest extends UnitTest {
 
         cfg.addEntry("AUTO_GENERATED_ID_PREFIX", "ABCDEFGH");
 
-        this.payload = DataObjectFactory.getInstance("This is a test".getBytes(), "", "UNKNOWN");// shortname is blank
+        this.payload = DataObjectFactory.getInstance("This is a test".getBytes(UTF_8), "", "UNKNOWN");// shortname is blank
 
         this.util = new DropOffUtil(cfg);
-        values = this.util.getExistingIds(this.payload);
+        values = this.util.getExistingIdsList(this.payload);
 
-        assertEquals(0, values.length, "the size of the return values is incorrect");
+        assertEquals(0, values.size(), "the size of the return values is incorrect");
 
         // Test empty values by specifying nothing
 
@@ -370,23 +358,23 @@ class DropOffUtilTest extends UnitTest {
 
         cfg.addEntry("AUTO_GENERATED_ID_PREFIX", "ABCDEFGH");
 
-        this.payload = DataObjectFactory.getInstance("This is a test".getBytes(), "", "UNKNOWN");// shortname is blank
+        this.payload = DataObjectFactory.getInstance("This is a test".getBytes(UTF_8), "", "UNKNOWN");// shortname is blank
 
         this.util = new DropOffUtil(cfg);
-        values = this.util.getExistingIds(this.payload);
+        values = this.util.getExistingIdsList(this.payload);
 
-        assertEquals(0, values.length, "the size of the return values is incorrect");
+        assertEquals(0, values.size(), "the size of the return values is incorrect");
     }
 
     @Test
     void testMetadataPreparation() {
         final List<IBaseDataObject> family = new ArrayList<>();
 
-        final IBaseDataObject parent = DataObjectFactory.getInstance("This is a test".getBytes(), "item1", "PARENT_FORM", "PARENT_FTYPE");
+        final IBaseDataObject parent = DataObjectFactory.getInstance("This is a test".getBytes(UTF_8), "item1", "PARENT_FORM", "PARENT_FTYPE");
         parent.putParameter("FOO", "PARENT_FOO");
         parent.putParameter(ORIGINAL_FILENAME, "parent.tar.gz");
 
-        final IBaseDataObject child = DataObjectFactory.getInstance("This is a test".getBytes(), "item1-att-1", "CHILD_FORM", "CHILD_FTYPE");
+        final IBaseDataObject child = DataObjectFactory.getInstance("This is a test".getBytes(UTF_8), "item1-att-1", "CHILD_FORM", "CHILD_FTYPE");
         child.putParameter(ORIGINAL_FILENAME, "child.docx");
         child.putParameter("FOO_FILETYPE", "myFoo");
         child.putParameter("BAR_FILETYPE", "myBar1");
@@ -399,18 +387,13 @@ class DropOffUtilTest extends UnitTest {
 
         this.util.processMetadata(family);
 
-        assertEquals("gz", parent.getStringParameter("FILEXT"), "Parent should have filext of gz");
         assertEquals("gz", parent.getParameterAsConcatString("FILEXT"), "Parent should have filext of gz");
         assertEquals("gz", parent.getParameterAsString("FILEXT"), "Parent should have filext of gz");
-        assertEquals("docx", child.getStringParameter("FILEXT"), "Child should have filext of docx");
         assertEquals("docx", child.getParameterAsConcatString("FILEXT"), "Child should have filext of docx");
         assertEquals("docx", child.getParameterAsString("FILEXT"), "Child should have filext of docx");
 
         assertNull(parent.getParameter("EXTENDED_FILETYPE"), "Parent should not have extended filetype");
 
-        assertEquals("CHILD_FTYPE//myFoo//myBar1//myBar2",
-                child.getStringParameter("EXTENDED_FILETYPE"),
-                "Child EXTENDED_FILETYPE should handle deduplication and collections");
         assertEquals("CHILD_FTYPE//myFoo//myBar1//myBar2",
                 child.getParameterAsConcatString("EXTENDED_FILETYPE"),
                 "Child EXTENDED_FILETYPE should handle deduplication and collections");
@@ -420,13 +403,10 @@ class DropOffUtilTest extends UnitTest {
 
 
         assertNull(parent.getParameter("PARENT_FOO"), "Parent should not get PARENT_* values");
-        assertEquals("PARENT_FOO", child.getStringParameter("PARENT_FOO"), "Child should get PARENT_FOO type");
         assertEquals("PARENT_FOO", child.getParameterAsConcatString("PARENT_FOO"), "Child should get PARENT_FOO type");
         assertEquals("PARENT_FOO", child.getParameterAsString("PARENT_FOO"), "Child should get PARENT_FOO type");
-        assertEquals("PARENT_FOO", parent.getStringParameter("FOO"), "Parent FOO should not be changed");
         assertEquals("PARENT_FOO", parent.getParameterAsConcatString("FOO"), "Parent FOO should not be changed");
         assertEquals("PARENT_FOO", parent.getParameterAsString("FOO"), "Parent FOO should not be changed");
-        assertEquals("CHILD_FOO", child.getStringParameter("FOO"), "Child FOO should not be changed");
         assertEquals("CHILD_FOO", child.getParameterAsConcatString("FOO"), "Child FOO should not be changed");
         assertEquals("CHILD_FOO", child.getParameterAsString("FOO"), "Child FOO should not be changed");
     }
@@ -467,35 +447,26 @@ class DropOffUtilTest extends UnitTest {
 
         // Child 1 subtree has a FOO param
         assertEquals("FOO",
-                child.getStringParameter("PARENT_FOO"),
-                "Propagation of configured parent type must use closest available entry on child");
-        assertEquals("FOO",
                 child.getParameterAsConcatString("PARENT_FOO"),
                 "Propagation of configured parent type must use closest available entry on child");
         assertEquals("FOO",
                 child.getParameterAsString("PARENT_FOO"),
                 "Propagation of configured parent type must use closest available entry on child");
-        assertEquals("CHILD_FOO", childRecords.get(0)
-                .getStringParameter("PARENT_FOO"), "Propagation of configured parent type must use closest available entry on child records");
-        assertEquals("CHILD_FOO", childRecords.get(0)
+        assertEquals("CHILD_FOO", childRecords.getFirst()
                 .getParameterAsConcatString("PARENT_FOO"), "Propagation of configured parent type must use closest available entry on child records");
-        assertEquals("CHILD_FOO", childRecords.get(0)
+        assertEquals("CHILD_FOO", childRecords.getFirst()
                 .getParameterAsString("PARENT_FOO"), "Propagation of configured parent type must use closest available entry on child records");
 
         // Child 2 subtree only has the TLD FOO param to use
-        assertEquals("FOO", child2.getStringParameter("PARENT_FOO"), "Propagation of configured parent type must fall back to TLD on child");
         assertEquals("FOO", child2.getParameterAsConcatString("PARENT_FOO"), "Propagation of configured parent type must fall back to TLD on child");
         assertEquals("FOO", child2.getParameterAsString("PARENT_FOO"), "Propagation of configured parent type must fall back to TLD on child");
-        assertEquals("FOO", grandchild.getStringParameter("PARENT_FOO"), "Propagation of configured parent type must fall back to TLD on grandchild");
         assertEquals("FOO", grandchild.getParameterAsConcatString("PARENT_FOO"),
                 "Propagation of configured parent type must fall back to TLD on grandchild");
         assertEquals("FOO", grandchild.getParameterAsString("PARENT_FOO"),
                 "Propagation of configured parent type must fall back to TLD on grandchild");
-        assertEquals("FOO", gchildRecords.get(0)
-                .getStringParameter("PARENT_FOO"), "Propagation of configured parent type must use closest available entry on grandchild records");
-        assertEquals("FOO", gchildRecords.get(0).getParameterAsConcatString("PARENT_FOO"),
+        assertEquals("FOO", gchildRecords.getFirst().getParameterAsConcatString("PARENT_FOO"),
                 "Propagation of configured parent type must use closest available entry on grandchild records");
-        assertEquals("FOO", gchildRecords.get(0).getParameterAsString("PARENT_FOO"),
+        assertEquals("FOO", gchildRecords.getFirst().getParameterAsString("PARENT_FOO"),
                 "Propagation of configured parent type must use closest available entry on grandchild records");
     }
 
@@ -676,12 +647,12 @@ class DropOffUtilTest extends UnitTest {
         ibdo.setParameter(FILE_ABSOLUTEPATH, "theOtherFile.csv");
         bestFilenames = DropOffUtil.getFullFilepathsFromParams(ibdo);
         assertEquals(1, bestFilenames.size(), "There should be one filename extracted");
-        assertEquals("theOtherFile.csv", bestFilenames.get(0), "The FILE_ABSOLUTEPATH should have been extracted");
+        assertEquals("theOtherFile.csv", bestFilenames.getFirst(), "The FILE_ABSOLUTEPATH should have been extracted");
 
         ibdo.setParameter(ORIGINAL_FILENAME, "file.docx");
         bestFilenames = DropOffUtil.getFullFilepathsFromParams(ibdo);
         assertEquals(2, bestFilenames.size(), "There should be two filenames extracted");
-        assertEquals("file.docx", bestFilenames.get(0), "The Original-Filename should have been extracted");
+        assertEquals("file.docx", bestFilenames.getFirst(), "The Original-Filename should have been extracted");
         assertEquals("theOtherFile.csv", bestFilenames.get(1), "The Original-Filename should have been extracted");
     }
 
@@ -690,10 +661,10 @@ class DropOffUtilTest extends UnitTest {
         IBaseDataObject ibdo = new BaseDataObject();
         ibdo.setParameter("CustomField", "customName.txt");
         ibdo.setParameter(ORIGINAL_FILENAME, "groceries.xml");
-        List<String> bestFilenames = DropOffUtil.getFullFilepathsFromParams(ibdo, new String[] {"CustomField"});
+        List<String> bestFilenames = DropOffUtil.getFullFilepathsFromParams(ibdo, List.of("CustomField"));
 
         assertEquals(1, bestFilenames.size(), "Only one filename should have been extracted");
-        assertEquals("customName.txt", bestFilenames.get(0), "Only the value in CustomField should have been extracted");
+        assertEquals("customName.txt", bestFilenames.getFirst(), "Only the value in CustomField should have been extracted");
     }
 
     private static void setupMetadata(IBaseDataObject bdo, String fieldValue, DropOffUtil.FileTypeCheckParameter fileTypeCheckParameter) {

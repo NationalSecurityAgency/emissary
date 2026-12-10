@@ -2,8 +2,9 @@
 <html lang="en">
   <head>
     <title>Namespace Listing</title>
-    <link rel="stylesheet" href="/css/lib/bootstrap.min.css">
-      <link type="text/css" rel="stylesheet" href="/css/emissary.css"/>
+    <base href="{{baseResourcePath}}/">
+    <link rel="stylesheet" href="css/lib/bootstrap.min.css">
+      <link type="text/css" rel="stylesheet" href="css/emissary.css"/>
   </head>
 
   <body>
@@ -22,7 +23,9 @@
               <tr class='{{clz}}'>
                 {{#isDir}}
                   <td>
+                    <!-- nosemgrep: generic.html-templates.security.var-in-href.var-in-href -- NamespaceAction uses a trusted context path and URL-encodes targetDir. -->
                     <a href="{{dumpUrl}}">{{key}}</a>
+                    <!-- nosemgrep: generic.html-templates.security.var-in-href.var-in-href -- NamespaceAction uses a trusted context path and URL-encodes targetDir. -->
                     (<a href="{{transferUrl}}">xml</a>)
                   </td>
                   <td>
@@ -41,9 +44,9 @@
          </table>
     </main>
 
-      <script src="/js/lib/jquery.min.js"></script>
-      <script src="/js/lib/popper.min.js"></script>
-      <script src="/js/lib/bootstrap.min.js"></script>
-    <script src="/js/emissary.js" type="text/javascript" ></script>
+      <script src="js/lib/jquery.min.js"></script>
+      <script src="js/lib/popper.min.js"></script>
+      <script src="js/lib/bootstrap.min.js"></script>
+    <script src="js/emissary.js" type="text/javascript" ></script>
   </body>
 </html>

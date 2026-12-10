@@ -11,6 +11,7 @@ import emissary.core.ResourceWatcher;
 import emissary.core.TimedResource;
 import emissary.directory.DirectoryEntry;
 import emissary.directory.KeyManipulator;
+import emissary.server.EmissaryServer;
 
 import jakarta.annotation.Nullable;
 import org.apache.commons.collections4.CollectionUtils;
@@ -117,18 +118,18 @@ public class CoordinationPlace extends ServiceProviderPlace {
             try {
                 // See if the place already exists
                 Object ref = Namespace.lookup(s);
-                if (ref instanceof IServiceProviderPlace) {
-                    placeRefs.add((IServiceProviderPlace) ref);
-                    logger.debug("Added reference for {}:{}", s, ref);
+                if (ref instanceof IServiceProviderPlace placeRef) {
+                    placeRefs.add(placeRef);
+                    logger.debug("Added reference for {}:{}", s, placeRef);
                 } else {
                     logger.error("Referenced place {} is of the wrong type: {}", s, ref.getClass().getName());
                 }
             } catch (NamespaceException ex) {
                 // Try creating the place
                 try {
-                    String skey = KeyManipulator.getServiceHostUrl(keys.get(0)) + s;
+                    String skey = KeyManipulator.getServiceHostUrl(keys.getFirst()) + s;
                     logger.debug("No such place {}, creating as {}", s, skey, ex);
-                    String sclz = PlaceStarter.getClassString(skey);
+                    String sclz = PlaceStarter.getClassString(skey, isStrictStartupMode());
                     IServiceProviderPlace p = PlaceStarter.createPlace(skey, null, sclz, dirPlace);
                     if (p != null) {
                         placeRefs.add(p);
@@ -345,7 +346,14 @@ public class CoordinationPlace extends ServiceProviderPlace {
     protected TimedResource resourceWatcherStart(final IServiceProviderPlace place) {
         TimedResource tr = TimedResource.EMPTY;
         try {
-            tr = ResourceWatcher.lookup().starting(getAgent(), place);
+            ResourceWatcher watcher = ResourceWatcher.lookup();
+            if (place instanceof CoordinationPlace) {
+                // Stats-only, mirroring MobileAgent: nested coordination gets no watchdog,
+                // only the leaf coordinated places are interruptible.
+                tr = watcher.startingWithoutTracking(getAgent(), place);
+            } else {
+                tr = watcher.starting(getAgent(), place);
+            }
         } catch (EmissaryException ex) {
             logger.debug("No resource monitoring enabled");
         }
@@ -383,5 +391,16 @@ public class CoordinationPlace extends ServiceProviderPlace {
      */
     public static Set<String> getFailedCoordinationPlaces() {
         return failedCoordPlaceCreation;
+    }
+
+    /**
+     * Whether the node this place is running on was started in strict mode. Uses the same
+     * {@link emissary.directory.EmissaryNode} that {@link emissary.admin.Startup} uses, so coordinated places are created
+     * with the same strictness as the rest of the node.
+     *
+     * @return true if the server's node is in strict startup mode, false if not or if no server is running
+     */
+    protected boolean isStrictStartupMode() {
+        return EmissaryServer.isInitialized() && EmissaryServer.getInstance().getNode().isStrictStartupMode();
     }
 }

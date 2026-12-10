@@ -1,5 +1,7 @@
 package emissary.util.shell;
 
+import emissary.config.Configurator;
+import emissary.config.ServiceConfigGuide;
 import emissary.test.core.junit5.UnitTest;
 
 import jakarta.annotation.Nullable;
@@ -16,7 +18,6 @@ import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
@@ -25,6 +26,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.IntStream;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -146,13 +148,13 @@ class ExecutrixTest extends UnitTest {
     @Test
     void testReadWrite() throws Exception {
         final String TMPDIR = e.getTmpDir();
-        assertTrue(Executrix.writeDataToFile("aaa".getBytes(), 0, 3, TMPDIR + "/foo.dat", false), "File written");
+        assertTrue(Executrix.writeDataToFile("aaa".getBytes(UTF_8), 0, 3, TMPDIR + "/foo.dat", false), "File written");
         byte[] data = Executrix.readFile(TMPDIR + "/foo.dat");
         assertNotNull(data, "Data must be read");
         assertEquals(3, data.length, "Data must all be read");
 
         // append
-        assertTrue(Executrix.writeDataToFile("aaa".getBytes(), 0, 3, TMPDIR + "/foo.dat", true), "File written");
+        assertTrue(Executrix.writeDataToFile("aaa".getBytes(UTF_8), 0, 3, TMPDIR + "/foo.dat", true), "File written");
         data = Executrix.readFile(TMPDIR + "/foo.dat");
         assertNotNull(data, "Data must be read");
         assertEquals(6, data.length, "Data must all be read");
@@ -169,7 +171,8 @@ class ExecutrixTest extends UnitTest {
         assertFalse(Executrix.writeDataToFile(null, TMPDIR + "/foo.dat", false), "Should not write null data");
         assertFalse(Executrix.writeDataToFile(null, 0, 3, TMPDIR + "/foo.dat", false), "Should not write null data");
 
-        assertTrue(Executrix.writeDataToFile("aaa".getBytes(), TMPDIR + "/foo.dat", false), "Overwrite longer file should truncate previous data");
+        assertTrue(Executrix.writeDataToFile("aaa".getBytes(UTF_8), TMPDIR + "/foo.dat", false),
+                "Overwrite longer file should truncate previous data");
         data = Executrix.readFile(TMPDIR + "/foo.dat");
         assertNotNull(data, "Data must be read");
         assertEquals(3, data.length, "Data must be read up to actual size");
@@ -181,9 +184,9 @@ class ExecutrixTest extends UnitTest {
         data = Executrix.readDataFromFile(TMPDIR + "/filedoesnotexist.dat");
         assertNull(data, "Read non existent does not throw");
 
-        assertFalse(Executrix.writeDataToFile("aaa".getBytes(), null), "Write to null path");
-        assertFalse(Executrix.writeDataToFile("aaa".getBytes(), null, false), "Write to null path");
-        assertFalse(Executrix.writeDataToFile("aaa".getBytes(), 0, 3, null, false), "Write to null path");
+        assertFalse(Executrix.writeDataToFile("aaa".getBytes(UTF_8), null), "Write to null path");
+        assertFalse(Executrix.writeDataToFile("aaa".getBytes(UTF_8), null, false), "Write to null path");
+        assertFalse(Executrix.writeDataToFile("aaa".getBytes(UTF_8), 0, 3, null, false), "Write to null path");
 
         RandomAccessFile raf = new RandomAccessFile(TMPDIR + "/foo.dat", "rw");
         data = Executrix.readDataFromFile(raf);
@@ -235,12 +238,12 @@ class ExecutrixTest extends UnitTest {
 
     @Test
     void testReadWriteTempDir() throws IOException {
-        String[] names = e.writeDataToNewTempDir("aaa".getBytes());
+        String[] names = e.writeDataToNewTempDir("aaa".getBytes(UTF_8));
         assertNotNull(names, "names on temp dir write");
         readAndNuke(names[Executrix.INPATH]);
         Executrix.cleanupDirectory(names[Executrix.DIR]);
 
-        names = e.writeDataToNewTempDir("aaa".getBytes(), 0, 1);
+        names = e.writeDataToNewTempDir("aaa".getBytes(UTF_8), 0, 1);
         assertNotNull(names, "names on temp dir write");
         readAndNuke(names[Executrix.INPATH]);
         Executrix.cleanupDirectory(names[Executrix.DIR]);
@@ -250,14 +253,14 @@ class ExecutrixTest extends UnitTest {
     void testCopyFile() throws Exception {
         final String TMPDIR = e.getTmpDir();
         try {
-            assertTrue(Executrix.writeDataToFile("aaa".getBytes(), 0, 3, TMPDIR + "/foo.dat", false), "File written");
+            assertTrue(Executrix.writeDataToFile("aaa".getBytes(UTF_8), 0, 3, TMPDIR + "/foo.dat", false), "File written");
             Executrix.copyFile(TMPDIR + "/foo.dat", TMPDIR + "/bar.dat");
             final byte[] data = Executrix.readFile(TMPDIR + "/bar.dat");
             assertNotNull(data, "Data read from copy");
             assertEquals(3, data.length, "All data read from copy");
         } finally {
-            Files.deleteIfExists(Paths.get(TMPDIR, "foo.dat"));
-            Files.deleteIfExists(Paths.get(TMPDIR, "bar.dat"));
+            Files.deleteIfExists(Path.of(TMPDIR, "foo.dat"));
+            Files.deleteIfExists(Path.of(TMPDIR, "bar.dat"));
         }
     }
 
@@ -296,7 +299,7 @@ class ExecutrixTest extends UnitTest {
     @Test
     void testWriteWithCleanup() throws Exception {
         final String TMPDIR = e.getTmpDir();
-        assertTrue(Executrix.writeDataToFile("abc".getBytes(), TMPDIR + "/foo/bar/baz.dat"), "File Written in subdir");
+        assertTrue(Executrix.writeDataToFile("abc".getBytes(UTF_8), TMPDIR + "/foo/bar/baz.dat"), "File Written in subdir");
         byte[] data = Executrix.readFile(TMPDIR + "/foo/bar/baz.dat");
         assertNotNull(data, "Data read from subdir");
         assertEquals(3, data.length, "All data read from subdir");
@@ -318,7 +321,7 @@ class ExecutrixTest extends UnitTest {
         Files.createDirectories(tdir.toPath());
         assertTrue(tdir.exists() && tdir.isDirectory(), "Temp dir exists");
 
-        assertTrue(Executrix.writeDataToFile("aaa".getBytes(), names[Executrix.INPATH]), "File written");
+        assertTrue(Executrix.writeDataToFile("aaa".getBytes(UTF_8), names[Executrix.INPATH]), "File written");
         final byte[] data = Executrix.readDataFromFile(names[Executrix.INPATH]);
         assertNotNull(data, "Data must be read from " + names[Executrix.INPATH]);
 
@@ -405,7 +408,7 @@ class ExecutrixTest extends UnitTest {
         Files.createDirectories(tdir.toPath());
         assertTrue(tdir.exists() && tdir.isDirectory(), "Temp dir exists");
 
-        assertTrue(Executrix.writeDataToFile("aaa".getBytes(), names.getInputFilename()), "File written");
+        assertTrue(Executrix.writeDataToFile("aaa".getBytes(UTF_8), names.getInputFilename()), "File written");
         final byte[] data = Executrix.readDataFromFile(names.getInputFilename());
         assertNotNull(data, "Data must be read from " + names.getInputFilename());
 
@@ -482,7 +485,7 @@ class ExecutrixTest extends UnitTest {
     void testExecuteStream() {
 
         String expected = "bbb";
-        final byte[] data = expected.getBytes();
+        final byte[] data = expected.getBytes(UTF_8);
 
         final String cmd = "/bin/cat";
 
@@ -575,15 +578,207 @@ class ExecutrixTest extends UnitTest {
 
         pstat = e.execute(cmd, null, baosOut, serr);
         assertTrue(pstat >= 0, "Process return value");
-        assertArrayEquals(expected.getBytes(), baosOut.toByteArray());
+        assertArrayEquals(expected.getBytes(UTF_8), baosOut.toByteArray());
         assertEquals("", serr.toString());
         baosOut.reset();
 
         pstat = e.execute(cmd, null, baosOut, serr, "UTF-8", null);
         assertTrue(pstat >= 0, "Process return value");
-        assertEquals(expected, baosOut.toString());
+        assertEquals(expected, baosOut.toString(UTF_8));
         assertEquals("", serr.toString());
         baosOut.reset();
+    }
+
+    @Test
+    void testCleanPlaceName() {
+        String expected = "PLACE_NAME_1";
+        assertEquals(expected, Executrix.cleanPlaceName(expected));
+        assertEquals(expected, Executrix.cleanPlaceName("PLACE NAME 1"));
+        assertEquals(expected, Executrix.cleanPlaceName("PLACE(NAME)1"));
+        assertEquals(expected, Executrix.cleanPlaceName("PLACE/NAME/1"));
+        assertEquals(expected, Executrix.cleanPlaceName("PLACE.NAME.1"));
+        assertEquals(expected, Executrix.cleanPlaceName("PLACE#NAME$1"));
+        assertEquals(expected, Executrix.cleanPlaceName("PLACE\\NAME\\1"));
+        assertEquals(expected, Executrix.cleanPlaceName("PLACE\"NAME\"1"));
+        assertEquals(expected, Executrix.cleanPlaceName("PLACE;NAME'1"));
+        assertEquals(expected, Executrix.cleanPlaceName("PLACE^NAME@1"));
+
+        assertEquals("PLACE-NAME-1", Executrix.cleanPlaceName("PLACE-NAME-1"));
+    }
+
+    // -----------------------------------------------------------------------
+    // cleanFileEnding – covers INVALID_FILE_ENDING_CHARS and cleanFileEnding()
+    // -----------------------------------------------------------------------
+
+    @Test
+    void testCleanFileEndingAllowedCharsPassThrough() {
+        // Normal extensions must survive unchanged
+        assertEquals(".out", Executrix.cleanFileEnding(".out"));
+        assertEquals(".txt", Executrix.cleanFileEnding(".txt"));
+        assertEquals("", Executrix.cleanFileEnding(""));
+        assertEquals(".out-1_a", Executrix.cleanFileEnding(".out-1_a"));
+        assertEquals("ABC123._-", Executrix.cleanFileEnding("ABC123._-"));
+    }
+
+    @Test
+    void testCleanFileEndingShellMetacharacters() {
+        // Every shell-special character must be individually replaced with '_'
+        assertEquals("_", Executrix.cleanFileEnding("`"));
+        assertEquals("_", Executrix.cleanFileEnding("$"));
+        assertEquals("_", Executrix.cleanFileEnding(";"));
+        assertEquals("_", Executrix.cleanFileEnding("&"));
+        assertEquals("_", Executrix.cleanFileEnding("|"));
+        assertEquals("_", Executrix.cleanFileEnding(">"));
+        assertEquals("_", Executrix.cleanFileEnding("<"));
+        assertEquals("_", Executrix.cleanFileEnding("!"));
+        assertEquals("_", Executrix.cleanFileEnding(" "));
+        assertEquals("_", Executrix.cleanFileEnding("("));
+        assertEquals("_", Executrix.cleanFileEnding(")"));
+        assertEquals("_", Executrix.cleanFileEnding("'"));
+        assertEquals("_", Executrix.cleanFileEnding("\""));
+        assertEquals("_", Executrix.cleanFileEnding("\\"));
+        assertEquals("_", Executrix.cleanFileEnding("/"));
+        assertEquals("_", Executrix.cleanFileEnding("\n"));
+        assertEquals("_", Executrix.cleanFileEnding("\t"));
+    }
+
+    @Test
+    void testCleanFileEndingDoesNotStripHyphenOrUnderscore() {
+        // Hyphen and underscore are safe in file extensions and must not be replaced
+        assertEquals(".tar.gz", Executrix.cleanFileEnding(".tar.gz"));
+        assertEquals(".out-v2", Executrix.cleanFileEnding(".out-v2"));
+        assertEquals(".out_v2", Executrix.cleanFileEnding(".out_v2"));
+    }
+
+    // -----------------------------------------------------------------------
+    // setInFileEnding / setOutFileEnding – sanitization enforced by setters
+    // -----------------------------------------------------------------------
+
+    @Test
+    void testSetFileEndingsNormalValuesUnchanged() {
+        // Legitimate extensions must not be altered by the setters
+        e.setInFileEnding(".in");
+        assertEquals(".in", e.getInFileEnding());
+
+        e.setOutFileEnding(".out");
+        assertEquals(".out", e.getOutFileEnding());
+    }
+
+    @Test
+    void testSetFileEndingsSanitizeInjectionPayloads() {
+        e.setInFileEnding("`id`");
+        assertEquals("_id_", e.getInFileEnding());
+
+        e.setOutFileEnding(";rm -rf /");
+        assertEquals("_rm_-rf__", e.getOutFileEnding());
+    }
+
+    // -----------------------------------------------------------------------
+    // configure() path – sanitization applied when reading from Configurator
+    // -----------------------------------------------------------------------
+
+    @Test
+    void testConfigureFileEndingsSanitizedFromConfig() {
+        // Injection payloads in config must be neutralized at construction time
+        final Configurator cfg = new ServiceConfigGuide();
+        cfg.addEntry("IN_FILE_ENDING", "`id > /tmp/pwned.txt`");
+        cfg.addEntry("OUT_FILE_ENDING", "$(whoami)");
+
+        final Executrix ex = new Executrix(cfg);
+        assertEquals("_id____tmp_pwned.txt_", ex.getInFileEnding());
+        assertEquals("__whoami_", ex.getOutFileEnding());
+    }
+
+    @Test
+    void testConfigureNormalFileEndingsUnchanged() {
+        // Normal extensions must pass through configure() without modification
+        final Configurator cfg = new ServiceConfigGuide();
+        cfg.addEntry("IN_FILE_ENDING", ".xml");
+        cfg.addEntry("OUT_FILE_ENDING", ".json");
+
+        final Executrix ex = new Executrix(cfg);
+        assertEquals(".xml", ex.getInFileEnding());
+        assertEquals(".json", ex.getOutFileEnding());
+    }
+
+    // -----------------------------------------------------------------------
+    // cleanTempDir – covers INVALID_TEMP_DIR_CHARS and cleanTempDir()
+    // -----------------------------------------------------------------------
+
+    @Test
+    void testCleanTempDirAllowedCharsPassThrough() {
+        // Normal absolute paths must survive unchanged
+        assertEquals("/tmp", Executrix.cleanTempDir("/tmp"));
+        assertEquals("/var/tmp", Executrix.cleanTempDir("/var/tmp"));
+        assertEquals("/opt/emissary/work-1_a", Executrix.cleanTempDir("/opt/emissary/work-1_a"));
+        assertEquals("./relative/dir", Executrix.cleanTempDir("./relative/dir"));
+        assertEquals("", Executrix.cleanTempDir(""));
+    }
+
+    @Test
+    void testCleanTempDirShellMetacharacters() {
+        // Every shell-special character must be individually replaced with '_'
+        assertEquals("_", Executrix.cleanTempDir("`"));
+        assertEquals("_", Executrix.cleanTempDir("$"));
+        assertEquals("_", Executrix.cleanTempDir(";"));
+        assertEquals("_", Executrix.cleanTempDir("&"));
+        assertEquals("_", Executrix.cleanTempDir("|"));
+        assertEquals("_", Executrix.cleanTempDir(">"));
+        assertEquals("_", Executrix.cleanTempDir("<"));
+        assertEquals("_", Executrix.cleanTempDir("!"));
+        assertEquals("_", Executrix.cleanTempDir(" "));
+        assertEquals("_", Executrix.cleanTempDir("("));
+        assertEquals("_", Executrix.cleanTempDir(")"));
+        assertEquals("_", Executrix.cleanTempDir("'"));
+        assertEquals("_", Executrix.cleanTempDir("\""));
+        assertEquals("_", Executrix.cleanTempDir("\\"));
+        assertEquals("_", Executrix.cleanTempDir("\n"));
+        assertEquals("_", Executrix.cleanTempDir("\t"));
+    }
+
+    @Test
+    void testCleanTempDirInjectionPayload() {
+        // Concrete shell-injection payload — the cd-target escape used in the GHSA-6vwh-7rp4-464p PoC.
+        // Slash is allowed because it is a legitimate path separator, so absolute paths inside the
+        // payload survive; the shell metacharacters (`;`, space) are the bits that get neutralized.
+        assertEquals("/tmp/safe__touch_/tmp/pwned__/tmp/safe",
+                Executrix.cleanTempDir("/tmp/safe; touch /tmp/pwned; /tmp/safe"));
+    }
+
+    // -----------------------------------------------------------------------
+    // setTmpDir – sanitization enforced by setter
+    // -----------------------------------------------------------------------
+
+    @Test
+    void testSetTmpDirNormalValueUnchanged() {
+        e.setTmpDir("/tmp");
+        assertEquals("/tmp", e.getTmpDir());
+    }
+
+    @Test
+    void testSetTmpDirSanitizesInjectionPayload() {
+        e.setTmpDir("/tmp/safe; touch /tmp/pwned; /tmp/safe");
+        assertEquals("/tmp/safe__touch_/tmp/pwned__/tmp/safe", e.getTmpDir());
+    }
+
+    @Test
+    void testConfigureTempDirSanitizedFromConfig() {
+        // Injection payload in config must be neutralized at construction time
+        final Configurator cfg = new ServiceConfigGuide();
+        cfg.addEntry("TEMP_DIR", "/tmp/safe; touch /tmp/pwned; /tmp/safe");
+
+        final Executrix ex = new Executrix(cfg);
+        assertEquals("/tmp/safe__touch_/tmp/pwned__/tmp/safe", ex.getTmpDir());
+    }
+
+    @Test
+    void testConfigureNormalTempDirUnchanged() {
+        // Normal absolute paths must pass through configure() without modification
+        final Configurator cfg = new ServiceConfigGuide();
+        cfg.addEntry("TEMP_DIR", "/var/tmp");
+
+        final Executrix ex = new Executrix(cfg);
+        assertEquals("/var/tmp", ex.getTmpDir());
     }
 
     private static void readAndNuke(final String name) throws IOException {

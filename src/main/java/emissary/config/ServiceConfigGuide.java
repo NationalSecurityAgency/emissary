@@ -9,18 +9,20 @@ import org.slf4j.LoggerFactory;
 
 import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileWriter;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
+import java.io.Serial;
 import java.io.Serializable;
 import java.io.StreamTokenizer;
+import java.io.Writer;
+import java.math.BigDecimal;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
-import java.nio.file.Paths;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.HashMap;
@@ -33,6 +35,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
+import java.util.function.Function;
+
+import static java.nio.charset.StandardCharsets.UTF_8;
 
 /**
  * This class implements the Configurator interface for services within the Emissary framework.
@@ -40,6 +45,7 @@ import java.util.Set;
 
 public class ServiceConfigGuide implements Configurator, Serializable {
 
+    @Serial
     static final long serialVersionUID = 3906838615422657150L;
     public static final char SLASH = '/';
     public static final char COLON = ':';
@@ -201,7 +207,7 @@ public class ServiceConfigGuide implements Configurator, Serializable {
 
 
     protected void readConfigData(final InputStream is, final String filename) throws IOException, ConfigSyntaxException {
-        final Reader r = new BufferedReader(new InputStreamReader(is));
+        final Reader r = new BufferedReader(new InputStreamReader(is, UTF_8));
         final StreamTokenizer in = new StreamTokenizer(r);
         int nextToken = StreamTokenizer.TT_WORD;
         String parmName;
@@ -233,7 +239,7 @@ public class ServiceConfigGuide implements Configurator, Serializable {
 
             nextToken = in.nextToken();
             if (nextToken == StreamTokenizer.TT_NUMBER) {
-                sval = Long.toString((long) in.nval);
+                sval = BigDecimal.valueOf(in.nval).stripTrailingZeros().toPlainString();
             } else {
                 sval = in.sval;
             }
@@ -306,7 +312,7 @@ public class ServiceConfigGuide implements Configurator, Serializable {
             fileFlavorList.add(sval);
             final String[] fileFlavors = ConfigUtil.addFlavors(sval);
             if (ArrayUtils.isNotEmpty(fileFlavors)) {
-                fileFlavorList.addAll(Arrays.asList(fileFlavors));
+                fileFlavorList.addAll(List.of(fileFlavors));
             }
             logger.debug("ServiceConfigGuide::handleNewEntry -- FileFlavorList = {}", fileFlavorList);
 
@@ -322,7 +328,7 @@ public class ServiceConfigGuide implements Configurator, Serializable {
                 } catch (IOException e) {
                     // Throw exception if it is an IMPORT_FILE and the base file is not found
                     if ("IMPORT_FILE".equals(parmName) && i == 0) {
-                        String importFileName = Paths.get(svalArg).getFileName().toString();
+                        String importFileName = Path.of(svalArg).getFileName().toString();
                         throw new IOException("In " + filename + ", cannot find IMPORT_FILE: " + sval
                                 + " on the specified path. Make sure IMPORT_FILE (" + importFileName + ") exists, and the file path is correct.",
                                 e);
@@ -496,7 +502,7 @@ public class ServiceConfigGuide implements Configurator, Serializable {
         final String fixedSval = sval.replace('\\', '/');
         logger.debug("Trying to create file {}", fixedSval);
         final File d = new File(fixedSval);
-        FileWriter newFile = null;
+        Writer newFile = null;
         if (!d.exists()) {
             try {
                 // Ensure the directory exists to hold the file
@@ -506,7 +512,7 @@ public class ServiceConfigGuide implements Configurator, Serializable {
                     return false;
                 }
                 // Create the file in the directory
-                newFile = new FileWriter(d);
+                newFile = Files.newBufferedWriter(d.toPath(), UTF_8);
             } catch (IOException e) {
                 logger.debug("Failed to create file {}", fixedSval, e);
                 return false;
@@ -799,7 +805,7 @@ public class ServiceConfigGuide implements Configurator, Serializable {
             String key = el.getKey();
             key = key.substring(theParameter.length());
             if (!preserveCase) {
-                key = key.toUpperCase(Locale.getDefault());
+                key = key.toUpperCase(Locale.ROOT);
             }
             theHash.put(key, el.getValue());
         }
@@ -907,7 +913,7 @@ public class ServiceConfigGuide implements Configurator, Serializable {
 
         for (final ConfigEntry el : parameters) {
             String keyBase = el.getKey().substring(param.length());
-            final String key = preserveCase ? keyBase : keyBase.toUpperCase(Locale.getDefault());
+            final String key = preserveCase ? keyBase : keyBase.toUpperCase(Locale.ROOT);
 
             if (theHash.containsKey(key)) {
                 theHash.get(key).add(el.getValue());
@@ -994,47 +1000,20 @@ public class ServiceConfigGuide implements Configurator, Serializable {
     public long findSizeEntry(final String theParameter, final long dflt) {
         final List<String> matchingEntries = findEntries(theParameter);
         if (!matchingEntries.isEmpty()) {
-            long val = dflt;
-            final String s = matchingEntries.get(0);
+            final String s = matchingEntries.getFirst();
             final char c = Character.toUpperCase(s.charAt(s.length() - 1));
             final String ss = s.substring(0, s.length() - 1);
-            boolean broken = false;
-            switch (c) {
-                case 'T':
-                    val = Long.parseLong(ss) * 1024 * 1024 * 1024 * 1024;
-                    break;
-                case 'G':
-                    val = Long.parseLong(ss) * 1024 * 1024 * 1024;
-                    break;
-                case 'M':
-                    val = Long.parseLong(ss) * 1024 * 1024;
-                    break;
-                case 'K':
-                    val = Long.parseLong(ss) * 1024;
-                    break;
-                case 'B':
-                    val = Long.parseLong(ss);
-                    break;
-                case '0':
-                case '1':
-                case '2':
-                case '3':
-                case '4':
-                case '5':
-                case '6':
-                case '7':
-                case '8':
-                case '9':
-                    val = Long.parseLong(s);
-                    break;
-                default:
-                    broken = true;
-            }
+            final long val = switch (c) {
+                case 'T' -> Long.parseLong(ss) * 1024 * 1024 * 1024 * 1024;
+                case 'G' -> Long.parseLong(ss) * 1024 * 1024 * 1024;
+                case 'M' -> Long.parseLong(ss) * 1024 * 1024;
+                case 'K' -> Long.parseLong(ss) * 1024;
+                case 'B' -> Long.parseLong(ss);
+                case '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' -> Long.parseLong(s);
+                default -> dflt;
+            };
 
-            if (!broken) {
-                return val;
-            }
-            return dflt;
+            return val;
         }
         return dflt;
     }
@@ -1072,7 +1051,7 @@ public class ServiceConfigGuide implements Configurator, Serializable {
 
         if (!matchingEntries.isEmpty()) {
             try {
-                return Integer.parseInt(matchingEntries.get(0));
+                return Integer.parseInt(matchingEntries.getFirst());
             } catch (NumberFormatException e) {
                 logger.warn("{} is non-numeric returning default value: {}", theParameter, dflt);
             }
@@ -1093,7 +1072,7 @@ public class ServiceConfigGuide implements Configurator, Serializable {
 
         if (!matchingEntries.isEmpty()) {
             try {
-                return Long.parseLong(matchingEntries.get(0));
+                return Long.parseLong(matchingEntries.getFirst());
             } catch (NumberFormatException e) {
                 logger.warn("{} is non-numeric returning default value: {}", theParameter, dflt);
             }
@@ -1114,7 +1093,7 @@ public class ServiceConfigGuide implements Configurator, Serializable {
 
         if (!matchingEntries.isEmpty()) {
             try {
-                return Double.parseDouble(matchingEntries.get(0));
+                return Double.parseDouble(matchingEntries.getFirst());
             } catch (NumberFormatException e) {
                 logger.warn("{} is non-numeric returning default value: {}", theParameter, dflt);
             }
@@ -1134,8 +1113,8 @@ public class ServiceConfigGuide implements Configurator, Serializable {
         final List<String> matchingEntries = findEntries(theParameter);
 
         if (!matchingEntries.isEmpty()) {
-            String el = matchingEntries.get(0);
-            el = el.toUpperCase(Locale.getDefault());
+            String el = matchingEntries.getFirst();
+            el = el.toUpperCase(Locale.ROOT);
             if (el.startsWith("F")) {
                 return false;
             } else if (el.startsWith("T")) {
@@ -1155,6 +1134,25 @@ public class ServiceConfigGuide implements Configurator, Serializable {
     @Override
     public boolean findBooleanEntry(final String theParameter, final String dflt) {
         return findBooleanEntry(theParameter, Boolean.parseBoolean(dflt));
+    }
+
+    /**
+     * Return the first entry matching the key parameter or the default if no match is found
+     *
+     * @param theParameter the key to match
+     * @param parser method to turn the matched value from a String into the correct type
+     * @param dflt the value to use when no matches are found
+     * @return the first matching value or the default when none found
+     * @param <T> the expected return type
+     */
+    @Override
+    public <T> T findObjectEntry(String theParameter, Function<String, T> parser, T dflt) {
+        final List<String> matchingEntries = findEntries(theParameter);
+        if (!matchingEntries.isEmpty()) {
+            String el = matchingEntries.getFirst();
+            return parser.apply(el);
+        }
+        return dflt;
     }
 
     /**
@@ -1193,8 +1191,8 @@ public class ServiceConfigGuide implements Configurator, Serializable {
     @Override
     public void merge(final Configurator other) throws IOException {
         // First handle the remove entries from "other"
-        if (other instanceof ServiceConfigGuide) {
-            for (final ConfigEntry entry : ((ServiceConfigGuide) other).getRemoveEntries()) {
+        if (other instanceof ServiceConfigGuide guide) {
+            for (final ConfigEntry entry : guide.getRemoveEntries()) {
                 // Process remove entries with the != operator
                 final String parmName = handleReplacements(entry.getKey(), "<merge>", 0);
                 final String sval = handleReplacements(entry.getValue(), "<merge>", 0);

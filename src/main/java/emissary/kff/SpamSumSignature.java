@@ -12,16 +12,18 @@ import java.util.Objects;
  */
 
 public class SpamSumSignature {
-    /*****************************************************
-     * FIELDS
-     *****************************************************/
+    // *****************************************************
+    // FIELDS
+    // *****************************************************
+
     private/* uint */long blockSize;
     private final byte[] hash1;
     private final byte[] hash2;
 
-    /*****************************************************
-     * UTILS
-     *****************************************************/
+    // *****************************************************
+    // UTILS
+    // *****************************************************
+
     /**
      * <p>
      * Change a string into an array of bytes
@@ -46,9 +48,9 @@ public class SpamSumSignature {
         return r;
     }
 
-    /*****************************************************
-     * CONSTRUCTOR
-     *****************************************************/
+    // *****************************************************
+    // CONSTRUCTOR
+    // *****************************************************/
 
     /**
      * <p>
@@ -83,17 +85,17 @@ public class SpamSumSignature {
         this.hash2 = hash2;
     }
 
-    /*****************************************************
-     * METHODS
-     *****************************************************/
+    // *****************************************************
+    // METHODS
+    // *****************************************************
 
     @Override
     public boolean equals(Object obj) {
-        if (!(obj instanceof SpamSumSignature)) {
+        if (!(obj instanceof SpamSumSignature spamSumSignature)) {
             return false;
         }
 
-        return this.isEqual((SpamSumSignature) obj);
+        return this.isEqual(spamSumSignature);
     }
 
     @Override
@@ -136,9 +138,9 @@ public class SpamSumSignature {
         return blockSize + ":" + hashText1 + ":" + hashText2;
     }
 
-    /*****************************************************
-     * PROPERTIES
-     *****************************************************/
+    // *****************************************************
+    // PROPERTIES
+    // *****************************************************
 
     /**
      * <p>

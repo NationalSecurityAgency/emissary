@@ -23,7 +23,6 @@ import java.nio.channels.SeekableByteChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
@@ -35,6 +34,7 @@ import java.util.Objects;
 import java.util.Set;
 
 import static emissary.output.roller.JournaledCoalescer.ROLLING_EXT;
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -79,7 +79,7 @@ class JournaledCoalescerTest extends UnitTest {
     @Test
     void testNonExistentDirectory() {
         // test
-        assertThrows(FileNotFoundException.class, () -> new JournaledCoalescer(Paths.get("/asdasd/asdasd/asdasd"), fileNameGenerator));
+        assertThrows(FileNotFoundException.class, () -> new JournaledCoalescer(Path.of("/asdasd/asdasd/asdasd"), fileNameGenerator));
     }
 
     @SuppressWarnings("resource")
@@ -138,7 +138,7 @@ class JournaledCoalescerTest extends UnitTest {
         assertTrue(Files.exists(bud1destination));
         List<String> fileResults = Files.readAllLines(bud1destination, StandardCharsets.UTF_8);
         assertEquals(4, fileResults.size());
-        assertTrue(fileResults.containsAll(Arrays.asList(BUD1_LINES.get(0), BUD1_LINES.get(1), BUD2_LINES.get(0), BUD2_LINES.get(1))));
+        assertTrue(fileResults.containsAll(Arrays.asList(BUD1_LINES.getFirst(), BUD1_LINES.get(1), BUD2_LINES.getFirst(), BUD2_LINES.get(1))));
     }
 
     @Test
@@ -214,7 +214,7 @@ class JournaledCoalescerTest extends UnitTest {
             one.commit();
         }
 
-        Path oldRolling = Paths.get(targetBudPath.toString(), finalBudOutput.getFileName().toString() + ROLLING_EXT);
+        Path oldRolling = Path.of(targetBudPath.toString(), finalBudOutput.getFileName().toString() + ROLLING_EXT);
         Files.createFile(oldRolling);
 
         // test
@@ -332,7 +332,7 @@ class JournaledCoalescerTest extends UnitTest {
             ArrayList<String> strings = new ArrayList<>(BUD1_LINES);
             strings.addAll(BUD2_LINES);
             for (String line : strings) {
-                c.write(ByteBuffer.wrap(line.getBytes()));
+                c.write(ByteBuffer.wrap(line.getBytes(UTF_8)));
                 jw.write(new JournalEntry(key, c.position()));
             }
             // phony write
@@ -342,7 +342,7 @@ class JournaledCoalescerTest extends UnitTest {
         long partSize = Files.size(target);
         // open journal
         Journal j;
-        try (JournalReader jr = new JournalReader(Paths.get(key + Journal.EXT))) {
+        try (JournalReader jr = new JournalReader(Path.of(key + Journal.EXT))) {
             j = jr.getJournal();
         }
         Path rolled = Files.createTempFile(targetBudPath, "rolled_badfile", "");

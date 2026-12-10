@@ -20,21 +20,22 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Properties;
 
 import static emissary.config.ConfigUtil.CONFIG_DIR_PROPERTY;
+import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
 
 class ConfigUtilTest extends UnitTest {
 
@@ -53,9 +54,10 @@ class ConfigUtilTest extends UnitTest {
     @Override
     @BeforeEach
     public void setUp() throws Exception {
+        setupSystemProperties();
         configDir = System.getProperty(ConfigUtil.CONFIG_DIR_PROPERTY, ".");
         testFilesAndDirectories = new ArrayList<>();
-        configPath = Paths.get(configDir);
+        configPath = Path.of(configDir);
 
         appender = new ListAppender<>();
         appender.start();
@@ -77,7 +79,7 @@ class ConfigUtilTest extends UnitTest {
         }
         configPath = null;
         System.clearProperty(ConfigUtil.CONFIG_FLAVOR_PROPERTY);
-        ConfigUtil.initialize();
+        setupSystemProperties();
     }
 
 
@@ -163,14 +165,14 @@ class ConfigUtilTest extends UnitTest {
         System.setProperty(ConfigUtil.CONFIG_FLAVOR_PROPERTY, "TESTFLAVOR");
         ConfigUtil.initialize();
 
-        final Path baseFile = Paths.get(configDir, "emissary.blubber.Whale.cfg");
+        final Path baseFile = Path.of(configDir, "emissary.blubber.Whale.cfg");
         try (OutputStream ros = Files.newOutputStream(baseFile)) {
-            ros.write("FOO = \"BAR\"\n".getBytes());
+            ros.write("FOO = \"BAR\"\n".getBytes(UTF_8));
         }
 
-        final Path flavFile = Paths.get(configDir, "emissary.blubber.Whale-TESTFLAVOR.cfg");
+        final Path flavFile = Path.of(configDir, "emissary.blubber.Whale-TESTFLAVOR.cfg");
         try (OutputStream ros = Files.newOutputStream(flavFile)) {
-            ros.write("FOO = \"BAR2\"\n".getBytes());
+            ros.write("FOO = \"BAR2\"\n".getBytes(UTF_8));
         }
 
         final Configurator c = ConfigUtil.getConfigInfo("emissary.blubber.Whale.cfg");
@@ -194,14 +196,14 @@ class ConfigUtilTest extends UnitTest {
         System.setProperty(ConfigUtil.CONFIG_FLAVOR_PROPERTY, "TESTFLAVOR");
         ConfigUtil.initialize();
 
-        final Path baseFile = Paths.get(configDir, "emissary.blubber.Shark.cfg");
+        final Path baseFile = Path.of(configDir, "emissary.blubber.Shark.cfg");
         try (OutputStream ros = Files.newOutputStream(baseFile)) {
-            ros.write("FOO = \"BAR\"\n".getBytes());
+            ros.write("FOO = \"BAR\"\n".getBytes(UTF_8));
         }
 
-        final Path flavFile = Paths.get(configDir, "emissary.blubber.Shark-TESTFLAVOR.cfg");
+        final Path flavFile = Path.of(configDir, "emissary.blubber.Shark-TESTFLAVOR.cfg");
         try (OutputStream ros = Files.newOutputStream(flavFile)) {
-            ros.write("QUUZ = \"@{FOO}\"\n".getBytes());
+            ros.write("QUUZ = \"@{FOO}\"\n".getBytes(UTF_8));
         }
 
         final Configurator c = ConfigUtil.getConfigInfo("emissary.blubber.Shark.cfg");
@@ -222,7 +224,7 @@ class ConfigUtilTest extends UnitTest {
 
     @Test
     void testPropertyInfo() {
-        try {
+        assertDoesNotThrow(() -> {
             // A bogus prop object
             Properties p = ConfigUtil.getPropertyInfo("foo.properties");
             assertNotNull(p, "Empty properties returned");
@@ -231,10 +233,8 @@ class ConfigUtilTest extends UnitTest {
             // A real prop object
             p = ConfigUtil.getPropertyInfo("emissary.config.fake.properties");
             assertNotNull(p, "Properties returned");
-            assertTrue(p.size() > 0, "Non-empty properties returned");
-        } catch (IOException iox) {
-            fail("Should not throw on property info get", iox);
-        }
+            assertFalse(p.isEmpty(), "Non-empty properties returned");
+        }, "Should not throw on property info get");
     }
 
     @Test
@@ -276,7 +276,7 @@ class ConfigUtilTest extends UnitTest {
         final Path configDir1 = createTmpSubDir("config1A");
         final String cfgName1 = "emissary.grapes.Monkey.cfg";
         createFileAndPopulate(configDir1, cfgName1, "BOO = \"HOO\"\n");
-        final Path cfgName2 = Paths.get(configPath.toString(), "configgone", "emissary.grapes.Panda.cfg");
+        final Path cfgName2 = Path.of(configPath.toString(), "configgone", "emissary.grapes.Panda.cfg");
         final String origConfigDirProp = System.getProperty(CONFIG_DIR_PROPERTY);
         System.setProperty(CONFIG_DIR_PROPERTY, configDir1 + "," + cfgName2.getParent());
 
@@ -561,32 +561,32 @@ class ConfigUtilTest extends UnitTest {
     @Test
     void testGetFlavorFromFile() {
         final String flavor =
-                ConfigUtil.getFlavorsFromCfgFile(Paths.get(configPath.toString() + "emissary.admin.ClassNameInventory-flavor1.cfg").toFile());
+                ConfigUtil.getFlavorsFromCfgFile(Path.of(configPath.toString() + "emissary.admin.ClassNameInventory-flavor1.cfg").toFile());
         assertEquals("flavor1", flavor, "Flavors didn't match");
     }
 
     @Test
     void testGetMultipleFlavorFromFile() {
-        final String flavor = ConfigUtil.getFlavorsFromCfgFile(Paths.get(configPath.toString(), "emissary.junk.TrunkPlace-f1,f2,f3.cfg").toFile());
+        final String flavor = ConfigUtil.getFlavorsFromCfgFile(Path.of(configPath.toString(), "emissary.junk.TrunkPlace-f1,f2,f3.cfg").toFile());
         assertEquals("f1,f2,f3", flavor, "Flavors didn't match");
     }
 
     @Test
     void testGetFlavorsNotACfgFile() {
-        final String flavor = ConfigUtil.getFlavorsFromCfgFile(Paths.get(configPath.toString(), "emissary.util.JunkPlace-f1.config").toFile());
+        final String flavor = ConfigUtil.getFlavorsFromCfgFile(Path.of(configPath.toString(), "emissary.util.JunkPlace-f1.config").toFile());
         assertEquals("", flavor, "Should have been empty, not a cfg file");
     }
 
     @Test
     void testGetNoFlavor() {
-        final String flavor = ConfigUtil.getFlavorsFromCfgFile(Paths.get(configPath.toString(), "emissary.util.PepperPlace.config").toFile());
+        final String flavor = ConfigUtil.getFlavorsFromCfgFile(Path.of(configPath.toString(), "emissary.util.PepperPlace.config").toFile());
         assertEquals("", flavor, "Should have been empty, no flavor");
     }
 
     @Test
     void testGetFlavorMultipleHyphens() {
         final String flavor =
-                ConfigUtil.getFlavorsFromCfgFile(Paths.get(configPath.toString(), "emissary.util.DrPibbPlace-flavor1-flavor2-flavor3.cfg").toFile());
+                ConfigUtil.getFlavorsFromCfgFile(Path.of(configPath.toString(), "emissary.util.DrPibbPlace-flavor1-flavor2-flavor3.cfg").toFile());
         assertEquals("flavor3", flavor, "Should have been the last flavor");
 
     }
@@ -624,17 +624,17 @@ class ConfigUtilTest extends UnitTest {
     void testMissingImportFileInConfig(@TempDir final Path dir) throws IOException {
         final String priname = dir + "/primary.cfg";
         final String impname = dir + "/import.cfg";
-        final byte[] primary = ("IMPORT_FILE = \"" + impname + "\"").getBytes();
+        final byte[] primary = ("IMPORT_FILE = \"" + impname + "\"").getBytes(UTF_8);
 
         // Initialize String[] for files for getConfigInfo(final String[] preferences)
         final String[] files = new String[] {priname};
 
         String result = "";
-        String importFileName = Paths.get(impname).getFileName().toString();
+        String importFileName = Path.of(impname).getFileName().toString();
 
         try {
             Executrix.writeDataToFile(primary, priname);
-            ConfigUtil.getConfigInfo(files);
+            ConfigUtil.getConfigInfo(Arrays.asList(files));
         } catch (IOException iox) {
             // will catch as IMPORT_FILE is not created/found, String result will be thrown IO Exception Message
             result = iox.getMessage();
@@ -649,22 +649,21 @@ class ConfigUtilTest extends UnitTest {
     }
 
     private Path createTmpSubDir(final String name) throws IOException {
-        final Path dir = Paths.get(configPath.toString(), name);
+        final Path dir = Path.of(configPath.toString(), name);
         Files.createDirectory(dir);
         testFilesAndDirectories.add(dir);
         return dir;
     }
 
-    private Path createFileAndPopulate(final Path dir, final String name, final String contents) {
-        final Path file = Paths.get(dir.toString(), name);
+    private void createFileAndPopulate(final Path dir, final String name, final String contents) {
+        final Path file = Path.of(dir.toString(), name);
         testFilesAndDirectories.add(file);
         try (OutputStream ros = Files.newOutputStream(file)) {
-            ros.write(contents.getBytes());
+            ros.write(contents.getBytes(UTF_8));
         } catch (IOException ex) {
             logger.error("Problem making {}", file, ex);
             throw new EmissaryRuntimeException(ex);
         }
-        return file;
     }
 
     @Test

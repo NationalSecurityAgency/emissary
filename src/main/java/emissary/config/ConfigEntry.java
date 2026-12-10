@@ -7,6 +7,7 @@ package emissary.config;
 import org.apache.commons.lang3.builder.EqualsBuilder;
 import org.apache.commons.lang3.builder.HashCodeBuilder;
 
+import java.io.Serial;
 import java.io.Serializable;
 
 /**
@@ -15,6 +16,7 @@ import java.io.Serializable;
 public class ConfigEntry implements Serializable {
 
     // Serializable
+    @Serial
     static final long serialVersionUID = 876727639402334458L;
 
     private String key;
@@ -64,11 +66,9 @@ public class ConfigEntry implements Serializable {
             return true;
         }
 
-        if (!(o instanceof ConfigEntry)) {
+        if (!(o instanceof ConfigEntry entry)) {
             return false;
         }
-
-        ConfigEntry entry = (ConfigEntry) o;
 
         return new EqualsBuilder().append(key, entry.key).append(value, entry.value).isEquals();
     }

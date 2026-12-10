@@ -1,5 +1,6 @@
 package emissary.core.sentinel.protocols.actions;
 
+import emissary.core.sentinel.protocols.trackers.AgentTracker;
 import emissary.core.sentinel.protocols.trackers.Tracker;
 
 import org.slf4j.Logger;
@@ -8,7 +9,6 @@ import org.slf4j.LoggerFactory;
 import java.lang.invoke.MethodHandles;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 public abstract class Action {
 
@@ -22,7 +22,7 @@ public abstract class Action {
     public abstract void trigger(Map<String, Tracker> trackers);
 
     public List<Tracker> format(Map<String, Tracker> trackers) {
-        return trackers.values().stream().sorted().collect(Collectors.toList());
+        return trackers.values().stream().sorted().toList();
     }
 
     @Override
@@ -30,4 +30,11 @@ public abstract class Action {
         return "\"" + getClass().getSimpleName() + "\"";
     }
 
+    protected List<AgentTracker> toAgentTrackers(final Map<String, Tracker> trackers) {
+        return trackers.values().stream()
+                .filter(AgentTracker.class::isInstance)
+                .map(t -> (AgentTracker) t)
+                .sorted()
+                .toList();
+    }
 }

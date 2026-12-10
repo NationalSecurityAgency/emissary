@@ -10,8 +10,11 @@ on: # yamllint disable-line rule:truthy
         default: ""
 
 env:
-  JAVA_VERSION: "11"
+  JAVA_VERSION: "21"
   JAVA_DISTRIBUTION: "corretto"
+
+permissions:
+  contents: read
 
 jobs:
   verify:
@@ -32,10 +35,12 @@ jobs:
       branch: ${{ steps.set_output.outputs.patch_branch }}
     steps:
       - name: Checkout repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up JDK ${{ env.JAVA_VERSION }}
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           java-version: ${{ env.JAVA_VERSION }}
           distribution: ${{ env.JAVA_DISTRIBUTION }}
@@ -43,8 +48,8 @@ jobs:
 
       - name: Configure Git user
         run: |
-          git config user.name "${{ github.actor }}"
-          git config user.email "${{ github.actor }}@users.noreply.github.com"
+          git config user.name "${GITHUB_ACTOR}"
+          git config user.email "${GITHUB_ACTOR}@users.noreply.github.com"
 
       - name: Get the version
         run: |
@@ -52,7 +57,7 @@ jobs:
           echo "PATCH_BRANCH=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout | grep -v '\[.*' | awk -F. '{print "patch/"$1"."$2".x"}')" >> "$GITHUB_ENV"
 
       - id: set_output
-        run: echo "patch_branch=${{ env.PATCH_BRANCH }}" >> "$GITHUB_OUTPUT"
+        run: echo "patch_branch=${PATCH_BRANCH}" >> "$GITHUB_OUTPUT"
 
       - name: Fail for milestone versions
         if: ${{ contains(env.PROJECT_VERSION, '-M') }}
@@ -61,19 +66,24 @@ jobs:
           exit 1
 
       - name: Branch that patch
-        run: git switch -c ${{ env.PATCH_BRANCH }}
+        run: git switch -c "${PATCH_BRANCH}"
 
       - name: Set the patch version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          gh auth setup-git
           mvn -B -V -e -ntp versions:set -DnextSnapshot=true
           mvn -B -V -e -ntp versions:commit
           git add .
-          git commit -m "[github-actions](${{ github.actor }}) prepare for next patch iteration"
-          git push -u origin ${{ env.PATCH_BRANCH }}
+          git commit -m "[github-actions](${GITHUB_ACTOR}) prepare for next patch iteration"
+          git push -u origin "${PATCH_BRANCH}"
 
   cherry_pick:
     if: ${{ github.event.inputs.cherrypick_commits != '' }}
     needs: patch
+    permissions:
+      contents: write
     uses: ./.github/workflows/cherrypick.yml
     with:
       branch: ${{ needs.patch.outputs.branch }}

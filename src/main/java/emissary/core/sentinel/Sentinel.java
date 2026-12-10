@@ -13,9 +13,9 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.lang.invoke.MethodHandles;
+import java.time.Duration;
 import java.util.LinkedHashSet;
 import java.util.Set;
-import java.util.concurrent.TimeUnit;
 
 /**
  * Track mobile agents and take action on suspicious behavior
@@ -27,7 +27,7 @@ public class Sentinel implements Runnable {
     public static final String DEFAULT_NAMESPACE_NAME = "Sentinel";
 
     // protocols contain an action to perform when the set of rule conditions are met
-    protected final Set<Protocol> protocols = new LinkedHashSet<>();
+    protected final Set<Protocol<?>> protocols = new LinkedHashSet<>();
 
     // the default configuration Sentinel.cfg
     protected Configurator config;
@@ -101,10 +101,11 @@ public class Sentinel implements Runnable {
         while (!this.timeToQuit) {
             // Delay this loop
             try {
-                Thread.sleep(TimeUnit.MINUTES.toMillis(pollingInterval));
+                Thread.sleep(Duration.ofMinutes(pollingInterval));
                 logger.debug("Sentinel is still watching");
                 protocols.forEach(this::run);
-            } catch (InterruptedException ignore) {
+            } catch (InterruptedException e) {
+                logger.debug("Sentinel polling was interrupted", e);
                 Thread.currentThread().interrupt();
             }
         }
@@ -112,11 +113,11 @@ public class Sentinel implements Runnable {
         logger.info("Sentinel stopped");
     }
 
-    protected void run(final Protocol protocol) {
+    protected void run(final Protocol<?> protocol) {
         try {
             protocol.run();
-        } catch (IOException e) {
-            logger.error("There was an error running protocol", e);
+        } catch (IOException | RuntimeException e) {
+            logger.error("There was an error running protocol {}", protocol, e);
         }
     }
 
@@ -133,7 +134,7 @@ public class Sentinel implements Runnable {
             this.config = ConfigUtil.getConfigInfo(Sentinel.class);
             init();
         } catch (IOException e) {
-            logger.warn("Cannot read Sentinel.cfg, taking default values");
+            logger.warn("Cannot read Sentinel.cfg, taking default values", e);
         }
     }
 
@@ -148,7 +149,7 @@ public class Sentinel implements Runnable {
             logger.trace("Sentinel protocols initializing...");
             for (String protocolConfig : this.config.findEntries("PROTOCOL")) {
                 try {
-                    Protocol protocol = ProtocolFactory.get(protocolConfig);
+                    Protocol<?> protocol = ProtocolFactory.get(protocolConfig);
                     if (protocol.isEnabled()) {
                         logger.debug("Sentinel protocol initialized {}", protocol);
                         this.protocols.add(protocol);
@@ -156,7 +157,7 @@ public class Sentinel implements Runnable {
                         logger.debug("Sentinel protocol disabled {}", protocol);
                     }
                 } catch (RuntimeException e) {
-                    logger.warn("Unable to configure Sentinel Protocol[{}]: {}", protocolConfig, e.getMessage());
+                    logger.warn("Unable to configure Sentinel Protocol[{}]", protocolConfig, e);
                 }
             }
             if (this.protocols.isEmpty()) {

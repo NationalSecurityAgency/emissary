@@ -3,7 +3,8 @@ package emissary.transform.decode;
 import emissary.util.shell.Executrix;
 
 import java.io.ByteArrayOutputStream;
-import java.io.IOException;
+
+import static java.nio.charset.StandardCharsets.UTF_8;
 
 @Deprecated
 public class JsonEscape {
@@ -18,18 +19,9 @@ public class JsonEscape {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         for (int i = 0; i < data.length; i++) {
             if (data[i] == '\\' && (i + 5) < data.length && (data[i + 1] == 'u' || data[i + 1] == 'U')) {
-                // process unicode escape
-                try {
-                    String s = new String(data, i + 2, 4);
-                    char[] c = HtmlEscape.unescapeHtmlChar(s, true);
-                    if (c != null && c.length > 0) {
-                        out.write(new String(c).getBytes());
-                        // logger.debug("Unicode '{}' ==> '{}'", s, new String(c));
-                        i += 5;
-                    } else {
-                        out.write(data[i]);
-                    }
-                } catch (IOException iox) {
+                if (UnicodeEscapeUtil.unescapeUnicodeEscape(data, i, out)) {
+                    i += 5;
+                } else {
                     out.write(data[i]);
                 }
             } else if (data[i] == '\\' && (i + 1) < data.length && isOctalDigit(data[i + 1])) {
@@ -41,11 +33,11 @@ public class JsonEscape {
                 if ((i + 3) < data.length && isOctalDigit(data[i + 3])) {
                     end++;
                 }
-                String s = new String(data, i + 1, end - i);
+                String s = new String(data, i + 1, end - i, UTF_8);
                 try {
                     int num = Integer.parseInt(s, 8);
                     char[] ch = Character.toChars(num);
-                    out.write(new String(ch).getBytes());
+                    out.write(new String(ch).getBytes(UTF_8));
                     // logger.debug("Octal '{}' ==> '{}'", s, new String(ch));
                     i += s.length();
                 } catch (Exception ex) {

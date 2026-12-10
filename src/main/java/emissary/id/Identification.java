@@ -2,6 +2,7 @@ package emissary.id;
 
 import jakarta.annotation.Nullable;
 
+import java.io.Serial;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -16,6 +17,7 @@ import java.util.TreeMap;
  */
 public class Identification implements Serializable {
     // Serializable
+    @Serial
     static final long serialVersionUID = 9212068103720124108L;
 
     protected List<String> types = new ArrayList<>();
@@ -95,7 +97,7 @@ public class Identification implements Serializable {
         if (this.types.isEmpty()) {
             return null;
         } else {
-            return this.types.get(0);
+            return this.types.getFirst();
         }
     }
 
@@ -103,14 +105,7 @@ public class Identification implements Serializable {
      * Get a comma separated string list of all the types
      */
     public String getTypeString() {
-        final StringBuilder b = new StringBuilder();
-        for (final String t : this.types) {
-            if (b.length() > 0) {
-                b.append(',');
-            }
-            b.append(t);
-        }
-        return b.toString();
+        return String.join(",", this.types);
     }
 
     /**
@@ -159,7 +154,7 @@ public class Identification implements Serializable {
         if (this.types.isEmpty()) {
             return null;
         } else {
-            return this.types.remove(0);
+            return this.types.removeFirst();
         }
     }
 
@@ -167,7 +162,7 @@ public class Identification implements Serializable {
      * Add the type to the front of the list and return it
      */
     public void pushType(String s) {
-        this.types.add(0, s);
+        this.types.addFirst(s);
     }
 
     /**

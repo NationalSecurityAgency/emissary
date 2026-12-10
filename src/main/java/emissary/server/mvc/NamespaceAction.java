@@ -2,6 +2,7 @@ package emissary.server.mvc;
 
 import emissary.core.Namespace;
 import emissary.core.NamespaceException;
+import emissary.server.util.BaseResourcePathUtil;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.ws.rs.GET;
@@ -11,6 +12,8 @@ import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import org.glassfish.jersey.server.mvc.Template;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
@@ -28,6 +31,8 @@ public class NamespaceAction {
     public Map<String, Object> getNamespace(@Context HttpServletRequest request) {
         Map<String, Object> model = new HashMap<>();
         Set<NamespaceInfo> namespaces = new LinkedHashSet<>();
+
+        model.put("baseResourcePath", BaseResourcePathUtil.getBaseResourcePath());
 
         int rowCount = 0;
         for (String key : Namespace.keySet()) {
@@ -62,8 +67,9 @@ public class NamespaceAction {
             this.value = tempValue;
             this.valueClassName = this.value.getClass().getName();
             this.isDir = key.contains("DirectoryPlace");
-            this.dumpUrl = context + "/DumpDirectory.action?targetDir=" + key;
-            this.transferUrl = context + "/TransferDirectory.action?targetDir=" + key;
+            final String encodedKey = URLEncoder.encode(key, StandardCharsets.UTF_8);
+            this.dumpUrl = context + "/DumpDirectory.action?targetDir=" + encodedKey;
+            this.transferUrl = context + "/TransferDirectory.action?targetDir=" + encodedKey;
         }
 
     }

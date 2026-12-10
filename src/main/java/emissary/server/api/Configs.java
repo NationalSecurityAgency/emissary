@@ -19,11 +19,10 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
 import java.io.IOException;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
-import java.util.stream.Collectors;
+import java.util.regex.Pattern;
 
 import static emissary.config.ConfigUtil.CONFIG_FILE_ENDING;
 import static emissary.core.constants.Configurations.RESERVED_SERVICE_CONFIG_KEYS;
@@ -31,6 +30,8 @@ import static emissary.core.constants.Configurations.RESERVED_SERVICE_CONFIG_KEY
 @Path("")
 // context is /api
 public class Configs {
+
+    protected static final Pattern VALID_CONFIG_NAME = Pattern.compile("^[a-zA-Z0-9._-]+$");
 
     @GET
     @Path("/configuration/{name}")
@@ -123,7 +124,7 @@ public class Configs {
      * @return the default configuration file for the class
      */
     protected static String validate(String config) {
-        if (StringUtils.isBlank(config) || config.contains("\\") || config.contains("/") || config.contains("..") || config.endsWith(".")) {
+        if (!VALID_CONFIG_NAME.matcher(config).matches() || config.contains("..") || config.endsWith(".")) {
             throw new IllegalArgumentException("Invalid config name: " + config);
         }
         return Strings.CS.appendIfMissing(config.trim(), CONFIG_FILE_ENDING);
@@ -138,7 +139,7 @@ public class Configs {
      */
     protected static List<String> combineConfigs(final String cfg, String[] flavoredConfigs) {
         List<String> configs = Lists.newArrayList(cfg);
-        configs.addAll(Arrays.asList(flavoredConfigs));
+        configs.addAll(List.of(flavoredConfigs));
         return configs;
     }
 
@@ -154,7 +155,7 @@ public class Configs {
                         .thenComparing(ConfigEntry::getKey)
                         .thenComparing(ConfigEntry::getValue))
                 .distinct()
-                .collect(Collectors.toList());
+                .toList();
     }
 
     /**
