@@ -19,9 +19,12 @@ import org.apache.commons.collections4.CollectionUtils;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import static emissary.core.constants.Configurations.OUTPUT_FORM;
 
@@ -147,6 +150,15 @@ public class CoordinationPlace extends ServiceProviderPlace {
     }
 
     /**
+     * A coordination place only batches when at least one of its coordinated places is itself batch-enabled. Otherwise it
+     * takes the existing per-payload path so current behavior is unchanged.
+     */
+    @Override
+    public boolean isBatchProcessingEnabled() {
+        return placeRefs != null && placeRefs.stream().anyMatch(IServiceProviderPlace::isBatchProcessingEnabled);
+    }
+
+    /**
      * Evaluate whether to continue processing. Classes can override this method to provide any additional logic during
      * coordination
      */
@@ -269,6 +281,71 @@ public class CoordinationPlace extends ServiceProviderPlace {
     }
 
     /**
+     * Consume a list of data objects and coordinate their processing as a batch
+     *
+     * @param dList the payload list to process
+     * @return the list of sprouted data objects
+     */
+    protected List<IBaseDataObject> coordinateBatch(List<IBaseDataObject> dList) {
+        List<IBaseDataObject> active = new ArrayList<>(dList);
+        List<IBaseDataObject> sprouts = new ArrayList<>();
+        Set<IBaseDataObject> errors = Collections.newSetFromMap(new IdentityHashMap<>());
+
+        for (IServiceProviderPlace p : placeRefs) {
+            // Let derived classes decide to quit or continue this loop
+            active.removeIf(d -> !shouldContinue(d, p));
+            if (active.isEmpty()) {
+                break;
+            }
+
+            List<IBaseDataObject> selected = active.stream()
+                    .filter(d -> !shouldSkip(d, p))
+                    .collect(Collectors.toList());
+
+            if (selected.isEmpty()) {
+                continue;
+            }
+
+            try (TimedResource tr = resourceWatcherStart(p)) {
+                assert tr != null; // to silence an unused resource warning
+                sprouts.addAll(coordinateBatch(p, selected, errors));
+            } finally {
+                if (Thread.interrupted()) {
+                    logger.warn("Place {} was interrupted during execution", p);
+                }
+            }
+
+            selected.stream()
+                    .filter(d -> Form.ERROR.equals(d.currentForm()))
+                    .forEach(errors::add);
+
+            active.removeIf(d -> !shouldContinue(p, errors.contains(d)));
+            if (active.isEmpty()) {
+                break;
+            }
+        }
+
+        for (IBaseDataObject d : dList) {
+            applyForm(d, errors.contains(d));
+            cleanUpHook(d);
+        }
+
+        return sprouts;
+    }
+
+    private List<IBaseDataObject> coordinateBatch(IServiceProviderPlace p, List<IBaseDataObject> selected, Set<IBaseDataObject> errors) {
+        selected.forEach(d -> updateTransformHistory(d, p));
+        try {
+            // The place processes the whole batch; non-batch places fall back to per-payload handling in the base class
+            return p.agentProcessHeavyDuty(selected);
+        } catch (Exception e) {
+            errors.addAll(selected);
+            handlePlaceException(p, true, e);
+            return new ArrayList<>();
+        }
+    }
+
+    /**
      * Allow derived classes a shot to handle a place exception
      *
      * @param p place that was processing when the exception was thrown
@@ -382,6 +459,23 @@ public class CoordinationPlace extends ServiceProviderPlace {
     @Override
     public List<IBaseDataObject> processHeavyDuty(IBaseDataObject d) throws ResourceException {
         return coordinate(d, true);
+    }
+
+    /**
+     * Process point for HDMobileAgent batch calls
+     *
+     * @param dList the payload list to process
+     * @return the list of sprouted data objects
+     */
+    @Override
+    public List<IBaseDataObject> processHeavyDutyBatch(List<IBaseDataObject> dList) throws ResourceException {
+        if (dList.isEmpty()) {
+            return Collections.emptyList();
+        }
+        if (dList.size() == 1) {
+            return processHeavyDuty(dList.get(0));
+        }
+        return coordinateBatch(dList);
     }
 
     /**
