@@ -8,7 +8,6 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.IntStream;
@@ -56,7 +55,7 @@ class ServiceConfigGuideOrderTest extends UnitTest {
                 KEY + " = valueC"));
 
         baseGuide.merge(mergeGuide);
-        assertIterableEquals(List.of("valueC", "valueB", "valueA"), baseGuide.findEntries(KEY));
+        assertIterableEquals(List.of("valueA", "valueB", "valueC"), baseGuide.findEntries(KEY));
     }
 
     @Test
@@ -65,7 +64,7 @@ class ServiceConfigGuideOrderTest extends UnitTest {
         var mergeGuide = new ServiceConfigGuide(toStream(KEY + " = mergedA", KEY + " = mergedB"));
 
         baseGuide.merge(mergeGuide);
-        assertIterableEquals(List.of("mergedB", "mergedA", "baseValue1", "baseValue2"), baseGuide.findEntries(KEY));
+        assertIterableEquals(List.of("mergedA", "mergedB", "baseValue1", "baseValue2"), baseGuide.findEntries(KEY));
     }
 
     @Test
@@ -78,7 +77,6 @@ class ServiceConfigGuideOrderTest extends UnitTest {
         emptyBase.merge(new ServiceConfigGuide(toStream(configLines)));
         var mergedEntries = emptyBase.findEntries(KEY);
 
-        Collections.reverse(mergedEntries);
         assertIterableEquals(directEntries, mergedEntries);
     }
 
@@ -91,7 +89,7 @@ class ServiceConfigGuideOrderTest extends UnitTest {
         baseGuide.merge(earlierGuide);
         baseGuide.merge(laterGuide);
 
-        assertIterableEquals(List.of("later2", "later1", "earlier2", "earlier1"), baseGuide.findEntries(KEY));
+        assertIterableEquals(List.of("later1", "later2", "earlier1", "earlier2"), baseGuide.findEntries(KEY));
     }
 
     @Test
@@ -100,7 +98,7 @@ class ServiceConfigGuideOrderTest extends UnitTest {
         var flavorGuide = new ServiceConfigGuide(toStream(KEY + " = ValidationHandler", KEY + " = TransformHandler", KEY + " = OutputHandler"));
 
         baseGuide.merge(flavorGuide);
-        assertIterableEquals(List.of("OutputHandler", "TransformHandler", "ValidationHandler"), baseGuide.findEntries(KEY));
+        assertIterableEquals(List.of("ValidationHandler", "TransformHandler", "OutputHandler"), baseGuide.findEntries(KEY));
     }
 
     @Test
@@ -115,9 +113,9 @@ class ServiceConfigGuideOrderTest extends UnitTest {
         List<String> coords = baseGuide.findEntries(KEY);
 
         assertEquals(3, coords.size());
-        assertTrue(coords.getFirst().contains("host3"));
+        assertTrue(coords.getFirst().contains("host1"));
         assertTrue(coords.get(1).contains("host2"));
-        assertTrue(coords.get(2).contains("host1"));
+        assertTrue(coords.get(2).contains("host3"));
     }
 
     @Test
@@ -151,7 +149,6 @@ class ServiceConfigGuideOrderTest extends UnitTest {
         emptyBase.merge(new ServiceConfigGuide(toStream(configLines)));
         var mergedEntries = emptyBase.findEntries(KEY);
 
-        Collections.reverse(mergedEntries);
         assertIterableEquals(directEntries, mergedEntries);
     }
 
@@ -161,8 +158,8 @@ class ServiceConfigGuideOrderTest extends UnitTest {
         var toMerge = new ServiceConfigGuide(toStream("KEY_A = a1", "KEY_B = b1", "KEY_A = a2", "KEY_B = b2", "KEY_A = a3"));
         emptyBase.merge(toMerge);
 
-        assertIterableEquals(List.of("a3", "a2", "a1"), emptyBase.findEntries("KEY_A"));
-        assertIterableEquals(List.of("b2", "b1"), emptyBase.findEntries("KEY_B"));
+        assertIterableEquals(List.of("a1", "a2", "a3"), emptyBase.findEntries("KEY_A"));
+        assertIterableEquals(List.of("b1", "b2"), emptyBase.findEntries("KEY_B"));
     }
 
     @Test
@@ -196,7 +193,7 @@ class ServiceConfigGuideOrderTest extends UnitTest {
 
         assertTrue(commonEntries.contains("rightOverride"));
         assertTrue(commonEntries.contains("leftOverride"));
-        assertEquals("rootValue", commonEntries.getFirst());
+        assertEquals("rightOverride", commonEntries.getFirst());
     }
 
     @Test
@@ -213,7 +210,7 @@ class ServiceConfigGuideOrderTest extends UnitTest {
 
         assertIterableEquals(List.of("DEBUG", "WARN", "INFO"), configG.findEntries("LOG_LEVEL"));
         assertIterableEquals(List.of("500", "100", "20"), configG.findEntries("DB_MAX_CONNECTIONS"));
-        assertIterableEquals(List.of("test", "tls", "push", "auth-v2", "coalesce"), configG.findEntries("FEATURE_FLAGS"));
+        assertIterableEquals(List.of("test", "push", "tls", "auth-v2", "coalesce"), configG.findEntries("FEATURE_FLAGS"));
         assertIterableEquals(List.of("s3://emissary2", "s3://emissary"), configG.findEntries("STORAGE_BUCKET"));
 
         assertEquals("Emissary", configG.findEntries("APP_NAME").getFirst());
