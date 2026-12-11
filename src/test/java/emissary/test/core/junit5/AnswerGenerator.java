@@ -1,6 +1,7 @@
 package emissary.test.core.junit5;
 
 import emissary.core.IBaseDataObject;
+import emissary.core.IBaseDataObjectHelper;
 import emissary.core.IBaseDataObjectXmlCodecs;
 import emissary.core.IBaseDataObjectXmlHelper;
 import emissary.place.IServiceProviderPlace;
@@ -51,9 +52,20 @@ public abstract class AnswerGenerator {
     private static final Path TEST_RESX = getTestResx();
 
     /**
+     * Answer resource supplied by the seven-argument entry point while it dispatches through the six-argument extension
+     * point. Kept on the instance because answer generation runs single-threaded per test instance.
+     */
+    @Nullable
+    private String answerResourceContext;
+
+    /**
      * Actually generate the answer file for a given resource
      * <p>
-     * Takes initial form and final forms from the filename
+     * Takes initial form and forms from the filename
+     * <p>
+     * This is the extension point for custom generators. The seven-argument {@code generateAnswerFiles} routes through this
+     * method so that overrides are still honoured, and an answer-resource override supplied there is made available to the
+     * default implementation.
      *
      * @param resource to generate against
      * @param place the place under test
@@ -62,12 +74,106 @@ public abstract class AnswerGenerator {
      * @param answerFileClassRef answer file class (if different from data class)
      * @param logbackLoggerName name of logger to use
      */
-    public abstract void generateAnswerFiles(String resource, IServiceProviderPlace place, IBaseDataObject initialIbdo,
-            IBaseDataObjectXmlCodecs.ElementEncoders encoders, AtomicReference<Class<?>> answerFileClassRef, String logbackLoggerName);
-
-    public void generateAnswerFiles(String datResource, String answerResource, IServiceProviderPlace place, IBaseDataObject initialIbdo,
+    public void generateAnswerFiles(String resource, IServiceProviderPlace place, IBaseDataObject initialIbdo,
             IBaseDataObjectXmlCodecs.ElementEncoders encoders, AtomicReference<Class<?>> answerFileClassRef, String logbackLoggerName) {
-        generateAnswerFiles(datResource, place, initialIbdo, encoders, answerFileClassRef, logbackLoggerName);
+        generateAnswerFilesInternal(resource, answerResourceContext, place, initialIbdo, encoders, answerFileClassRef, logbackLoggerName);
+    }
+
+    /**
+     * Generate the answer file for a data/answer resource pair.
+     * <p>
+     * This entry point dispatches through the six-argument
+     * {@link #generateAnswerFiles(String, IServiceProviderPlace, IBaseDataObject, IBaseDataObjectXmlCodecs.ElementEncoders, AtomicReference, String)}
+     * extension point so that existing custom generators which override it keep working, while making the answer resource
+     * available to the default implementation.
+     *
+     * @param datResource referencing the DAT file
+     * @param answerResource referencing the answer file, or {@code null} to derive it from the DAT file
+     * @param place the place under test
+     * @param initialIbdo for 'setup' section
+     * @param encoders for encoding ibdo into XML
+     * @param answerFileClassRef answer file class (if different from data class)
+     * @param logbackLoggerName name of logger to use
+     */
+    public void generateAnswerFiles(String datResource, @Nullable String answerResource, IServiceProviderPlace place,
+            IBaseDataObject initialIbdo, IBaseDataObjectXmlCodecs.ElementEncoders encoders,
+            AtomicReference<Class<?>> answerFileClassRef, String logbackLoggerName) {
+        final String previousAnswerResource = answerResourceContext;
+        answerResourceContext = answerResource;
+        try {
+            generateAnswerFiles(datResource, place, initialIbdo, encoders, answerFileClassRef, logbackLoggerName);
+        } finally {
+            answerResourceContext = previousAnswerResource;
+        }
+    }
+
+    /**
+     * The shared generation workflow (clone, run the place, capture log events, apply tweaks and write).
+     * <p>
+     * Subclasses describe how the document should be written and what tweaks, if any, are required.
+     *
+     * @param datResource referencing the DAT file
+     * @param answerResource referencing the answer file, or {@code null} to derive it from the DAT file
+     * @param place the place under test
+     * @param initialIbdo for 'setup' section
+     * @param encoders for encoding ibdo into XML
+     * @param answerFileClassRef answer file class (if different from data class)
+     * @param logbackLoggerName name of logger to use
+     */
+    protected void generateAnswerFilesInternal(String datResource, @Nullable String answerResource, IServiceProviderPlace place,
+            IBaseDataObject initialIbdo, IBaseDataObjectXmlCodecs.ElementEncoders encoders,
+            AtomicReference<Class<?>> answerFileClassRef, String logbackLoggerName) {
+        try {
+            final Document existingDoc;
+            if (mergeExistingAnswerDocument()) {
+                existingDoc = getAnswerDocumentFor(answerResource == null ? datResource : answerResource, answerFileClassRef);
+                if (existingDoc == null) {
+                    throw new IllegalArgumentException("No valid answer document provided for " + datResource);
+                }
+            } else {
+                existingDoc = null;
+            }
+
+            // Clone the BDO to create an 'after' copy
+            final IBaseDataObject finalIbdo = IBaseDataObjectHelper.clone(initialIbdo);
+            final List<IBaseDataObject> finalResults;
+            final List<LogbackTester.SimplifiedLogEvent> finalLogEvents;
+            if (logbackLoggerName == null) {
+                finalResults = place.agentProcessHeavyDuty(finalIbdo);
+                finalLogEvents = new ArrayList<>();
+            } else {
+                try (LogbackTester logbackTester = new LogbackTester(logbackLoggerName)) {
+                    finalResults = place.agentProcessHeavyDuty(finalIbdo);
+                    finalLogEvents = logbackTester.getSimplifiedLogEvents();
+                }
+            }
+
+            // Allow overriding things before serializing to XML
+            tweakInitialIbdoBeforeSerialization(datResource, initialIbdo);
+            tweakFinalIbdoBeforeSerialization(datResource, finalIbdo);
+            tweakFinalResultsBeforeSerialization(datResource, finalResults);
+            tweakFinalLogEventsBeforeSerialization(datResource, finalLogEvents);
+
+            if (mergeExistingAnswerDocument()) {
+                writeAnswerXml(datResource, answerResource, existingDoc, initialIbdo, finalIbdo, finalResults, finalLogEvents, encoders,
+                        answerFileClassRef);
+            } else {
+                writeAnswerXml(datResource, initialIbdo, finalIbdo, finalResults, finalLogEvents, encoders, answerFileClassRef);
+            }
+        } catch (final Exception e) {
+            logger.error("Error generating answer file for {}", datResource, e);
+            fail("Unable to generate answer file", e);
+        }
+    }
+
+    /**
+     * Whether generated answers should merge into the existing answer document (preserving {@code setup}, {@code dataFile},
+     * {@code nometa} and {@code noview}) or be written as a fresh document.
+     *
+     * @return {@code true} to merge into the existing document, {@code false} to write a fresh document
+     */
+    protected boolean mergeExistingAnswerDocument() {
+        return false;
     }
 
     @Nullable
