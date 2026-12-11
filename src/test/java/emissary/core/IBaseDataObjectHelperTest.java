@@ -22,7 +22,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -409,7 +408,7 @@ class IBaseDataObjectHelperTest extends UnitTest {
     }
 
     static List<Pattern> compileAsPatterns(String... values) {
-        return Stream.of(values).map(Pattern::compile).collect(Collectors.toList());
+        return Stream.of(values).map(Pattern::compile).toList();
     }
 
     @Test
