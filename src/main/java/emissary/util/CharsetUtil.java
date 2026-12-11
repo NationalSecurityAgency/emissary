@@ -118,7 +118,7 @@ public class CharsetUtil {
                     final String converted = new String(byteArray, start, actualEnd - start, charSet);
                     cbuffer = converted.toCharArray();
                 } catch (UnsupportedEncodingException uee) {
-                    logger.warn("Unable to convert to " + charSet);
+                    logger.warn("Unable to convert to {}", charSet);
                     // Convert from Byte Array to Char Array...
                     cbuffer = bytesToLatin1Chars(byteArray, start, actualEnd);
                 }
@@ -138,7 +138,7 @@ public class CharsetUtil {
         try {
             return new String(s.getBytes(StandardCharsets.ISO_8859_1), charSet);
         } catch (UnsupportedEncodingException uue) {
-            logger.warn("Unable to convert to " + charSet);
+            logger.warn("Unable to convert to {}", charSet);
         }
         return s;
     }
@@ -155,7 +155,7 @@ public class CharsetUtil {
         try {
             return new String(data, charSet);
         } catch (UnsupportedEncodingException uue) {
-            logger.warn("Unable to convert to " + charSet);
+            logger.warn("Unable to convert to {}", charSet);
         }
         return null;
     }

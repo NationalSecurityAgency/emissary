@@ -58,7 +58,7 @@ public class Factory {
                     types.add(o.getClass());
                 }
             }
-            logger.debug("checking:" + types);
+            logger.debug("checking:{}", types);
 
             final Constructor<?> constructor = ConstructorLookupCache.lookup(clazz, types.toArray(new Class<?>[0]));
             if (constructor == null) {
@@ -121,7 +121,7 @@ public class Factory {
     @SuppressWarnings("AvoidObjectArrays")
     public static Object create(final String className, final Object[] args, final String location) {
         if (logger.isDebugEnabled()) {
-            logger.debug("Factory.create(" + className + "," + Arrays.toString(args) + "," + location + ")");
+            logger.debug("Factory.create({},{},{})", className, Arrays.toString(args), location);
         }
         final Object o = create(className, args);
         Namespace.bind(location, o);
@@ -156,7 +156,7 @@ public class Factory {
      */
     public static Object createV(final String className, final String location, final Object... args) {
         if (logger.isDebugEnabled()) {
-            logger.debug("Factory.create(" + className + "," + location + "," + Arrays.toString(args) + ")");
+            logger.debug("Factory.create({},{},{})", className, location, Arrays.toString(args));
         }
         final Object o = create(className, args);
         Namespace.bind(location, o);

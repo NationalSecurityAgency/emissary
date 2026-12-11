@@ -32,7 +32,7 @@ public class TopologyCommand extends HttpCommand {
     public void run(CommandLine c) {
         setup();
         String endpoint = getScheme() + "://" + getHost() + ":" + getPort() + "/api/cluster/peers";
-        LOG.info("Hitting " + endpoint);
+        LOG.info("Hitting {}", endpoint);
         EmissaryClient client = new EmissaryClient();
         PeersResponseEntity entity = client.send(new HttpGet(endpoint)).getContent(PeersResponseEntity.class);
         entity.dumpToConsole();

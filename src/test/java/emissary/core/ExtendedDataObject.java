@@ -55,19 +55,19 @@ public class ExtendedDataObject extends BaseDataObject implements Serializable, 
 
     @Override
     public void setCurrentForm(final String s) {
-        logger.debug("Setting current form to " + s);
+        logger.debug("Setting current form to {}", s);
         super.setCurrentForm(s);
     }
 
     @Override
     public void setFilename(final String s) {
-        logger.debug("Setting filename to " + s);
+        logger.debug("Setting filename to {}", s);
         super.setFilename(s);
     }
 
     @Override
     public void setData(final byte[] b) {
-        logger.debug("Setting data with " + (b == null ? 0 : b.length) + " bytes");
+        logger.debug("Setting data with {} bytes", (b == null ? 0 : b.length));
         super.setData(b);
     }
 

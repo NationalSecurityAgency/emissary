@@ -43,7 +43,7 @@ public class ExtractResource {
         if (!hasFileEnding(resource)) {
             resource += ConfigUtil.CONFIG_FILE_ENDING;
         }
-        logger.debug("Reading " + resource);
+        logger.debug("Reading {}", resource);
         final String result;
         try (InputStream is = ConfigUtil.getConfigStream(resource);
                 ByteArrayOutputStream baos = new ByteArrayOutputStream()) {
@@ -64,7 +64,7 @@ public class ExtractResource {
         }
         final String rezdata = getResource(resource);
         final String outputPath = this.outputDirectory + "/" + resource.replaceAll("/", ".");
-        logger.debug("Writing " + outputPath);
+        logger.debug("Writing {}", outputPath);
         try (BufferedOutputStream os = new BufferedOutputStream(Files.newOutputStream(Path.of(outputPath)))) {
             os.write(rezdata.getBytes(UTF_8));
         }
