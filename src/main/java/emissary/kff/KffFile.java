@@ -82,7 +82,7 @@ public class KffFile implements KffFilter {
         knownFile = new RandomAccessFile(filename, "r");
 
         // Initial high value for binary search is largest index
-        bSearchInitHigh = (knownFile.length() / (long) recordLength) - 1;
+        bSearchInitHigh = (knownFile.length() / recordLength) - 1;
 
         logger.debug("KFF File {} has {} records", filename, bSearchInitHigh + 1);
     }

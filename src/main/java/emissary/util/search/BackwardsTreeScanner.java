@@ -82,7 +82,7 @@ public class BackwardsTreeScanner {
             byte ch = data[curPos];
             // move to the next state. Really complicated, right?
             if (ch < 0) {
-                state = state.nextStates[256 + (int) ch];
+                state = state.nextStates[256 + ch];
             } else {
                 state = state.nextStates[ch];
             }

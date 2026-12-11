@@ -68,7 +68,7 @@ public class MultiKeywordScanner implements IMultiKeywordScanner {
     }
 
     private static int get256Value(final byte b) {
-        return ((int) b) & 0xff;
+        return b & 0xff;
     }
 
     @Override
