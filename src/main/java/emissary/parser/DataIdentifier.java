@@ -53,7 +53,7 @@ public class DataIdentifier {
                 config = ConfigUtil.getConfigInfo(this.getClass());
             }
             typesMap = config.findStringMatchMap("TYPE_", Configurator.PRESERVE_CASE);
-            logger.debug("Configured with " + typesMap.size() + " identifiction types");
+            logger.debug("Configured with {} identification types", typesMap.size());
         } catch (IOException iox) {
             logger.debug("No configuration info found");
         }
@@ -101,7 +101,7 @@ public class DataIdentifier {
                 }
             }
             if (match) {
-                logger.debug("Data identified as " + entry.getKey());
+                logger.debug("Data identified as {}", entry.getKey());
                 return entry.getKey();
             }
         }
