@@ -165,7 +165,7 @@ public final class Ssdeep {
             // reset both hashes.
             for (int i = start; i < end; i++) {
                 // Get the next input byte and normalize to 0..255.
-                final int nextByte = ((int) buffer[i]) & 0xff;
+                final int nextByte = buffer[i] & 0xff;
 
                 // Apply the next byte to the hashes.
                 this.sumHash1 = updateSumHash(nextByte, this.sumHash1);
