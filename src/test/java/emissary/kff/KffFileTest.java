@@ -27,7 +27,6 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.stream.Collectors;
 
 import static emissary.kff.KffFile.DEFAULT_RECORD_LENGTH;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -240,7 +239,7 @@ class KffFileTest extends UnitTest {
      */
     private static List<KffFileCheckTask> createCallableTasksForParallelExecution(List<CheckTestInput> testInputs) {
         return testInputs.stream().map(input -> new KffFileCheckTask(kffFile, input.csr, input.expectedResult))
-                .collect(Collectors.toList());
+                .toList();
     }
 
     /**
