@@ -79,7 +79,7 @@
     <dep.jdom.version>2.0.6.1</dep.jdom.version>
     <dep.jersey.version>3.1.12</dep.jersey.version>
     <dep.jetty.version>12.1.15</dep.jetty.version>
-    <dep.junit-jupiter.version>5.14.4</dep.junit-jupiter.version>
+    <dep.junit-jupiter.version>5.14.5</dep.junit-jupiter.version>
     <dep.junit-platform.version>1.12.2</dep.junit-platform.version>
     <dep.logback.version>1.6.8</dep.logback.version>
     <dep.logstash-logback-encoder.version>7.4</dep.logstash-logback-encoder.version>
