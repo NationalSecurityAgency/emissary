@@ -149,6 +149,9 @@ public class MagicNumber {
     @Nullable
     private final String description;
 
+    // Matching behavior and mode-specific state
+    private final RuleOptions options;
+
     private final List<List<MagicNumber>> dependencyLayers = new ArrayList<>();
 
     /**
@@ -168,6 +171,28 @@ public class MagicNumber {
      */
     MagicNumber(int depth, int offset, char offsetUnary, MagicDataType dataType, int dataTypeLength, @Nullable byte[] mask,
             char unaryOperator, @Nullable byte[] value, boolean substitute, @Nullable String description) {
+        this(depth, offset, offsetUnary, dataType, dataTypeLength, mask, unaryOperator, value, substitute, description,
+                RuleOptions.DEFAULT);
+    }
+
+    /**
+     * Creates a fully specified rule with explicit matching behavior.
+     *
+     * @param depth how deeply nested this rule is (from column A)
+     * @param offset where to look in the file bytes (from column A)
+     * @param offsetUnary the relative offset symbol, or 0 if none
+     * @param dataType the data type being checked (from column B)
+     * @param dataTypeLength how many bytes this rule tests
+     * @param mask optional bit mask applied before testing
+     * @param unaryOperator the comparison sign (from column C)
+     * @param value the expected value to check against (from column C)
+     * @param substitute true if column C uses the wildcard 'x' to match anything and insert live values into the
+     *        description
+     * @param description the description text (from column D)
+     * @param options how this rule locates bytes in the input
+     */
+    MagicNumber(int depth, int offset, char offsetUnary, MagicDataType dataType, int dataTypeLength, @Nullable byte[] mask,
+            char unaryOperator, @Nullable byte[] value, boolean substitute, @Nullable String description, RuleOptions options) {
         this.depth = depth;
         this.offset = offset;
         this.offsetUnary = offsetUnary;
@@ -178,6 +203,24 @@ public class MagicNumber {
         this.value = value;
         this.substitute = substitute;
         this.description = description;
+        this.options = options;
+    }
+
+    /** How a rule locates its bytes in the input. */
+    enum MatchMode {
+        /** Read a fixed-size field at a fixed offset. */
+        FIXED
+    }
+
+    /** A matched byte range in the input. */
+    record MagicMatch(int start, int end) {}
+
+    /**
+     * Mode-specific parsing and matching state, kept in one object so the constructor does not grow a parameter per
+     * feature.
+     */
+    record RuleOptions(MatchMode mode) {
+        static final RuleOptions DEFAULT = new RuleOptions(MatchMode.FIXED);
     }
 
     public boolean isSubstitute() {
@@ -354,8 +397,32 @@ public class MagicNumber {
      * @return true if the bytes match the rule's criteria
      */
     public boolean test(byte[] data) {
+        return match(data) != null;
+    }
+
+    /**
+     * Locates this rule in the input and returns the matched span.
+     *
+     * @param data the raw file bytes
+     * @return the matched span, or null if the rule does not match
+     */
+    @Nullable
+    MagicMatch match(byte[] data) {
+        if (data == null) {
+            return null;
+        }
+        return switch (options.mode()) {
+            case FIXED -> matchFixed(data);
+        };
+    }
+
+    @Nullable
+    private MagicMatch matchFixed(byte[] data) {
         byte[] subject = extractElement(data, offset, dataTypeLength);
-        return subject != null && matches(subject);
+        if (subject == null || !matches(subject)) {
+            return null;
+        }
+        return new MagicMatch(offset, offset + dataTypeLength);
     }
 
     private boolean matches(byte[] subject) {
@@ -433,10 +500,14 @@ public class MagicNumber {
         }
 
         sb.append('\t');
-        sb.append(dataType.getKey());
-        if (mask != null && mask.length > 0) {
-            sb.append('&');
-            sb.append(MagicMath.byteArrayToHexString(mask));
+        switch (options.mode()) {
+            case FIXED -> {
+                sb.append(dataType.getKey());
+                if (mask != null && mask.length > 0) {
+                    sb.append('&');
+                    sb.append(MagicMath.byteArrayToHexString(mask));
+                }
+            }
         }
 
         sb.append('\t');
