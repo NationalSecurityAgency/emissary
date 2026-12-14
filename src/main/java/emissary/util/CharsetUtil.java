@@ -167,8 +167,7 @@ public class CharsetUtil {
      */
     public static char[] byteToCharArray(final byte[] bArray) {
         final String theContent = new String(bArray, UTF_8);
-        final char[] cArray = theContent.toCharArray();
-        return cArray;
+        return theContent.toCharArray();
     }
 
     /**

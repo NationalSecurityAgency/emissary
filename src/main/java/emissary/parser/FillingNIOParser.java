@@ -46,8 +46,7 @@ public abstract class FillingNIOParser extends NIOSessionParser {
         }
 
         try {
-            byte[] b = loadNextRegion(data);
-            return b;
+            return loadNextRegion(data);
 
         } catch (ParserEOFException eof) {
             if (writeOffset - sessionStart > 1) {

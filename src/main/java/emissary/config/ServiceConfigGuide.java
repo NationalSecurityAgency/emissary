@@ -1003,7 +1003,7 @@ public class ServiceConfigGuide implements Configurator, Serializable {
             final String s = matchingEntries.getFirst();
             final char c = Character.toUpperCase(s.charAt(s.length() - 1));
             final String ss = s.substring(0, s.length() - 1);
-            final long val = switch (c) {
+            return switch (c) {
                 case 'T' -> Long.parseLong(ss) * 1024 * 1024 * 1024 * 1024;
                 case 'G' -> Long.parseLong(ss) * 1024 * 1024 * 1024;
                 case 'M' -> Long.parseLong(ss) * 1024 * 1024;
@@ -1012,8 +1012,6 @@ public class ServiceConfigGuide implements Configurator, Serializable {
                 case '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' -> Long.parseLong(s);
                 default -> dflt;
             };
-
-            return val;
         }
         return dflt;
     }
