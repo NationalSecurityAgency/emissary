@@ -1016,7 +1016,7 @@ public class BaseDataObject implements Serializable, Cloneable, Remote, IBaseDat
     public Map<String, String> getCookedParameters() {
         final Map<String, String> ext = new TreeMap<>();
         for (final String key : this.parameters.keySet()) {
-            ext.put(key.toString(), getParameterAsString(key));
+            ext.put(key.toString(), getParameterAsConcatString(key));
         }
         return ext;
     }
