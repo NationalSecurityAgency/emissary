@@ -20,7 +20,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
  */
 public class SimpleNioParser extends NIOSessionParser {
 
-    private final static Logger logger = LoggerFactory.getLogger(SimpleNioParser.class);
+    private static final Logger logger = LoggerFactory.getLogger(SimpleNioParser.class);
 
     protected int currentSessionIndex = 0;
 

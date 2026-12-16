@@ -17,7 +17,7 @@ import java.util.Arrays;
  */
 public abstract class NIOSessionParser extends SessionParser {
     // Logger
-    private final static Logger logger = LoggerFactory.getLogger(NIOSessionParser.class);
+    private static final Logger logger = LoggerFactory.getLogger(NIOSessionParser.class);
     protected static final int MIN_CHUNK_SIZE_DEFAULT = 2 * 1024 * 1024; // 2Mb
     protected static final int MAX_CHUNK_SIZE_DEFAULT = 40 * 1024 * 1024; // 40Mb
 
