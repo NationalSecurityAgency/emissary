@@ -197,7 +197,7 @@ public class MoveSpool implements Runnable {
                 // so hook em up and send it on the way
                 itemName = PayloadUtil.getName(item.getPayload());
 
-                logger.debug("Handing over " + itemName + " to an agent, method=" + item.getMethod());
+                logger.debug("Handing over {} to an agent, method={}", itemName, item.getMethod());
 
                 if (item.getMethod() == Method.GO) {
                     IServiceProviderPlace place = item.getPlace();
@@ -212,8 +212,7 @@ public class MoveSpool implements Runnable {
                     agent.arrive(item.getPayload(), item.getPlace(), item.getErrorCount(), item.getItineraryItems());
                     consecutiveSendCounter++;
                 } else {
-                    logger.error("Illegal spooler method specified " + item.getMethod() + ", payload=" + item.getPayload()
-                            + " will be irretreivably lost");
+                    logger.error("Illegal spooler method specified {}, payload={} will be irretreivably lost", item.getMethod(), item.getPayload());
                 }
 
                 if (consecutiveSendCounter % 10 == 0) {
@@ -331,7 +330,7 @@ public class MoveSpool implements Runnable {
             }
         }
 
-        logger.debug("Done enqueue of " + itemName + ", size=" + size);
+        logger.debug("Done enqueue of {}, size={}", itemName, size);
         return size;
     }
 
