@@ -389,7 +389,7 @@ public interface IBaseDataObject {
         } else {
             final StringBuilder sb = new StringBuilder();
             for (final Object item : obj) {
-                if (sb.length() > 0) {
+                if (!sb.isEmpty()) {
                     sb.append(sep);
                 }
                 sb.append(item);

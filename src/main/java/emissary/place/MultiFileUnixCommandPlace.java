@@ -658,7 +658,7 @@ public class MultiFileUnixCommandPlace extends MultiFileServerPlace implements I
             } else if (executrix.getOutput().equals("STD")) {
                 StringBuilder errbuf = new StringBuilder();
                 result = processCommand(cmd, parentData, errbuf);
-                if (errbuf.length() > 0) {
+                if (!errbuf.isEmpty()) {
                     tData.addProcessingError(errbuf.toString());
                 }
             }

@@ -82,7 +82,7 @@ public class KffChainLoader {
             String name = entry.getValue();
             try {
                 String clazz = classes.get(key);
-                if (clazz == null || clazz.length() == 0) {
+                if (clazz == null || clazz.isEmpty()) {
                     // cannot construct a null class for key
                     continue;
                 }
