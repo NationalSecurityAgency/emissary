@@ -183,7 +183,7 @@ public class KeyManipulator implements Serializable {
         if (numTuplesInKey(key) < KeyManipulator.NUMTUPLES) {
             return false;
         }
-        if (getServiceHost(key).length() == 0) {
+        if (getServiceHost(key).isEmpty()) {
             return false;
         }
         return true;

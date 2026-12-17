@@ -381,7 +381,7 @@ public class FilePickUpClient extends PickUpSpace implements IPickUp {
         String fixedDirName = fixFileName(f.getParent()).replace('\\', '/');
         String eatPrefix = currentBundle.getEatPrefix();
         boolean simpleParam = Boolean.parseBoolean(d.getParameterAsString("SIMPLE_MODE"));
-        if (eatPrefix != null && eatPrefix.length() > 0 && fixedDirName.startsWith(eatPrefix)) {
+        if (eatPrefix != null && !eatPrefix.isEmpty() && fixedDirName.startsWith(eatPrefix)) {
             fixedDirName = fixedDirName.substring(eatPrefix.length());
         }
 

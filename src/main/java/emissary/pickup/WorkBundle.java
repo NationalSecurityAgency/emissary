@@ -631,28 +631,28 @@ public final class WorkBundle implements Comparable<WorkBundle> {
         WorkBundle wb = new WorkBundle();
         wb.setBundleId(root.getChildTextTrim("bundleId"));
         String s = root.getChildTextTrim("outputRoot");
-        if (s != null && s.length() > 0) {
+        if (s != null && !s.isEmpty()) {
             wb.setOutputRoot(s);
         } else {
             wb.setOutputRoot(null);
         }
 
         s = root.getChildTextTrim("eatPrefix");
-        if (s != null && s.length() > 0) {
+        if (s != null && !s.isEmpty()) {
             wb.setEatPrefix(s);
         } else {
             wb.setEatPrefix(null);
         }
 
         s = root.getChildTextTrim("caseId");
-        if (s != null && s.length() > 0) {
+        if (s != null && !s.isEmpty()) {
             wb.setCaseId(s);
         } else {
             wb.setCaseId(null);
         }
 
         s = root.getChildTextTrim("sentTo");
-        if (s != null && s.length() > 0) {
+        if (s != null && !s.isEmpty()) {
             wb.setSentTo(s);
         } else {
             wb.setSentTo(null);
@@ -664,7 +664,7 @@ public final class WorkBundle implements Comparable<WorkBundle> {
         wb.setYoungestFileModificationTime(SaferJDOMUtil.getChildLongValue(root, "youngestFileModificationTime"));
         wb.setTotalFileSize(SaferJDOMUtil.getChildLongValue(root, "totalFileSize"));
         String serr = root.getChildTextTrim("errorCount");
-        if (serr != null && serr.length() > 0) {
+        if (serr != null && !serr.isEmpty()) {
             wb.setErrorCount(Integer.parseInt(serr));
         }
 

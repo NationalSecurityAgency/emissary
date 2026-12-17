@@ -210,7 +210,7 @@ public class UnixCommandPlace extends ServiceProviderPlace {
             return null;
         }
         if (chop) {
-            while (outbuf.length() > 0) {
+            while (!outbuf.isEmpty()) {
                 char c = outbuf.charAt(outbuf.length() - 1);
                 if (c == '\n' || c == '\r') {
                     outbuf.setLength(outbuf.length() - 1);

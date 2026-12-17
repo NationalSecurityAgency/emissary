@@ -213,7 +213,7 @@ public class KffMemcached implements KffFilter {
             throw new Exception("Poorly formed input to check() in sums");
         }
 
-        if ((id == null) || (id.length() == 0)) {
+        if (id == null || id.isEmpty()) {
             throw new Exception("Poorly formed input to check() in fname");
         }
 

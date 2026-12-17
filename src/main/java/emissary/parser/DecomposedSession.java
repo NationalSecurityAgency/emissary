@@ -273,7 +273,7 @@ public class DecomposedSession {
         }
         StringBuilder sb = new StringBuilder();
         for (Object item : o) {
-            if (sb.length() > 0) {
+            if (!sb.isEmpty()) {
                 sb.append(sep);
             }
             sb.append(item);

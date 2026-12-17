@@ -94,7 +94,7 @@ public class RequestUtil {
         String sInt = getParameter(request, param);
         if (sInt != null) {
             sInt = sInt.trim();
-            if (sInt.length() > 0) {
+            if (!sInt.isEmpty()) {
                 try {
                     retval = Integer.parseInt(sInt);
                 } catch (NumberFormatException e) {
@@ -214,7 +214,7 @@ public class RequestUtil {
         String sFloat = getParameter(request, param);
         if (sFloat != null) {
             sFloat = sFloat.trim();
-            if (sFloat.length() > 0) {
+            if (!sFloat.isEmpty()) {
                 try {
                     retval = Float.parseFloat(sFloat);
                 } catch (NumberFormatException e) {
