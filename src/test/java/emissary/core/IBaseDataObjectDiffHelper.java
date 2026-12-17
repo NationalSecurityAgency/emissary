@@ -32,7 +32,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
-import java.util.stream.Collectors;
 
 import static emissary.core.IBaseDataObjectXmlCodecs.BASE64;
 import static emissary.core.IBaseDataObjectXmlCodecs.BASE64_DECODER;
@@ -669,7 +668,7 @@ public class IBaseDataObjectDiffHelper {
 
         List<Element> validChildren = el.getChildren().stream()
                 .filter(child -> verifyOs(child, differences))
-                .collect(Collectors.toList());
+                .toList();
 
         Optional<Element> extractCountEl = validChildren.stream()
                 .filter(child -> EXTRACT_COUNT.equals(child.getName()))
