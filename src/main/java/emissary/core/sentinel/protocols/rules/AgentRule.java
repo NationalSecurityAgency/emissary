@@ -30,7 +30,7 @@ public abstract class AgentRule extends Rule<AgentTracker> {
     // percentage of mobile agents that are stuck on the same place before sounding the alarm
     protected final double threshold;
 
-    public AgentRule(String name, String place, long timeLimit, double threshold) {
+    protected AgentRule(String name, String place, long timeLimit, double threshold) {
         logger.trace("Creating rule for name={}, place={}, timeLimit={}, threshold={}", name, place, timeLimit, threshold);
         if (StringUtils.isBlank(name)) {
             throw new IllegalArgumentException("Invalid name [" + name + "]");
@@ -50,7 +50,7 @@ public abstract class AgentRule extends Rule<AgentTracker> {
         this.threshold = threshold;
     }
 
-    public AgentRule(String name, String place, String timeLimit, String threshold) {
+    protected AgentRule(String name, String place, String timeLimit, String threshold) {
         this(name, place, StringUtils.isBlank(timeLimit) ? 60L : Long.parseLong(timeLimit),
                 StringUtils.isBlank(threshold) ? 1.0 : Double.parseDouble(threshold));
     }
