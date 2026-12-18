@@ -744,7 +744,7 @@ public abstract class MobileAgent implements IMobileAgent, MobileAgentMBean {
      */
     @Override
     public DirectoryEntry[] getItineraryQueueItems() {
-        return this.nextKeyQueue.toArray(new DirectoryEntry[0]);
+        return this.nextKeyQueue.toArray(DirectoryEntry[]::new);
     }
 
     /**

@@ -57,7 +57,7 @@ public class FilePickUpPlace extends PickUpPlace implements IPickUp {
         pollingInterval = configG.findIntEntry("POLLING_INTERVAL", pollingInterval);
         bundleSize = configG.findIntEntry("BUNDLE_SIZE", DEFAULT_BUNDLE_SIZE);
         List<String> params = configG.findEntries("INPUT_DATA");
-        inputDataDirs = params.toArray(new String[0]);
+        inputDataDirs = params.toArray(String[]::new);
     }
 
     /**
