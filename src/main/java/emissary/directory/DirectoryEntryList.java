@@ -10,7 +10,6 @@ import java.io.Serial;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -279,7 +278,7 @@ public class DirectoryEntryList extends CopyOnWriteArrayList<DirectoryEntry> {
             }
 
             if (sort) {
-                Collections.sort(copies, new DirectoryEntryComparator());
+                copies.sort(new DirectoryEntryComparator());
             }
         }
         return copies;
