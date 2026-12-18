@@ -110,8 +110,7 @@ public class KffChain {
      * @see java.security.MessageDigest#getInstance(String)
      */
     public List<String> getAlgorithms() {
-        List<String> list = new ArrayList<>(algorithms);
-        return list;
+        return new ArrayList<>(algorithms);
     }
 
     /**

@@ -17,7 +17,7 @@ public class WorkspaceSortModeConverter implements ITypeConverter<Comparator<Wor
 
     @Override
     public Comparator<WorkBundle> convert(String value) {
-        final Comparator<WorkBundle> outbound = switch (value) {
+        return switch (value) {
             case YOUNGEST_FIRST -> {
                 // The 11 is just the default initial capacity copied over in this case
                 // where the caller askes for a particular sort order in the queue
@@ -41,7 +41,6 @@ public class WorkspaceSortModeConverter implements ITypeConverter<Comparator<Wor
                 yield null;
             }
         };
-        return outbound;
     }
 
     /**
