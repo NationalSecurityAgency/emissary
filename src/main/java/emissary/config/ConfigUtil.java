@@ -518,7 +518,7 @@ public class ConfigUtil {
      */
     @SuppressWarnings("AvoidObjectArrays")
     public static String[] addFlavors(final String name) {
-        if (configFlavors == null || configFlavors.length() == 0) {
+        if (configFlavors == null || configFlavors.isEmpty()) {
             return new String[0];
         }
 

@@ -372,7 +372,7 @@ public class DropOffPlace extends ServiceProviderPlace implements EmptyFormPlace
                 }
 
                 // Accumulate forms we have handled in poppedForms
-                if (poppedForms.length() > 0) {
+                if (!poppedForms.isEmpty()) {
                     poppedForms.append(" ");
                 }
                 poppedForms.append(cf);

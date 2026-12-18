@@ -39,7 +39,7 @@ public class PayloadLauncher {
 
             if (spool != null) {
                 int sz = spool.arrive(payload, place, errorCount, itineraryItems);
-                logger.debug("Payload " + payloadName + " spooled out, " + sz + " on the spool");
+                logger.debug("Payload {} spooled out, {} on the spool", payloadName, sz);
 
                 return true;
             }

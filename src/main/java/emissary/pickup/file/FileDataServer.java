@@ -58,7 +58,7 @@ public class FileDataServer extends Pausable {
         theDirectory = new File(inputDataDirectory);
 
         if (!theDirectory.isDirectory()) {
-            logger.warn(theDirectory.getName() + " is not a directory");
+            logger.warn("{} is not a directory", theDirectory.getName());
         }
 
         // Set our priority to below agent processing priority
@@ -119,7 +119,7 @@ public class FileDataServer extends Pausable {
                     // This is normal when many FileDataServers
                     // on multiple machines are looking at the
                     // same underlying filesystem space
-                    logger.warn("FileDataServer - file: " + f.getPath() + " Could not be renamed to: " + newFile.getPath());
+                    logger.warn("FileDataServer - file: {} Could not be renamed to: {}", f.getPath(), newFile.getPath());
                     fileList[i] = null;
                 }
             }

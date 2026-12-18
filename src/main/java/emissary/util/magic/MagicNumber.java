@@ -223,7 +223,7 @@ public class MagicNumber {
         StringBuilder s = new StringBuilder();
         for (int i = 0; i < desc.length(); i++) {
             if (desc.charAt(i) == '\\' && (i + 1) < desc.length() && desc.charAt(i + 1) == 'b') {
-                if (s.length() > 0) {
+                if (!s.isEmpty()) {
                     s.setLength(s.length() - 1);
                 }
                 i++;
@@ -333,7 +333,7 @@ public class MagicNumber {
             String s = dependentItem.describeSelf(data);
 
             if (s != null) {
-                if (sb.length() > 0) {
+                if (!sb.isEmpty()) {
                     sb.append(' ');
                 }
                 sb.append(s);

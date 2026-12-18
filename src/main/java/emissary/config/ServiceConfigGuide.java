@@ -1028,7 +1028,7 @@ public class ServiceConfigGuide implements Configurator, Serializable {
     @Override
     public String findCanonicalFileNameEntry(final String theParameter, final String dflt) {
         final String fn = findStringEntry(theParameter, dflt);
-        if (fn != null && fn.length() > 0) {
+        if (fn != null && !fn.isEmpty()) {
             try {
                 return new File(fn).getCanonicalPath();
             } catch (IOException ex) {

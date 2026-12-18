@@ -139,7 +139,7 @@ public class MagicMath {
      */
     @Nullable
     public static byte[] stringToByteArray(int arraySize, @Nullable String stringValue) {
-        if (stringValue == null || stringValue.length() == 0) {
+        if (stringValue == null || stringValue.isEmpty()) {
             return null;
         }
         if (stringValue.length() > 2 && HEX_PREFIX.equals(stringValue.substring(0, 2))) {

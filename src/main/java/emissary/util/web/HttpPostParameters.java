@@ -42,7 +42,7 @@ public class HttpPostParameters {
      * @param v the value (can be null)
      */
     public void add(final String s, @Nullable final String v) {
-        if (this.thePostDataEncoded.length() != 0) {
+        if (!this.thePostDataEncoded.isEmpty()) {
             this.thePostData.append("&");
             this.thePostDataEncoded.append("&");
         }
