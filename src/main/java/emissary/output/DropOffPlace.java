@@ -411,13 +411,13 @@ public class DropOffPlace extends ServiceProviderPlace implements EmptyFormPlace
 
         IBaseDataObject doTarget = null;
         List<IBaseDataObject> listTarget = null;
-        if (target instanceof IBaseDataObject iBaseDataObject) {
-            doTarget = iBaseDataObject;
-        } else if (target instanceof List<?> list) {
-            listTarget = (List<IBaseDataObject>) list;
-        } else {
-            logger.error("Cannot run filter on {}", target.getClass().getName());
-            return;
+        switch (target) {
+            case IBaseDataObject iBaseDataObject -> doTarget = iBaseDataObject;
+            case List<?> list -> listTarget = (List<IBaseDataObject>) list;
+            default -> {
+                logger.error("Cannot run filter on {}", target.getClass().getName());
+                return;
+            }
         }
 
         // Write output onto each of the filter that have been

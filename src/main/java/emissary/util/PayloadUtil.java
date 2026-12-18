@@ -17,7 +17,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -94,16 +93,12 @@ public class PayloadUtil {
      * Try really hard to get a meaningful name for a payload object
      */
     public static String getName(final Object o) {
-        String payloadName = o.getClass().getName();
-        if (o instanceof IBaseDataObject ibdo) {
-            payloadName = ibdo.shortName();
-        } else if (o instanceof Collection<?> collection) {
-            final Iterator<?> pi = collection.iterator();
-            if (pi.hasNext()) {
-                payloadName = ((IBaseDataObject) pi.next()).shortName() + "(" + collection.size() + ")";
-            }
-        }
-        return payloadName;
+        return switch (o) {
+            case IBaseDataObject ibdo -> ibdo.shortName();
+            case Collection<?> collection when !collection.isEmpty() ->
+                ((IBaseDataObject) collection.iterator().next()).shortName() + "(" + collection.size() + ")";
+            default -> o.getClass().getName();
+        };
     }
 
     /**

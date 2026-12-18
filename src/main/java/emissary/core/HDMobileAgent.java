@@ -173,14 +173,14 @@ public class HDMobileAgent extends MobileAgent {
         moveErrorsOccurred = moveErrorCount;
         nextKeyQueue.addAll(queuedItineraryItems);
 
-        if (payload instanceof IBaseDataObject) {
-            go(payload, arrivalPlace, true);
-        } else if (payload instanceof Collection) {
-            addPayload((Collection<IBaseDataObject>) payload);
-            setAgentId(getPayload().shortName());
-            go(null, arrivalPlace, true);
-        } else {
-            throw new Exception("Illegal payload sent to HDMobileAgent, cannot handle " + payload.getClass().getName());
+        switch (payload) {
+            case IBaseDataObject ibdo -> go(ibdo, arrivalPlace, true);
+            case Collection<?> collection -> {
+                addPayload((Collection<IBaseDataObject>) collection);
+                setAgentId(getPayload().shortName());
+                go(null, arrivalPlace, true);
+            }
+            default -> throw new Exception("Illegal payload sent to HDMobileAgent, cannot handle " + payload.getClass().getName());
         }
     }
 
@@ -188,14 +188,14 @@ public class HDMobileAgent extends MobileAgent {
     // The cast to Collection<IBaseDataObject> is safe here since the Collection branch was validated above
     @SuppressWarnings("unchecked")
     public synchronized void go(final Object payload, final IServiceProviderPlace arrivalPlace) {
-        if (payload instanceof IBaseDataObject) {
-            super.go(payload, arrivalPlace);
-        } else if (payload instanceof Collection) {
-            addPayload((Collection<IBaseDataObject>) payload);
-            setAgentId(getPayload().shortName());
-            go(null, arrivalPlace, false);
-        } else {
-            logger.error("Illegal payload sent to HDMobileAgent, cannot handle {}", payload.getClass().getName());
+        switch (payload) {
+            case IBaseDataObject ibdo -> super.go(ibdo, arrivalPlace);
+            case Collection<?> collection -> {
+                addPayload((Collection<IBaseDataObject>) collection);
+                setAgentId(getPayload().shortName());
+                go(null, arrivalPlace, false);
+            }
+            default -> logger.error("Illegal payload sent to HDMobileAgent, cannot handle {}", payload.getClass().getName());
         }
     }
 
