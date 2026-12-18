@@ -66,10 +66,12 @@ public abstract class ServiceProviderPlace extends DirectoryProviderPlace implem
     protected KffDataObjectHandler kff = null;
 
     /**
-     * These are used to track process vs processHD implementations to know whether one can proxy for the other one
+     * These are used to track process vs processHD and single vs batch implementations to know whether one can proxy for
+     * the other one
      */
     protected boolean processMethodImplemented = false;
     protected boolean heavyDutyMethodImplemented = false;
+    protected boolean heavyDutyBatchMethodImplemented = false;
 
     /**
      * Create a place and register it in the local directory. The default config must contain at least one SERVICE_KEY
@@ -268,21 +270,29 @@ public abstract class ServiceProviderPlace extends DirectoryProviderPlace implem
 
         List<IBaseDataObject> list = new ArrayList<>();
 
-        // For each incoming payload object
-        for (IBaseDataObject dataObject : payloadList) {
+        if (isBatchProcessingEnabled()) {
             try {
-                // Process the payload item
-                List<IBaseDataObject> l = agentProcessHeavyDuty(dataObject);
-                if (!l.isEmpty()) {
-                    dataObject.setNumChildren(dataObject.getNumChildren() + l.size());
-                }
-
-                // Accumulate results in a list to return
-                list.addAll(l);
+                MDC.put(MDCConstants.SERVICE_LOCATION, this.getKey());
+                list = processHeavyDutyBatch(payloadList);
+                payloadList.forEach(this::rehash);
             } catch (Exception e) {
-                logger.error("Place.process exception", e);
-                dataObject.addProcessingError("agentProcessHD(" + keys.getFirst() + "): " + e);
-                dataObject.replaceCurrentForm(Form.ERROR);
+                payloadList.forEach(d -> handleProcessingError(d, e));
+            }
+        } else {
+            // For each incoming payload object
+            for (IBaseDataObject dataObject : payloadList) {
+                try {
+                    // Process the payload item
+                    List<IBaseDataObject> l = agentProcessHeavyDuty(dataObject);
+                    if (!l.isEmpty()) {
+                        dataObject.setNumChildren(dataObject.getNumChildren() + l.size());
+                    }
+
+                    // Accumulate results in a list to return
+                    list.addAll(l);
+                } catch (Exception e) {
+                    handleProcessingError(dataObject, e);
+                }
             }
         }
 
@@ -329,6 +339,11 @@ public abstract class ServiceProviderPlace extends DirectoryProviderPlace implem
         }
     }
 
+    private void handleProcessingError(IBaseDataObject payload, Exception e) {
+        logger.error("Place.process exception", e);
+        payload.addProcessingError("agentProcessHD(" + keys.getFirst() + "): " + e);
+        payload.replaceCurrentForm(Form.ERROR);
+    }
 
     /**
      * Convenience method to process a single payload when there is no expecation of decomposing any new payload objects
@@ -365,25 +380,24 @@ public abstract class ServiceProviderPlace extends DirectoryProviderPlace implem
     }
 
     /**
+     * A place is considered batch-enabled when it overrides {@link #processHeavyDutyBatch(List)}. Detection happens during
+     * {@link #verifyProcessImplementationProvided()}, so places that do not opt in keep their per-payload behavior.
+     */
+    @Override
+    public boolean isBatchProcessingEnabled() {
+        return heavyDutyBatchMethodImplemented;
+    }
+
+    /**
      * This method must be called during setup of the place to ensure that one of the two implementations is provided by the
-     * declaring class.
+     * declaring class. Batch method implementations are optional.
      */
     protected void verifyProcessImplementationProvided() {
 
         Class<?> c = this.getClass();
         while (!c.isAssignableFrom(ServiceProviderPlace.class)) {
             for (Method m : c.getDeclaredMethods()) {
-                String mname = m.getName();
-                String rname = m.getReturnType().getName();
-                Class<?>[] params = m.getParameterTypes();
-
-                if (params.length == 1 && params[0].isAssignableFrom(IBaseDataObject.class)) {
-                    if (mname.equals("process") && rname.equals("void")) {
-                        processMethodImplemented = true;
-                    } else if (mname.equals("processHeavyDuty") && rname.equals(List.class.getName())) {
-                        heavyDutyMethodImplemented = true;
-                    }
-                }
+                verifyProcessImplementationProvided(m);
             }
 
             if (heavyDutyMethodImplemented || processMethodImplemented) {
@@ -399,6 +413,23 @@ public abstract class ServiceProviderPlace extends DirectoryProviderPlace implem
                     + "If that is incorrect you can directly set one of the corresponding "
                     + "boolean flags or override verifyProcessImplementationProvided or "
                     + "implement AgentsNotSupported to turn this message off");
+        }
+    }
+
+    private void verifyProcessImplementationProvided(Method m) {
+        Class<?>[] params = m.getParameterTypes();
+        if (params.length != 1) {
+            return;
+        }
+        Class<?> param = params[0];
+        if (m.getName().equals("process") && m.getReturnType() == void.class && param.isAssignableFrom(IBaseDataObject.class)) {
+            processMethodImplemented = true;
+        } else if (m.getName().equals("processHeavyDuty") && List.class.isAssignableFrom(m.getReturnType())
+                && param.isAssignableFrom(IBaseDataObject.class)) {
+            heavyDutyMethodImplemented = true;
+        } else if (m.getName().equals("processHeavyDutyBatch") && List.class.isAssignableFrom(m.getReturnType())
+                && param.isAssignableFrom(List.class)) {
+            heavyDutyBatchMethodImplemented = true;
         }
     }
 
