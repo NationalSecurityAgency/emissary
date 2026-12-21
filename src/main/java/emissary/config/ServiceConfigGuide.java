@@ -1003,7 +1003,7 @@ public class ServiceConfigGuide implements Configurator, Serializable {
             final String s = matchingEntries.getFirst();
             final char c = Character.toUpperCase(s.charAt(s.length() - 1));
             final String ss = s.substring(0, s.length() - 1);
-            final long val = switch (c) {
+            return switch (c) {
                 case 'T' -> Long.parseLong(ss) * 1024 * 1024 * 1024 * 1024;
                 case 'G' -> Long.parseLong(ss) * 1024 * 1024 * 1024;
                 case 'M' -> Long.parseLong(ss) * 1024 * 1024;
@@ -1012,8 +1012,6 @@ public class ServiceConfigGuide implements Configurator, Serializable {
                 case '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' -> Long.parseLong(s);
                 default -> dflt;
             };
-
-            return val;
         }
         return dflt;
     }
@@ -1028,7 +1026,7 @@ public class ServiceConfigGuide implements Configurator, Serializable {
     @Override
     public String findCanonicalFileNameEntry(final String theParameter, final String dflt) {
         final String fn = findStringEntry(theParameter, dflt);
-        if (fn != null && fn.length() > 0) {
+        if (fn != null && !fn.isEmpty()) {
             try {
                 return new File(fn).getCanonicalPath();
             } catch (IOException ex) {
@@ -1190,19 +1188,43 @@ public class ServiceConfigGuide implements Configurator, Serializable {
      */
     @Override
     public void merge(final Configurator other) throws IOException {
-        int i = 1;
-
         // First handle the remove entries from "other"
         if (other instanceof ServiceConfigGuide guide) {
             for (final ConfigEntry entry : guide.getRemoveEntries()) {
-                handleNewEntry(entry.getKey(), entry.getValue(), "!=", "<merge>", i++, true);
+                // Process remove entries with the != operator
+                final String parmName = handleReplacements(entry.getKey(), "<merge>", 0);
+                final String sval = handleReplacements(entry.getValue(), "<merge>", 0);
+                final ConfigEntry anEntry = new ConfigEntry(parmName, sval);
+
+                if ("*".equals(sval)) {
+                    removeAllEntries(parmName);
+                    this.values.remove(parmName);
+                } else {
+                    removeEntry(anEntry);
+                    if (sval.equals(this.values.get(parmName))) {
+                        this.values.remove(parmName);
+                    }
+                }
+                this.removeParameters.add(anEntry);
             }
         }
 
-        // Add in new entries from "other" at the top of the list
+        // Collect all entries to merge first, then insert in batch
+        // This preserves the order of entries from the source configuration
+        // Using addAll(0, collection) inserts all elements at position 0 in iteration order
+        final List<ConfigEntry> entriesToMerge = new ArrayList<>();
         for (final ConfigEntry entry : other.getEntries()) {
-            handleNewEntry(entry.getKey(), entry.getValue(), "=", "<merge>", i++, true);
+            final String parmName = handleReplacements(entry.getKey(), "<merge>", 0);
+            final String sval = handleReplacements(entry.getValue(), "<merge>", 0);
+            final ConfigEntry anEntry = new ConfigEntry(parmName, sval);
+            entriesToMerge.add(anEntry);
+
+            // Update the values map with the last value for substitution
+            this.values.put(parmName, sval);
         }
+
+        // Insert all merged entries at position 0, preserving their relative order
+        this.serviceParameters.addAll(0, entriesToMerge);
     }
 
     /**

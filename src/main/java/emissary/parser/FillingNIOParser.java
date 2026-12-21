@@ -12,7 +12,7 @@ import java.nio.channels.SeekableByteChannel;
  */
 public abstract class FillingNIOParser extends NIOSessionParser {
 
-    private final static Logger logger = LoggerFactory.getLogger(FillingNIOParser.class);
+    private static final Logger logger = LoggerFactory.getLogger(FillingNIOParser.class);
 
     /** position of the session start relative to the start of the current chunk */
     protected int sessionStart = 0;
@@ -46,8 +46,7 @@ public abstract class FillingNIOParser extends NIOSessionParser {
         }
 
         try {
-            byte[] b = loadNextRegion(data);
-            return b;
+            return loadNextRegion(data);
 
         } catch (ParserEOFException eof) {
             if (writeOffset - sessionStart > 1) {

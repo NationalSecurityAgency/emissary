@@ -46,7 +46,7 @@ public class FTestServiceConfigGuide extends FunctionalTest {
     @MethodSource("data")
     void testAllConfFiles(String resource) {
         Path underTest = Path.of(resource).toAbsolutePath().normalize();
-        logger.debug("Parsing config file:" + underTest);
+        logger.debug("Parsing config file:{}", underTest);
         assertDoesNotThrow(() -> ConfigUtil.getConfigInfo(underTest.toString()));
     }
 }

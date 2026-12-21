@@ -405,7 +405,7 @@ class PayloadUtilTest extends UnitTest {
      * @return Whether the form is considered valid
      */
     private static boolean isValidFormSetImplementation(String form) {
-        if (form.length() > 0) {
+        if (!form.isEmpty()) {
             for (int i = 0; i < form.length(); i++) {
                 if (!validFormChars.contains(form.charAt(i))) {
                     return false;

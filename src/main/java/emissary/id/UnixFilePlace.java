@@ -129,7 +129,7 @@ public class UnixFilePlace extends IdPlace {
                     currentForm = currentForm.replace(" ", "_");
                 }
 
-                if (this.upcase && currentForm.length() > 0) {
+                if (this.upcase && !currentForm.isEmpty()) {
                     currentForm = currentForm.toUpperCase(Locale.ROOT);
                 }
 

@@ -45,12 +45,14 @@ import static java.nio.charset.StandardCharsets.UTF_8;
  * specific language governing permissions and limitations under the License.
  */
 public class CharsetUtil {
+    // CPD-OFF: This lookup table intentionally contains repeated values.
     private static final int[] trailingBytesForUtF8 = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
             1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5};
+    // CPD-ON
 
     @SuppressWarnings("unused")
     private static final long[] offsetsFromUtF8 = {0x00000000L, 0x00003080L, 0x000e2080L, 0x03c82080L, 0xfa082080L, 0x82082080L};
@@ -116,7 +118,7 @@ public class CharsetUtil {
                     final String converted = new String(byteArray, start, actualEnd - start, charSet);
                     cbuffer = converted.toCharArray();
                 } catch (UnsupportedEncodingException uee) {
-                    logger.warn("Unable to convert to " + charSet);
+                    logger.warn("Unable to convert to {}", charSet);
                     // Convert from Byte Array to Char Array...
                     cbuffer = bytesToLatin1Chars(byteArray, start, actualEnd);
                 }
@@ -136,7 +138,7 @@ public class CharsetUtil {
         try {
             return new String(s.getBytes(StandardCharsets.ISO_8859_1), charSet);
         } catch (UnsupportedEncodingException uue) {
-            logger.warn("Unable to convert to " + charSet);
+            logger.warn("Unable to convert to {}", charSet);
         }
         return s;
     }
@@ -153,7 +155,7 @@ public class CharsetUtil {
         try {
             return new String(data, charSet);
         } catch (UnsupportedEncodingException uue) {
-            logger.warn("Unable to convert to " + charSet);
+            logger.warn("Unable to convert to {}", charSet);
         }
         return null;
     }
@@ -165,8 +167,7 @@ public class CharsetUtil {
      */
     public static char[] byteToCharArray(final byte[] bArray) {
         final String theContent = new String(bArray, UTF_8);
-        final char[] cArray = theContent.toCharArray();
-        return cArray;
+        return theContent.toCharArray();
     }
 
     /**

@@ -89,7 +89,7 @@ public class PkiUtil {
         String realPw;
         if (password.startsWith(FILE_PRE)) {
             final String pth = password.substring(FILE_PRE.length());
-            log.debug("Loading key password from file " + pth);
+            log.debug("Loading key password from file {}", pth);
             try (BufferedReader r = Files.newBufferedReader(Path.of(pth), UTF_8)) {
                 realPw = r.readLine();
             }
