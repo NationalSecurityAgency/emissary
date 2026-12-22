@@ -110,6 +110,7 @@ public class FileDataServer extends Pausable {
 
                 if (!f.exists() || !f.isFile() || !f.canRead()) {
                     reportProblem(f, errDir);
+                    fileList[i] = null;
                     continue;
                 }
 
