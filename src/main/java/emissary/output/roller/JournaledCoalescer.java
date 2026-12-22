@@ -224,7 +224,7 @@ public class JournaledCoalescer implements IJournaler, ICoalescer {
             Journal j = jr.getJournal();
             outputMap.computeIfAbsent(j.getKey(), k -> new ArrayList<>()).add(j);
         } catch (IOException ex) {
-            LOG.error("Unable to load Journal {}, renaming to {}{}", path.toString(), path.toString(), ERROR_EXT, ex);
+            LOG.error("Unable to load Journal {}, renaming to {}{}", path, path, ERROR_EXT, ex);
             renameToError(path);
         }
     }
@@ -306,7 +306,7 @@ public class JournaledCoalescer implements IJournaler, ICoalescer {
             }
             LOG.debug("Successfully appended {} bytes from {} to output file.", offset, p);
         } catch (IOException ex) {
-            LOG.error("Exception attempting to transfer {} bytes from {} to output", offset, p.toString(), ex);
+            LOG.error("Exception attempting to transfer {} bytes from {} to output", offset, p, ex);
             renameToError(p);
             renameToError(journal.getJournalPath());
             rolledOutput.truncate(startPos);
@@ -362,7 +362,7 @@ public class JournaledCoalescer implements IJournaler, ICoalescer {
             Path errorPath = Path.of(path.toString() + ERROR_EXT);
             Files.move(path, errorPath);
         } catch (IOException ex) {
-            LOG.warn("Unable to rename file {}.", path.toString(), ex);
+            LOG.warn("Unable to rename file {}.", path, ex);
         }
     }
 
