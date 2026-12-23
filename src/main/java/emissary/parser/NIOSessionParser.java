@@ -48,7 +48,7 @@ public abstract class NIOSessionParser extends SessionParser {
      * 
      * @param channel the source of data
      */
-    public NIOSessionParser(SeekableByteChannel channel) {
+    protected NIOSessionParser(SeekableByteChannel channel) {
         this.channel = channel;
     }
 
