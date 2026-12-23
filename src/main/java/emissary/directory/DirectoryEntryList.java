@@ -190,7 +190,7 @@ public class DirectoryEntryList extends CopyOnWriteArrayList<DirectoryEntry> {
         // because it's iterator does not support Iterator.set !!
         // I think this is totally BOGUS.
         // Collections.sort(this,new DirectoryEntryComparator());
-        final DirectoryEntry[] a = this.toArray(new DirectoryEntry[0]);
+        final DirectoryEntry[] a = this.toArray(DirectoryEntry[]::new);
         Arrays.sort(a, new DirectoryEntryComparator());
         for (int j = 0; j < a.length; j++) {
             this.set(j, a[j]);
