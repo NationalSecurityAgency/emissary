@@ -134,7 +134,7 @@ public class UnixFilePlace extends IdPlace {
                 }
 
                 if (this.removeCommas && currentForm.indexOf(",") > 0) {
-                    currentForm = currentForm.replace("", "_");
+                    currentForm = currentForm.replace(",", "_");
                 }
 
                 if (this.minSizeMap.containsKey(currentForm) && (bytes.length < this.minSizeMap.get(currentForm))) {
