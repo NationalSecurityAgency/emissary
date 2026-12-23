@@ -31,7 +31,16 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
+import static emissary.core.constants.Configurations.PLACE_HD_PROCESSING_THREADS;
 import static emissary.core.constants.Configurations.PLACE_RESOURCE_LIMIT_MILLIS;
 
 /**
@@ -40,6 +49,8 @@ import static emissary.core.constants.Configurations.PLACE_RESOURCE_LIMIT_MILLIS
  * and operate on it.
  */
 public abstract class ServiceProviderPlace extends DirectoryProviderPlace implements IServiceProviderPlace, ServiceProviderPlaceMBean {
+
+    private static final AtomicLong HEAVY_DUTY_EXECUTOR_IDS = new AtomicLong();
 
     /**
      * Container for all configuration parameters read from the configuration file for this place. The net result is that
@@ -70,6 +81,12 @@ public abstract class ServiceProviderPlace extends DirectoryProviderPlace implem
      */
     protected boolean processMethodImplemented = false;
     protected boolean heavyDutyMethodImplemented = false;
+    protected boolean batchHeavyDutyMethodImplemented = false;
+
+    private int heavyDutyProcessingThreads = 1;
+
+    @Nullable
+    private ExecutorService heavyDutyExecutor;
 
     /**
      * Create a place and register it in the local directory. The default config must contain at least one SERVICE_KEY
@@ -213,6 +230,8 @@ public abstract class ServiceProviderPlace extends DirectoryProviderPlace implem
     protected void setupPlace(@Nullable String theDir, String placeLocation, boolean register) throws IOException {
         super.setupPlace(theDir, placeLocation, register);
 
+        configureHeavyDutyProcessing();
+
         // Set up kff if we need it
         if (this instanceof RehashingPlace || this instanceof MultiFileServerPlace) {
             initKff();
@@ -225,6 +244,15 @@ public abstract class ServiceProviderPlace extends DirectoryProviderPlace implem
 
         // Verify and warn of incorrect process/processHeavyDuty implementation
         verifyProcessImplementationProvided();
+    }
+
+    private void configureHeavyDutyProcessing() {
+        int configuredThreads = configG == null ? 1 : configG.findIntEntry(PLACE_HD_PROCESSING_THREADS, 1);
+        if (configuredThreads < 1) {
+            slogger.warn("{} must be at least 1; using serial heavy duty processing", PLACE_HD_PROCESSING_THREADS);
+            configuredThreads = 1;
+        }
+        heavyDutyProcessingThreads = configuredThreads;
     }
 
     /**
@@ -268,21 +296,15 @@ public abstract class ServiceProviderPlace extends DirectoryProviderPlace implem
 
         List<IBaseDataObject> list = new ArrayList<>();
 
-        // For each incoming payload object
-        for (IBaseDataObject dataObject : payloadList) {
-            try {
-                // Process the payload item
-                List<IBaseDataObject> l = agentProcessHeavyDuty(dataObject);
-                if (!l.isEmpty()) {
-                    dataObject.setNumChildren(dataObject.getNumChildren() + l.size());
-                }
+        if (batchHeavyDutyMethodImplemented) {
+            return invokeBatchProcessing(payloadList);
+        }
 
-                // Accumulate results in a list to return
-                list.addAll(l);
-            } catch (Exception e) {
-                logger.error("Place.process exception", e);
-                dataObject.addProcessingError("agentProcessHD(" + keys.getFirst() + "): " + e);
-                dataObject.replaceCurrentForm(Form.ERROR);
+        if (heavyDutyProcessingThreads > 1 && payloadList.size() > 1) {
+            list.addAll(processHeavyDutyItemsInParallel(payloadList));
+        } else {
+            for (IBaseDataObject dataObject : payloadList) {
+                list.addAll(processSingleHeavyDuty(dataObject));
             }
         }
 
@@ -314,6 +336,145 @@ public abstract class ServiceProviderPlace extends DirectoryProviderPlace implem
             logger.error("Place.process threw:", e);
             throw e;
         }
+    }
+
+    private List<IBaseDataObject> invokeBatchProcessing(List<IBaseDataObject> payloadList) throws Exception {
+        Map<String, String> previousContext = MDC.getCopyOfContextMap();
+        try {
+            if (!payloadList.isEmpty()) {
+                MDC.put(MDCConstants.SHORT_NAME, payloadList.getFirst().shortName());
+            }
+            MDC.put(MDCConstants.SERVICE_LOCATION, getKey());
+
+            List<List<IBaseDataObject>> sproutsByPayload = processHeavyDutyBatch(List.copyOf(payloadList));
+            if (sproutsByPayload == null || sproutsByPayload.size() != payloadList.size()) {
+                throw new IllegalStateException("processHeavyDutyBatch must return one result list per input payload");
+            }
+            for (int i = 0; i < sproutsByPayload.size(); i++) {
+                if (sproutsByPayload.get(i) == null) {
+                    throw new IllegalStateException("processHeavyDutyBatch returned a null result list for " + payloadList.get(i).shortName());
+                }
+            }
+
+            List<IBaseDataObject> allSprouts = new ArrayList<>();
+            for (int i = 0; i < payloadList.size(); i++) {
+                IBaseDataObject payload = payloadList.get(i);
+                List<IBaseDataObject> sprouts = sproutsByPayload.get(i);
+                if (!sprouts.isEmpty()) {
+                    payload.setNumChildren(payload.getNumChildren() + sprouts.size());
+                }
+                rehash(payload);
+                allSprouts.addAll(sprouts);
+            }
+
+            if (logger.isDebugEnabled()) {
+                for (IBaseDataObject d : allSprouts) {
+                    logger.debug("Returning child {} -> {}", d.shortName(), d.getAllCurrentForms());
+                }
+            }
+            return allSprouts;
+        } finally {
+            restoreMdcContext(previousContext);
+        }
+    }
+
+    private List<IBaseDataObject> processSingleHeavyDuty(IBaseDataObject dataObject) {
+        try {
+            List<IBaseDataObject> sprouts = agentProcessHeavyDuty(dataObject);
+            if (!sprouts.isEmpty()) {
+                dataObject.setNumChildren(dataObject.getNumChildren() + sprouts.size());
+            }
+            return sprouts;
+        } catch (Exception e) {
+            logger.error("Place.process exception", e);
+            dataObject.addProcessingError("agentProcessHD(" + keys.getFirst() + "): " + e);
+            dataObject.replaceCurrentForm(Form.ERROR);
+            return Collections.emptyList();
+        }
+    }
+
+    private List<IBaseDataObject> processHeavyDutyItemsInParallel(List<IBaseDataObject> payloadList) throws Exception {
+        MobileAgent agent = getAgent();
+        Map<String, String> context = MDC.getCopyOfContextMap();
+        List<IBaseDataObject> sprouts = new ArrayList<>();
+        for (int start = 0; start < payloadList.size(); start += heavyDutyProcessingThreads) {
+            int end = (int) Math.min((long) start + heavyDutyProcessingThreads, payloadList.size());
+            List<Callable<List<IBaseDataObject>>> tasks = new ArrayList<>(end - start);
+            for (int i = start; i < end; i++) {
+                IBaseDataObject payload = payloadList.get(i);
+                tasks.add(() -> {
+                    String threadName = Thread.currentThread().getName();
+                    Namespace.bind(threadName, agent);
+                    try {
+                        if (context == null) {
+                            MDC.clear();
+                        } else {
+                            MDC.setContextMap(context);
+                        }
+                        return processSingleHeavyDuty(payload);
+                    } finally {
+                        MDC.clear();
+                        Namespace.unbind(threadName);
+                    }
+                });
+            }
+
+            List<Future<List<IBaseDataObject>>> futures;
+            try {
+                futures = getHeavyDutyExecutor().invokeAll(tasks);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw e;
+            }
+            for (Future<List<IBaseDataObject>> future : futures) {
+                try {
+                    sprouts.addAll(future.get());
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw e;
+                } catch (ExecutionException e) {
+                    Throwable cause = e.getCause();
+                    if (cause instanceof Exception exception) {
+                        throw exception;
+                    }
+                    if (cause instanceof Error error) {
+                        throw error;
+                    }
+                    throw new IllegalStateException("Unexpected failure while processing a heavy duty batch", cause);
+                }
+            }
+        }
+        return sprouts;
+    }
+
+    private synchronized ExecutorService getHeavyDutyExecutor() {
+        if (heavyDutyExecutor == null) {
+            long executorId = HEAVY_DUTY_EXECUTOR_IDS.incrementAndGet();
+            AtomicInteger threadIds = new AtomicInteger();
+            String threadPrefix = "Emissary-HD-" + getPlaceName() + "-" + executorId + "-";
+            heavyDutyExecutor = Executors.newFixedThreadPool(heavyDutyProcessingThreads, task -> {
+                Thread thread = new Thread(task, threadPrefix + threadIds.incrementAndGet());
+                thread.setDaemon(true);
+                return thread;
+            });
+        }
+        return heavyDutyExecutor;
+    }
+
+    private static void restoreMdcContext(@Nullable Map<String, String> context) {
+        if (context == null) {
+            MDC.clear();
+        } else {
+            MDC.setContextMap(context);
+        }
+    }
+
+    @Override
+    public void shutDown() {
+        if (heavyDutyExecutor != null) {
+            heavyDutyExecutor.shutdown();
+        }
+        super.shutDown();
     }
 
     /**
@@ -359,6 +520,12 @@ public abstract class ServiceProviderPlace extends DirectoryProviderPlace implem
         if (processMethodImplemented) {
             process(payload);
             return Collections.emptyList();
+        } else if (batchHeavyDutyMethodImplemented) {
+            List<List<IBaseDataObject>> results = processHeavyDutyBatch(Collections.singletonList(payload));
+            if (results == null || results.size() != 1 || results.getFirst() == null) {
+                throw new IllegalStateException("processHeavyDutyBatch must return one non-null result list for one input payload");
+            }
+            return results.getFirst();
         } else {
             throw new IllegalStateException("Neither process nor processHeavyDuty appears to be implemented");
         }
@@ -369,6 +536,14 @@ public abstract class ServiceProviderPlace extends DirectoryProviderPlace implem
      * declaring class.
      */
     protected void verifyProcessImplementationProvided() {
+
+        try {
+            Method batchMethod = this.getClass().getMethod("processHeavyDutyBatch", List.class);
+            batchHeavyDutyMethodImplemented = batchMethod.getDeclaringClass() != IServiceProviderPlace.class;
+        } catch (NoSuchMethodException e) {
+            // IServiceProviderPlace declares this method, so this should not happen.
+            logger.error("Could not inspect processHeavyDutyBatch implementation", e);
+        }
 
         Class<?> c = this.getClass();
         while (!c.isAssignableFrom(ServiceProviderPlace.class)) {
@@ -384,6 +559,10 @@ public abstract class ServiceProviderPlace extends DirectoryProviderPlace implem
                         heavyDutyMethodImplemented = true;
                     }
                 }
+            }
+
+            if (batchHeavyDutyMethodImplemented) {
+                heavyDutyMethodImplemented = true;
             }
 
             if (heavyDutyMethodImplemented || processMethodImplemented) {

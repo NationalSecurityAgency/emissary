@@ -111,6 +111,24 @@ public interface IServiceProviderPlace {
     List<IBaseDataObject> processHeavyDuty(IBaseDataObject payload) throws ResourceException;
 
     /**
+     * Process a group of payloads together. A {@link ServiceProviderPlace} invokes this hook when a place overrides it. The
+     * returned list must contain one entry for each input payload, in input order; each entry contains the sprouts produced
+     * by that payload. The payload list is unmodifiable, though the payloads themselves remain mutable. The hook takes
+     * precedence over {@code PLACE_HD_PROCESSING_THREADS}. The default implementation preserves the existing per-payload
+     * processing behavior.
+     *
+     * @param payloads payloads to process
+     * @return sprouts grouped by their input payload
+     */
+    default List<List<IBaseDataObject>> processHeavyDutyBatch(List<IBaseDataObject> payloads) throws ResourceException {
+        List<List<IBaseDataObject>> results = new ArrayList<>(payloads.size());
+        for (IBaseDataObject payload : payloads) {
+            results.add(processHeavyDuty(payload));
+        }
+        return results;
+    }
+
+    /**
      * Override point for non-HD agent calls
      * 
      * @param payload the payload to be processed

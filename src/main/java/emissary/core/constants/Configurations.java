@@ -9,6 +9,8 @@ public class Configurations {
     public static final String NEW_FORM = "NEW_FORM";
     public static final String OUTPUT_FORM = "OUTPUT_FORM";
     public static final String PLACE_RESOURCE_LIMIT_MILLIS = "PLACE_RESOURCE_LIMIT_MILLIS";
+    /** Maximum number of concurrent HD payloads for thread-safe places; defaults to one. */
+    public static final String PLACE_HD_PROCESSING_THREADS = "PLACE_HD_PROCESSING_THREADS";
 
     // reserved config keys for service/place creation
     public static final String PLACE_NAME = "PLACE_NAME";

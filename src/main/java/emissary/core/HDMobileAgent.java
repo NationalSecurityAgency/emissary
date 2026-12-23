@@ -17,6 +17,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -203,8 +204,8 @@ public class HDMobileAgent extends MobileAgent {
      * The main control loop to determine and go through an itinerary Since we have a list of payload object that can
      * potentially grow at every place we visit, we need to iterate over them until we get done but we cannot use a normal
      * iterator which will throw an exception if the underlying collection mutates while iterating. So we make the selection
-     * of the first payload that needs work, find the place for it, process all other payloads that have the same form and
-     * lastPlace, then move on.
+     * of the first payload that needs work, find the place for it, process all other payloads that have the same form, file
+     * type, and last place visited, then move on.
      */
     @Override
     protected void agentControl(final IServiceProviderPlace currentPlaceArg) {
@@ -227,6 +228,7 @@ public class HDMobileAgent extends MobileAgent {
             // Remember the payload's form and last place before
             // doing the processing
             final String primaryCurrentForm = mypayload.currentForm();
+            final String primaryFileType = mypayload.getFileType();
             final DirectoryEntry primaryLastEntry = mypayload.getLastPlaceVisited();
 
             if (logger.isDebugEnabled()) {
@@ -253,13 +255,14 @@ public class HDMobileAgent extends MobileAgent {
                     final List<IBaseDataObject> toBeProcessed = new ArrayList<>();
                     toBeProcessed.add(mypayload);
 
-                    // Add any other payload that has the same current form
-                    // and last place visited as this one while we are here...
+                    // Add any other payload that has the same current form, file type, and last place visited as this one
+                    // while we are here...
                     for (final IBaseDataObject slug : this.payloadList) {
                         final DirectoryEntry slugLastPlaceVisited = slug.getLastPlaceVisited();
 
                         if (!slug.equals(mypayload)
                                 && slug.searchCurrentForm(primaryCurrentForm) > -1
+                                && Objects.equals(slug.getFileType(), primaryFileType)
                                 && ((primaryLastEntry == null && slugLastPlaceVisited == null) || (primaryLastEntry != null
                                         && slugLastPlaceVisited != null && slugLastPlaceVisited.getKey().equals(primaryLastEntry.getKey())))) {
                             // We don't need to call getNextKey but do
