@@ -5,35 +5,21 @@ import jakarta.annotation.Nullable;
 /**
  * Record offset and length of something in an array
  */
-public class PositionRecord {
-
-    private long position;
-    private long length;
-
-    /**
-     * position and length of something important in a data structure
-     */
-    public PositionRecord(long position, long length) {
-        this.position = position;
-        this.length = length;
-    }
+public record PositionRecord(long position, long length) {
 
     /**
      * Take an array of two ints for start and length
-     * 
+     *
      * @param posAndLen Position at 0 and Length at 1
      */
     public PositionRecord(@Nullable long[] posAndLen) {
-        if (posAndLen != null && posAndLen.length == 2) {
-            this.position = posAndLen[0];
-            this.length = posAndLen[1];
-        }
+        this(posAndLen != null && posAndLen.length == 2 ? posAndLen[0] : 0L,
+                posAndLen != null && posAndLen.length == 2 ? posAndLen[1] : 0L);
     }
-
 
     /**
      * Starting position of data
-     * 
+     *
      * @return a long with the position
      */
     public long getPosition() {
@@ -42,7 +28,7 @@ public class PositionRecord {
 
     /**
      * Length of data
-     * 
+     *
      * @return a long with the length
      */
     public long getLength() {
@@ -51,7 +37,7 @@ public class PositionRecord {
 
     /**
      * Pseudo property
-     * 
+     *
      * @return a long that is position + length
      */
     public long getEnd() {
