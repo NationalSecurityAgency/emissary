@@ -81,18 +81,57 @@ The [MobileAgent](src/main/java/emissary/core/MobileAgent.java) processing loop 
 
 To identify which [ServiceProviderPlace](src/main/java/emissary/place/ServiceProviderPlace.java) the [MobileAgent](src/main/java/emissary/core/MobileAgent.java) will visit next, it calls _getNextKey()_
 
-#### Batch processing
+#### Batch and parallel heavy-duty processing
 
-`HDMobileAgent` groups sibling payloads for heavy-duty processing. A place can override `processHeavyDutyBatch(List<IBaseDataObject>)`
-to process a group together. It returns one sprouts list per input payload, in the same order, so the framework can retain
-parent-to-sprout associations and update child counts.
+This branch adds sibling batching and bounded per-payload parallel processing to `HDMobileAgent` and
+`ServiceProviderPlace`. The agent groups payloads by current form, file type, and last place visited. A place can override
+`processHeavyDutyBatch(List<IBaseDataObject>)`; the hook returns one sprouts list per input, in input order, so parent
+associations and child counts remain accurate. Without a custom batch hook, `PLACE_HD_PROCESSING_THREADS` configures the
+per-payload worker pool and defaults to one thread. Custom batch hooks control their own concurrency.
 
-`CoordinationPlace` forwards sibling groups to coordinated places that enable batch processing or parallel per-payload
-processing. Places that do not opt in continue through the existing per-payload path. Coordination still applies its
-continue, skip, output-form, sprout, cleanup, and exception hooks to each payload.
+`CoordinationPlace` supports sibling batches while keeping its configured child places sequential. The default
+`COORDINATION_BATCH_PROCESSING` value is `false`, preserving end-to-end processing for each payload. Setting it to `true`
+opts into stage-major processing when a child supports batching: all selected siblings pass through one child before the
+next child starts. A custom batch hook exception applies to the selected group because the framework cannot identify the
+failing input. Worker shutdown waits up to five seconds for active work before interrupting remaining workers.
 
-Parallel per-payload processing is configured with `PLACE_HD_PROCESSING_THREADS`; the default is one thread. Places should
-raise this setting only when their processing is safe to run concurrently.
+#### How to batch and parallelize heavy-duty processing
+
+Use a custom batch hook when a place can process a group more efficiently than separate payloads. Override
+`processHeavyDutyBatch` and return one sprouts list for every input payload, in the same order. The outer list maintains
+the parent-to-sprout mapping used for child counts. When the framework invokes the hook, the input list is unmodifiable,
+though its payloads can be changed.
+
+The sketch below uses a place-specific `processOne` helper that returns one payload's sprouts; implement that helper with
+your place's per-payload work. See [`BatchToUpperPlace`](src/main/java/emissary/place/sample/BatchToUpperPlace.java) for a
+complete example.
+
+```java
+@Override
+public List<List<IBaseDataObject>> processHeavyDutyBatch(List<IBaseDataObject> payloads) {
+    List<List<IBaseDataObject>> sproutsByPayload = new ArrayList<>(payloads.size());
+    for (IBaseDataObject payload : payloads) {
+        sproutsByPayload.add(processOne(payload)); // Return this payload's sprouts.
+    }
+    return sproutsByPayload;
+}
+```
+
+A custom batch hook takes precedence over the framework worker pool. If the hook can isolate an input failure, mark that
+payload with an error and return an empty sprouts list for it. Throwing from the hook fails the selected group because the
+framework cannot identify the failing input.
+
+For independent, thread-safe payload work, set `PLACE_HD_PROCESSING_THREADS` in the place configuration to the maximum
+number of workers, for example `PLACE_HD_PROCESSING_THREADS = "4"`. The default is one worker. The framework processes
+payloads concurrently within that limit and returns results in input order. See
+[`ParallelDelayPlace`](src/main/java/emissary/place/sample/ParallelDelayPlace.java) for a working parallel place.
+
+To pass sibling payloads through a `CoordinationPlace` as a batch, set `COORDINATION_BATCH_PROCESSING = "true"` in its
+configuration. It defaults to `false`, which keeps each payload's full coordination path together. When enabled and a
+child supports batching, the coordinator visits its children in configured order and sends selected siblings through each
+child before advancing to the next. Use this setting when stage-major side effects are acceptable. Configured child places
+execute sequentially; an individual child can still process siblings concurrently if its batch hook or worker configuration
+does so.
 
 ### Stages
 

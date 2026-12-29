@@ -6,17 +6,21 @@ import emissary.config.ServiceConfigGuide;
 import emissary.core.BaseDataObject;
 import emissary.core.DataObjectFactory;
 import emissary.core.EmissaryException;
+import emissary.core.Form;
 import emissary.core.HDMobileAgent;
 import emissary.core.IBaseDataObject;
 import emissary.core.Namespace;
+import emissary.core.NamespaceException;
 import emissary.directory.DirectoryEntry;
 import emissary.directory.KeyManipulator;
+import emissary.log.MDCConstants;
 import emissary.test.core.junit5.UnitTest;
 
 import jakarta.annotation.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.MDC;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -25,13 +29,20 @@ import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.BrokenBarrierException;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static emissary.core.constants.Configurations.PLACE_HD_PROCESSING_THREADS;
 import static java.nio.charset.StandardCharsets.UTF_8;
@@ -39,6 +50,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -673,6 +685,217 @@ class ServiceProviderPlaceTest extends UnitTest {
         }
     }
 
+    @Test
+    void customBatchHookReceivesImmutableInputsAndMapsSproutsToParentsInOrder() throws Exception {
+        BatchHookPlace batchPlace = new BatchHookPlace(heavyDutyConfig("BatchHookPlace", 1), BatchHookResult.VALID);
+        List<IBaseDataObject> payloads = List.of(
+                batchPayload("first"),
+                batchPayload("second"));
+
+        try {
+            List<IBaseDataObject> sprouts = batchPlace.agentProcessHeavyDuty(payloads);
+
+            assertEquals(1, batchPlace.getBatchCalls());
+            assertTrue(batchPlace.wasInputUnmodifiable());
+            assertEquals(List.of("first", "second"), batchPlace.getInputOrder());
+            assertEquals(List.of("first-child", "second-child-a", "second-child-b"),
+                    sprouts.stream().map(IBaseDataObject::shortName).toList());
+            assertEquals(List.of(1, 2), payloads.stream().map(IBaseDataObject::getNumChildren).toList());
+        } finally {
+            batchPlace.shutDown();
+        }
+    }
+
+    @Test
+    void customBatchHookRejectsMissingOrNullPerPayloadResults() throws Exception {
+        List<IBaseDataObject> payloads = List.of(batchPayload("first"), batchPayload("second"));
+        for (BatchHookResult result : List.of(BatchHookResult.WRONG_SIZE, BatchHookResult.NULL_GROUP)) {
+            BatchHookPlace batchPlace = new BatchHookPlace(heavyDutyConfig("MalformedBatchPlace", 1), result);
+            try {
+                assertThrows(IllegalStateException.class, () -> batchPlace.agentProcessHeavyDutyBatch(payloads));
+            } finally {
+                batchPlace.shutDown();
+            }
+        }
+    }
+
+    @Test
+    void customBatchHookExceptionFailsTheWholeSelectedGroup() throws Exception {
+        BatchHookPlace batchPlace = new BatchHookPlace(heavyDutyConfig("FailedBatchPlace", 1), BatchHookResult.THROW);
+        try {
+            assertThrows(IllegalArgumentException.class,
+                    () -> batchPlace.agentProcessHeavyDutyBatch(List.of(batchPayload("first"), batchPayload("second"))));
+            assertEquals(1, batchPlace.getBatchCalls());
+        } finally {
+            batchPlace.shutDown();
+        }
+    }
+
+    @Test
+    void oneWorkerFailureMarksOnlyItsPayloadAndWorkerContextIsCleanedUp() throws Exception {
+        ParallelPlace parallelPlace = new ParallelPlace(heavyDutyConfig("FailingParallelPlace", 2));
+        List<IBaseDataObject> payloads = List.of(batchPayload("fail"), batchPayload("ok"));
+        String agentBinding = Thread.currentThread().getName();
+        Map<String, String> originalMdc = MDC.getCopyOfContextMap();
+        Namespace.bind(agentBinding, new HDMobileAgent());
+        MDC.put(MDCConstants.SHORT_NAME, "caller-context");
+
+        try {
+            List<IBaseDataObject> sprouts = parallelPlace.agentProcessHeavyDuty(payloads);
+
+            assertEquals(1, sprouts.size());
+            assertEquals("ok", sprouts.getFirst().getParameterAsString("SOURCE_ID"));
+            assertEquals(Form.ERROR, payloads.getFirst().currentForm());
+            assertTrue(payloads.getFirst().getProcessingError().contains("expected worker failure"));
+            assertEquals(0, payloads.getFirst().getNumChildren());
+            assertEquals(1, payloads.getLast().getNumChildren());
+            assertEquals(2, parallelPlace.getNamespaceBindings());
+            assertEquals(Set.of(payloads.getFirst().shortName(), payloads.getLast().shortName()), Set.copyOf(parallelPlace.getWorkerShortNames()));
+            assertEquals("caller-context", MDC.get(MDCConstants.SHORT_NAME));
+            for (String workerName : parallelPlace.getWorkerThreadNames()) {
+                assertThrows(NamespaceException.class, () -> Namespace.lookup(workerName));
+            }
+        } finally {
+            if (originalMdc == null) {
+                MDC.clear();
+            } else {
+                MDC.setContextMap(originalMdc);
+            }
+            Namespace.unbind(agentBinding);
+            parallelPlace.shutDown();
+        }
+    }
+
+    @Test
+    void parallelWorkersDoNotLeakMdcBetweenPayloads() throws Exception {
+        ContextCheckingParallelPlace parallelPlace = new ContextCheckingParallelPlace(heavyDutyConfig("MdcParallelPlace", 2));
+        List<IBaseDataObject> payloads = List.of(batchPayload("one"), batchPayload("two"), batchPayload("three"), batchPayload("four"));
+        String agentBinding = Thread.currentThread().getName();
+        Map<String, String> originalMdc = MDC.getCopyOfContextMap();
+        Namespace.bind(agentBinding, new HDMobileAgent());
+        MDC.put(MDCConstants.SHORT_NAME, "caller-context");
+
+        try {
+            parallelPlace.agentProcessHeavyDuty(payloads);
+
+            assertEquals(List.of("<absent>", "<absent>", "<absent>", "<absent>"), parallelPlace.getDirtyContextValues());
+            assertEquals(2, parallelPlace.getWorkerThreadNames().size());
+            assertEquals("caller-context", MDC.get(MDCConstants.SHORT_NAME));
+            for (String workerName : parallelPlace.getWorkerThreadNames()) {
+                assertThrows(NamespaceException.class, () -> Namespace.lookup(workerName));
+            }
+        } finally {
+            if (originalMdc == null) {
+                MDC.clear();
+            } else {
+                MDC.setContextMap(originalMdc);
+            }
+            Namespace.unbind(agentBinding);
+            parallelPlace.shutDown();
+        }
+    }
+
+    @Test
+    void interruptingParallelBatchRestoresCallerInterruptAndStopsWorkers() throws IOException, InterruptedException {
+        InterruptibleParallelPlace parallelPlace = new InterruptibleParallelPlace(heavyDutyConfig("InterruptedParallelPlace", 2));
+        List<IBaseDataObject> payloads = List.of(batchPayload("one"), batchPayload("two"));
+        CountDownLatch callerFinished = new CountDownLatch(1);
+        AtomicReference<Throwable> callerFailure = new AtomicReference<>();
+        AtomicBoolean callerInterruptRestored = new AtomicBoolean();
+        Thread caller = new Thread(() -> {
+            Namespace.bind(Thread.currentThread().getName(), new HDMobileAgent());
+            try {
+                parallelPlace.agentProcessHeavyDuty(payloads);
+            } catch (Throwable failure) {
+                callerFailure.set(failure);
+                callerInterruptRestored.set(Thread.currentThread().isInterrupted());
+            } finally {
+                Namespace.unbind(Thread.currentThread().getName());
+                callerFinished.countDown();
+            }
+        }, "interrupted-batch-caller");
+
+        try {
+            caller.start();
+            assertTrue(parallelPlace.awaitWorkersStarted(5, TimeUnit.SECONDS));
+            interruptThread(caller);
+            assertTrue(callerFinished.await(5, TimeUnit.SECONDS));
+            assertInstanceOf(InterruptedException.class, callerFailure.get());
+            assertTrue(callerInterruptRestored.get());
+            assertTrue(parallelPlace.awaitWorkerInterrupts(5, TimeUnit.SECONDS));
+        } finally {
+            caller.join(5000);
+            parallelPlace.shutDown();
+        }
+    }
+
+    @Test
+    void shutdownWaitsForActiveBatchWorkersAndTerminatesTheExecutor() throws IOException, InterruptedException {
+        BlockingParallelPlace parallelPlace = new BlockingParallelPlace(heavyDutyConfig("LifecycleParallelPlace", 2));
+        List<IBaseDataObject> payloads = List.of(batchPayload("one"), batchPayload("two"));
+        CountDownLatch callerFinished = new CountDownLatch(1);
+        CountDownLatch shutdownStarted = new CountDownLatch(1);
+        CountDownLatch shutdownFinished = new CountDownLatch(1);
+        AtomicReference<Throwable> callerFailure = new AtomicReference<>();
+        Thread caller = new Thread(() -> {
+            Namespace.bind(Thread.currentThread().getName(), new HDMobileAgent());
+            try {
+                parallelPlace.agentProcessHeavyDuty(payloads);
+            } catch (Throwable failure) {
+                callerFailure.set(failure);
+            } finally {
+                Namespace.unbind(Thread.currentThread().getName());
+                callerFinished.countDown();
+            }
+        }, "lifecycle-batch-caller");
+        Thread shutdown = new Thread(() -> {
+            shutdownStarted.countDown();
+            parallelPlace.shutDown();
+            shutdownFinished.countDown();
+        }, "lifecycle-place-shutdown");
+
+        try {
+            caller.start();
+            assertTrue(parallelPlace.awaitWorkersStarted(5, TimeUnit.SECONDS));
+            shutdown.start();
+            assertTrue(shutdownStarted.await(5, TimeUnit.SECONDS));
+            assertFalse(shutdownFinished.await(100, TimeUnit.MILLISECONDS), "shutdown should wait for active workers");
+            parallelPlace.releaseWorkers();
+
+            assertTrue(callerFinished.await(5, TimeUnit.SECONDS));
+            assertTrue(shutdownFinished.await(5, TimeUnit.SECONDS));
+            assertNull(callerFailure.get());
+            shutdown.join(5000);
+            for (Thread worker : parallelPlace.getWorkerThreads()) {
+                assertFalse(worker.isAlive(), "worker should stop after place shutdown");
+                assertThrows(NamespaceException.class, () -> Namespace.lookup(worker.getName()));
+            }
+        } finally {
+            parallelPlace.releaseWorkers();
+            caller.join(5000);
+            shutdown.join(7000);
+            parallelPlace.shutDown();
+        }
+    }
+
+    private static Configurator heavyDutyConfig(String placeName, int workers) {
+        Configurator config = new ServiceConfigGuide();
+        config.addEntry("SERVICE_KEY", "CFGTEST.ID.CFG_TEST_PLACE.http://localhost:8001/" + placeName);
+        config.addEntry(PLACE_HD_PROCESSING_THREADS, Integer.toString(workers));
+        return config;
+    }
+
+    private static IBaseDataObject batchPayload(String id) {
+        IBaseDataObject payload = DataObjectFactory.getInstance(new byte[0], id, "text");
+        payload.setParameter("INPUT_ID", id);
+        return payload;
+    }
+
+    @SuppressWarnings("Interruption") // The worker interruption is the behavior under test.
+    private static void interruptThread(Thread thread) {
+        thread.interrupt();
+    }
+
     private static final class PlaceTest extends ServiceProviderPlace {
 
         public PlaceTest() throws IOException {
@@ -710,6 +933,9 @@ class ServiceProviderPlaceTest extends UnitTest {
         private final CyclicBarrier twoPayloadsStarted = new CyclicBarrier(2);
         private final AtomicInteger concurrentCalls = new AtomicInteger();
         private final AtomicInteger maximumConcurrentCalls = new AtomicInteger();
+        private final AtomicInteger namespaceBindings = new AtomicInteger();
+        private final Set<String> workerThreadNames = ConcurrentHashMap.newKeySet();
+        private final List<String> workerShortNames = Collections.synchronizedList(new ArrayList<>());
 
         ParallelPlace(Configurator config) throws IOException {
             super(config);
@@ -717,10 +943,24 @@ class ServiceProviderPlaceTest extends UnitTest {
 
         @Override
         public List<IBaseDataObject> processHeavyDuty(IBaseDataObject payload) {
+            String workerName = Thread.currentThread().getName();
+            workerThreadNames.add(workerName);
+            try {
+                if (Namespace.lookup(workerName) instanceof HDMobileAgent) {
+                    namespaceBindings.incrementAndGet();
+                }
+            } catch (NamespaceException ignored) {
+                // The test asserts that every worker had its agent context bound.
+            }
+            workerShortNames.add(MDC.get(MDCConstants.SHORT_NAME));
+            MDC.put("test.worker.dirty", "worker-context");
             int activeCalls = concurrentCalls.incrementAndGet();
             maximumConcurrentCalls.accumulateAndGet(activeCalls, Math::max);
             try {
                 twoPayloadsStarted.await(5, TimeUnit.SECONDS);
+                if ("fail".equals(payload.getParameterAsString("INPUT_ID"))) {
+                    throw new IllegalStateException("expected worker failure");
+                }
                 IBaseDataObject sprout = DataObjectFactory.getInstance(new byte[0], "child-" + payload.getParameterAsString("INPUT_ID"), "text");
                 sprout.setParameter("SOURCE_ID", payload.getParameterAsString("INPUT_ID"));
                 return List.of(sprout);
@@ -736,6 +976,190 @@ class ServiceProviderPlaceTest extends UnitTest {
 
         int getMaximumConcurrentCalls() {
             return maximumConcurrentCalls.get();
+        }
+
+        int getNamespaceBindings() {
+            return namespaceBindings.get();
+        }
+
+        Set<String> getWorkerThreadNames() {
+            return Set.copyOf(workerThreadNames);
+        }
+
+        List<String> getWorkerShortNames() {
+            synchronized (workerShortNames) {
+                return List.copyOf(workerShortNames);
+            }
+        }
+    }
+
+    private enum BatchHookResult {
+        VALID, WRONG_SIZE, NULL_GROUP, THROW
+    }
+
+    private static final class BatchHookPlace extends ServiceProviderPlace {
+        private final BatchHookResult result;
+        private final AtomicInteger batchCalls = new AtomicInteger();
+        private final AtomicBoolean inputUnmodifiable = new AtomicBoolean();
+        private final List<String> inputOrder = Collections.synchronizedList(new ArrayList<>());
+
+        BatchHookPlace(Configurator config, BatchHookResult result) throws IOException {
+            super(config);
+            this.result = result;
+        }
+
+        @Override
+        public List<List<IBaseDataObject>> processHeavyDutyBatch(List<IBaseDataObject> payloads) {
+            batchCalls.incrementAndGet();
+            try {
+                payloads.add(payloads.getFirst());
+            } catch (UnsupportedOperationException expected) {
+                inputUnmodifiable.set(true);
+            }
+            payloads.forEach(payload -> inputOrder.add(payload.getParameterAsString("INPUT_ID")));
+
+            if (result == BatchHookResult.THROW) {
+                throw new IllegalArgumentException("expected batch-wide failure");
+            }
+            if (result == BatchHookResult.WRONG_SIZE) {
+                return List.of(List.of());
+            }
+            if (result == BatchHookResult.NULL_GROUP) {
+                return Arrays.asList(List.of(), null);
+            }
+
+            List<List<IBaseDataObject>> sprouts = new ArrayList<>();
+            for (IBaseDataObject payload : payloads) {
+                String id = payload.getParameterAsString("INPUT_ID");
+                if ("first".equals(id)) {
+                    sprouts.add(List.of(DataObjectFactory.getInstance(new byte[0], "first-child", "text")));
+                } else {
+                    sprouts.add(List.of(
+                            DataObjectFactory.getInstance(new byte[0], "second-child-a", "text"),
+                            DataObjectFactory.getInstance(new byte[0], "second-child-b", "text")));
+                }
+            }
+            return sprouts;
+        }
+
+        int getBatchCalls() {
+            return batchCalls.get();
+        }
+
+        boolean wasInputUnmodifiable() {
+            return inputUnmodifiable.get();
+        }
+
+        List<String> getInputOrder() {
+            synchronized (inputOrder) {
+                return List.copyOf(inputOrder);
+            }
+        }
+    }
+
+    private static final class InterruptibleParallelPlace extends ServiceProviderPlace {
+        private final CountDownLatch workersStarted = new CountDownLatch(2);
+        private final CountDownLatch workerInterrupts = new CountDownLatch(2);
+
+        InterruptibleParallelPlace(Configurator config) throws IOException {
+            super(config);
+        }
+
+        @Override
+        public List<IBaseDataObject> processHeavyDuty(IBaseDataObject payload) {
+            workersStarted.countDown();
+            try {
+                new CountDownLatch(1).await(5, TimeUnit.SECONDS);
+                return List.of();
+            } catch (InterruptedException expected) {
+                workerInterrupts.countDown();
+                Thread.currentThread().interrupt();
+                return List.of();
+            }
+        }
+
+        boolean awaitWorkersStarted(long timeout, TimeUnit unit) throws InterruptedException {
+            return workersStarted.await(timeout, unit);
+        }
+
+        boolean awaitWorkerInterrupts(long timeout, TimeUnit unit) throws InterruptedException {
+            return workerInterrupts.await(timeout, unit);
+        }
+    }
+
+    private static final class ContextCheckingParallelPlace extends ServiceProviderPlace {
+        private final CyclicBarrier twoPayloadsStarted = new CyclicBarrier(2);
+        private final Set<String> workerThreadNames = ConcurrentHashMap.newKeySet();
+        private final List<String> dirtyContextValues = Collections.synchronizedList(new ArrayList<>());
+
+        ContextCheckingParallelPlace(Configurator config) throws IOException {
+            super(config);
+        }
+
+        @Override
+        public List<IBaseDataObject> processHeavyDuty(IBaseDataObject payload) {
+            workerThreadNames.add(Thread.currentThread().getName());
+            String dirtyContext = MDC.get("test.worker.dirty");
+            dirtyContextValues.add(dirtyContext == null ? "<absent>" : dirtyContext);
+            MDC.put("test.worker.dirty", payload.getParameterAsString("INPUT_ID"));
+            try {
+                twoPayloadsStarted.await(5, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new AssertionError("workers were interrupted while checking MDC isolation", e);
+            } catch (BrokenBarrierException | TimeoutException e) {
+                throw new AssertionError("configured workers did not reach the MDC isolation barrier", e);
+            }
+            return List.of();
+        }
+
+        Set<String> getWorkerThreadNames() {
+            return Set.copyOf(workerThreadNames);
+        }
+
+        List<String> getDirtyContextValues() {
+            synchronized (dirtyContextValues) {
+                return List.copyOf(dirtyContextValues);
+            }
+        }
+    }
+
+    private static final class BlockingParallelPlace extends ServiceProviderPlace {
+        private final CountDownLatch workersStarted = new CountDownLatch(2);
+        private final CountDownLatch releaseWorkers = new CountDownLatch(1);
+        private final List<Thread> workerThreads = Collections.synchronizedList(new ArrayList<>());
+
+        BlockingParallelPlace(Configurator config) throws IOException {
+            super(config);
+        }
+
+        @Override
+        public List<IBaseDataObject> processHeavyDuty(IBaseDataObject payload) {
+            workerThreads.add(Thread.currentThread());
+            workersStarted.countDown();
+            try {
+                if (!releaseWorkers.await(5, TimeUnit.SECONDS)) {
+                    throw new AssertionError("test did not release the blocked worker");
+                }
+                return List.of();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new AssertionError("worker interrupted before test released it", e);
+            }
+        }
+
+        boolean awaitWorkersStarted(long timeout, TimeUnit unit) throws InterruptedException {
+            return workersStarted.await(timeout, unit);
+        }
+
+        void releaseWorkers() {
+            releaseWorkers.countDown();
+        }
+
+        List<Thread> getWorkerThreads() {
+            synchronized (workerThreads) {
+                return List.copyOf(workerThreads);
+            }
         }
     }
 

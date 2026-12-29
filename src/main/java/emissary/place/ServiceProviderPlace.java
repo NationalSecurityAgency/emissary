@@ -37,6 +37,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -51,6 +52,7 @@ import static emissary.core.constants.Configurations.PLACE_RESOURCE_LIMIT_MILLIS
 public abstract class ServiceProviderPlace extends DirectoryProviderPlace implements IServiceProviderPlace, ServiceProviderPlaceMBean {
 
     private static final AtomicLong HEAVY_DUTY_EXECUTOR_IDS = new AtomicLong();
+    private static final long HEAVY_DUTY_EXECUTOR_SHUTDOWN_TIMEOUT_SECONDS = 5;
 
     /**
      * Container for all configuration parameters read from the configuration file for this place. The net result is that
@@ -483,10 +485,33 @@ public abstract class ServiceProviderPlace extends DirectoryProviderPlace implem
 
     @Override
     public void shutDown() {
-        if (heavyDutyExecutor != null) {
-            heavyDutyExecutor.shutdown();
+        try {
+            shutdownHeavyDutyExecutor();
+        } finally {
+            super.shutDown();
         }
-        super.shutDown();
+    }
+
+    private void shutdownHeavyDutyExecutor() {
+        ExecutorService executor = heavyDutyExecutor;
+        if (executor == null) {
+            return;
+        }
+
+        executor.shutdown();
+        try {
+            if (!executor.awaitTermination(HEAVY_DUTY_EXECUTOR_SHUTDOWN_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+                logger.warn("Heavy-duty workers for {} did not stop within {} seconds; interrupting them", getPlaceName(),
+                        HEAVY_DUTY_EXECUTOR_SHUTDOWN_TIMEOUT_SECONDS);
+                executor.shutdownNow();
+                if (!executor.awaitTermination(1, TimeUnit.SECONDS)) {
+                    logger.warn("Heavy-duty workers for {} remain active after interruption", getPlaceName());
+                }
+            }
+        } catch (InterruptedException e) {
+            executor.shutdownNow();
+            Thread.currentThread().interrupt();
+        }
     }
 
     /**

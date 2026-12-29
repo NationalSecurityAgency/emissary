@@ -111,7 +111,9 @@ public interface IServiceProviderPlace {
      * Implementations should override this method when they can process a payload list as a unit. The default processes
      * payloads individually and records failures on the affected payload, matching the normal heavy-duty list behavior.
      * Child counts are accounted for by {@link #agentProcessHeavyDuty(List)} when its flattened result is returned to an
-     * agent.
+     * agent. An exception from an overridden batch hook fails the whole selected group because the framework cannot infer
+     * which input caused the failure; hooks that can isolate failures should mark the affected payload and return an empty
+     * sprouts list for it.
      *
      * @param payloadList payloads to process
      * @return one sprouts list per input payload, in input order
@@ -146,7 +148,7 @@ public interface IServiceProviderPlace {
 
     /**
      * Override point for HD Agent calls
-     * 
+     *
      * @param payload the payload to be processed
      * @return list of IBaseDataObject result attachments
      */
@@ -157,7 +159,8 @@ public interface IServiceProviderPlace {
      * returned list must contain one entry for each input payload, in input order; each entry contains the sprouts produced
      * by that payload. The payload list is unmodifiable, though the payloads themselves remain mutable. The hook takes
      * precedence over {@code PLACE_HD_PROCESSING_THREADS}. The default implementation preserves the existing per-payload
-     * processing behavior.
+     * processing behavior. Throwing from an override fails the whole batch; catch per-payload failures inside the hook when
+     * they can be isolated, mark the failed payload, and return an empty sprouts list for that input.
      *
      * @param payloads payloads to process
      * @return sprouts grouped by their input payload

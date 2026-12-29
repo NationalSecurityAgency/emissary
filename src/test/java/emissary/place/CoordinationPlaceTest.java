@@ -2,6 +2,8 @@ package emissary.place;
 
 import emissary.admin.PlaceStarter;
 import emissary.config.ConfigUtil;
+import emissary.config.Configurator;
+import emissary.config.ServiceConfigGuide;
 import emissary.core.DataObjectFactory;
 import emissary.core.EmissaryException;
 import emissary.core.IBaseDataObject;
@@ -24,10 +26,12 @@ import org.mockito.Mockito;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import static emissary.core.constants.Configurations.COORDINATION_BATCH_PROCESSING;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -113,6 +117,8 @@ class CoordinationPlaceTest extends UnitTest {
 
         when(mockCoordPlace.isBatchProcessingEnabled()).thenReturn(true);
         when(mockCoordPlace.agentProcessHeavyDutyBatch(Mockito.anyList())).thenReturn(expectedSprouts);
+        configureBatchCoordination(place, true);
+        place.placeRefs = Collections.singletonList(mockCoordPlace);
 
         List<IBaseDataObject> sprouts = place.agentProcessHeavyDuty(payloads);
 
@@ -150,23 +156,34 @@ class CoordinationPlaceTest extends UnitTest {
         IServiceProviderPlace secondPlace = mock(IServiceProviderPlace.class);
         when(firstPlace.isBatchProcessingEnabled()).thenReturn(true);
         when(secondPlace.isBatchProcessingEnabled()).thenReturn(true);
+        List<String> events = new ArrayList<>();
         when(firstPlace.agentProcessHeavyDutyBatch(Mockito.anyList())).thenAnswer(invocation -> {
             List<IBaseDataObject> payloads = invocation.getArgument(0);
-            payloads.forEach(payload -> payload.pushCurrentForm("FIRST_STAGE"));
+            payloads.forEach(payload -> {
+                events.add("first:" + payload.getParameterAsString("ORDER_ID"));
+                payload.pushCurrentForm("FIRST_STAGE");
+            });
             return List.of(List.of(), List.of());
         });
         when(secondPlace.agentProcessHeavyDutyBatch(Mockito.anyList())).thenAnswer(invocation -> {
             List<IBaseDataObject> payloads = invocation.getArgument(0);
-            payloads.forEach(payload -> assertEquals("FIRST_STAGE", payload.currentForm()));
+            payloads.forEach(payload -> {
+                events.add("second:" + payload.getParameterAsString("ORDER_ID"));
+                assertEquals("FIRST_STAGE", payload.currentForm());
+            });
             return List.of(List.of(), List.of());
         });
+        configureBatchCoordination(place, true);
         place.placeRefs = List.of(firstPlace, secondPlace);
         List<IBaseDataObject> payloads = List.of(
                 DataObjectFactory.getInstance("first".getBytes(UTF_8), "first.txt", "text"),
                 DataObjectFactory.getInstance("second".getBytes(UTF_8), "second.txt", "text"));
+        payloads.get(0).setParameter("ORDER_ID", "first");
+        payloads.get(1).setParameter("ORDER_ID", "second");
 
         place.processHeavyDutyBatch(payloads);
 
+        assertEquals(List.of("first:first", "first:second", "second:first", "second:second"), events);
         InOrder order = inOrder(firstPlace, secondPlace);
         order.verify(firstPlace).agentProcessHeavyDutyBatch(Mockito.anyList());
         order.verify(secondPlace).agentProcessHeavyDutyBatch(Mockito.anyList());
@@ -186,6 +203,7 @@ class CoordinationPlaceTest extends UnitTest {
         when(followingPlace.isBatchProcessingEnabled()).thenReturn(true);
         when(failingPlace.agentProcessHeavyDutyBatch(Mockito.anyList())).thenThrow(new IOException("expected test failure"));
         when(followingPlace.agentProcessHeavyDutyBatch(Mockito.anyList())).thenReturn(List.of(List.of(), List.of()));
+        configureBatchCoordination(continuingPlace, true);
         continuingPlace.placeRefs = List.of(failingPlace, followingPlace);
         List<IBaseDataObject> payloads = List.of(
                 DataObjectFactory.getInstance("first".getBytes(UTF_8), "first.txt", "text"),
@@ -194,6 +212,66 @@ class CoordinationPlaceTest extends UnitTest {
         continuingPlace.processHeavyDutyBatch(payloads);
 
         verify(followingPlace).agentProcessHeavyDutyBatch(Mockito.anyList());
+    }
+
+    @Test
+    void coordinatorDefaultsToPerPayloadEndToEndOrderingEvenWhenChildSupportsBatching() throws Exception {
+        IServiceProviderPlace firstPlace = mock(IServiceProviderPlace.class);
+        IServiceProviderPlace secondPlace = mock(IServiceProviderPlace.class);
+        when(firstPlace.isBatchProcessingEnabled()).thenReturn(true);
+        when(secondPlace.isBatchProcessingEnabled()).thenReturn(true);
+        List<String> events = new ArrayList<>();
+        when(firstPlace.agentProcessHeavyDuty(Mockito.any(IBaseDataObject.class))).thenAnswer(invocation -> {
+            IBaseDataObject payload = invocation.getArgument(0);
+            events.add("first:" + payload.getParameterAsString("ORDER_ID"));
+            return List.of();
+        });
+        when(secondPlace.agentProcessHeavyDuty(Mockito.any(IBaseDataObject.class))).thenAnswer(invocation -> {
+            IBaseDataObject payload = invocation.getArgument(0);
+            events.add("second:" + payload.getParameterAsString("ORDER_ID"));
+            return List.of();
+        });
+        place.placeRefs = List.of(firstPlace, secondPlace);
+        List<IBaseDataObject> payloads = List.of(
+                DataObjectFactory.getInstance("first".getBytes(UTF_8), "first.txt", "text"),
+                DataObjectFactory.getInstance("second".getBytes(UTF_8), "second.txt", "text"));
+        payloads.get(0).setParameter("ORDER_ID", "first");
+        payloads.get(1).setParameter("ORDER_ID", "second");
+
+        assertFalse(place.isBatchProcessingEnabled());
+        place.agentProcessHeavyDuty(payloads);
+
+        assertEquals(List.of("first:first", "second:first", "first:second", "second:second"), events);
+        verify(firstPlace, Mockito.times(2)).agentProcessHeavyDuty(Mockito.any(IBaseDataObject.class));
+        verify(secondPlace, Mockito.times(2)).agentProcessHeavyDuty(Mockito.any(IBaseDataObject.class));
+        verify(firstPlace, never()).agentProcessHeavyDutyBatch(Mockito.anyList());
+        verify(secondPlace, never()).agentProcessHeavyDutyBatch(Mockito.anyList());
+    }
+
+    @Test
+    void coordinatorBatchingRequiresExplicitConfigurationAndAnOptedInChild() {
+        when(mockCoordPlace.isBatchProcessingEnabled()).thenReturn(true);
+        place.placeRefs = Collections.singletonList(mockCoordPlace);
+        assertFalse(place.isBatchProcessingEnabled());
+
+        configureBatchCoordination(place, true);
+        place.placeRefs = Collections.singletonList(mockCoordPlace);
+        assertTrue(place.isBatchProcessingEnabled());
+
+        when(mockCoordPlace.isBatchProcessingEnabled()).thenReturn(false);
+        assertFalse(place.isBatchProcessingEnabled());
+    }
+
+    private static void configureBatchCoordination(CoordinationPlace coordinationPlace, boolean enabled) {
+        Configurator config = new ServiceConfigGuide();
+        config.addEntry(COORDINATION_BATCH_PROCESSING, Boolean.toString(enabled));
+        if (coordinationPlace.outputForm != null) {
+            config.addEntry("OUTPUT_FORM", coordinationPlace.outputForm);
+        }
+        config.addEntry("PUSH_OUTPUT_FORM", Boolean.toString(coordinationPlace.pushForm));
+        config.addEntry("UPDATE_TRANSFORM_HISTORY", Boolean.toString(coordinationPlace.updateTransformHistory));
+        coordinationPlace.configG = config;
+        coordinationPlace.configurePlace();
     }
 
     @Test

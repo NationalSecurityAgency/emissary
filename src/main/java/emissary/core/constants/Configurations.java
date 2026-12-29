@@ -11,6 +11,8 @@ public class Configurations {
     public static final String PLACE_RESOURCE_LIMIT_MILLIS = "PLACE_RESOURCE_LIMIT_MILLIS";
     /** Maximum number of concurrent HD payloads for thread-safe places; defaults to one. */
     public static final String PLACE_HD_PROCESSING_THREADS = "PLACE_HD_PROCESSING_THREADS";
+    /** Enable stage-major sibling batching in a CoordinationPlace; defaults to false to retain scalar ordering. */
+    public static final String COORDINATION_BATCH_PROCESSING = "COORDINATION_BATCH_PROCESSING";
 
     // reserved config keys for service/place creation
     public static final String PLACE_NAME = "PLACE_NAME";

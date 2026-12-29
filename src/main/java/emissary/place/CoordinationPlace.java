@@ -23,6 +23,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
+import static emissary.core.constants.Configurations.COORDINATION_BATCH_PROCESSING;
 import static emissary.core.constants.Configurations.OUTPUT_FORM;
 
 /**
@@ -48,6 +49,7 @@ public class CoordinationPlace extends ServiceProviderPlace {
     protected String outputForm = null; // What we call it when we are finished
     protected boolean pushForm = true; // push or set on the form
     protected boolean updateTransformHistory = false;
+    protected boolean coordinatePayloadsInBatch = false;
 
     // set of coordination places that failed to be created/did not exist
     protected static final Set<String> failedCoordPlaceCreation = new LinkedHashSet<>();
@@ -99,6 +101,7 @@ public class CoordinationPlace extends ServiceProviderPlace {
      * <ul>
      * <li>OUTPUT_FORM: default=null, output form for final step of coordination</li>
      * <li>PUSH_OUTPUT_FORM: default=true, calls pushOutputForm when true, setOutputForm otherwise</li>
+     * <li>COORDINATION_BATCH_PROCESSING: default=false, opts into stage-major processing of sibling payloads</li>
      * <li>SERVICE_COORDINATION: place entries to use for this coordination place, an ordered list of places that must
      * already be constructed</li>
      * </ul>
@@ -107,6 +110,7 @@ public class CoordinationPlace extends ServiceProviderPlace {
         outputForm = configG.findStringEntry(OUTPUT_FORM, null);
         pushForm = configG.findBooleanEntry("PUSH_OUTPUT_FORM", true);
         updateTransformHistory = configG.findBooleanEntry("UPDATE_TRANSFORM_HISTORY", false);
+        coordinatePayloadsInBatch = configG.findBooleanEntry(COORDINATION_BATCH_PROCESSING, false);
 
         placeKeys = configG.findEntries("SERVICE_COORDINATION");
         placeKeys.addAll(configG.findEntries("APPEND_SERVICE_COORDINATION"));
@@ -147,12 +151,12 @@ public class CoordinationPlace extends ServiceProviderPlace {
     }
 
     /**
-     * A coordination place batches only when a coordinated place can use batch or parallel list processing. Otherwise it
-     * keeps the established per-payload ordering.
+     * A coordination place batches only when explicitly configured and at least one coordinated place can use batch or
+     * parallel list processing. The default preserves the legacy end-to-end order for each payload.
      */
     @Override
     public boolean isBatchProcessingEnabled() {
-        return placeRefs != null && placeRefs.stream().anyMatch(IServiceProviderPlace::isBatchProcessingEnabled);
+        return coordinatePayloadsInBatch && placeRefs != null && placeRefs.stream().anyMatch(IServiceProviderPlace::isBatchProcessingEnabled);
     }
 
     /**
