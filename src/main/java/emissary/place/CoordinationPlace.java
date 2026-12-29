@@ -147,6 +147,15 @@ public class CoordinationPlace extends ServiceProviderPlace {
     }
 
     /**
+     * A coordination place batches only when a coordinated place can use batch or parallel list processing. Otherwise it
+     * keeps the established per-payload ordering.
+     */
+    @Override
+    public boolean isBatchProcessingEnabled() {
+        return placeRefs != null && placeRefs.stream().anyMatch(IServiceProviderPlace::isBatchProcessingEnabled);
+    }
+
+    /**
      * Evaluate whether to continue processing. Classes can override this method to provide any additional logic during
      * coordination
      */
@@ -266,6 +275,145 @@ public class CoordinationPlace extends ServiceProviderPlace {
         cleanUpHook(d);
 
         return sproutCollection;
+    }
+
+    private static final class CoordinationBatchItem {
+        private final IBaseDataObject payload;
+        private final List<IBaseDataObject> sprouts = new ArrayList<>();
+        private boolean active = true;
+        private boolean errorOccurred;
+
+        private CoordinationBatchItem(IBaseDataObject payload) {
+            this.payload = payload;
+        }
+    }
+
+    /**
+     * Coordinate sibling payloads together, retaining each payload's sprouts so the outer place can account for them.
+     */
+    private List<List<IBaseDataObject>> coordinateBatch(List<IBaseDataObject> payloads) {
+        List<CoordinationBatchItem> items = new ArrayList<>(payloads.size());
+        for (IBaseDataObject payload : payloads) {
+            items.add(new CoordinationBatchItem(payload));
+        }
+
+        for (IServiceProviderPlace p : placeRefs) {
+            List<CoordinationBatchItem> selectedItems = new ArrayList<>();
+            List<IBaseDataObject> selectedPayloads = new ArrayList<>();
+
+            for (CoordinationBatchItem item : items) {
+                if (!item.active) {
+                    continue;
+                }
+                if (!shouldContinue(item.payload, p)) {
+                    item.active = false;
+                    continue;
+                }
+                if (shouldSkip(item.payload, p)) {
+                    continue;
+                }
+
+                updateTransformHistory(item.payload, p);
+                selectedItems.add(item);
+                selectedPayloads.add(item.payload);
+            }
+
+            if (selectedPayloads.isEmpty()) {
+                continue;
+            }
+
+            if (!p.isBatchProcessingEnabled()) {
+                for (CoordinationBatchItem item : selectedItems) {
+                    List<IBaseDataObject> sprouts = null;
+                    try (TimedResource tr = resourceWatcherStart(p)) {
+                        assert tr != null; // to silence an unused resource warning
+                        sprouts = p.agentProcessHeavyDuty(item.payload);
+                        item.errorOccurred = Form.ERROR.equals(item.payload.currentForm());
+                    } catch (Exception ex) {
+                        item.errorOccurred = handlePlaceException(p, true, ex);
+                    } finally {
+                        if (Thread.interrupted()) {
+                            logger.warn("Place {} was interrupted during execution.", p);
+                        }
+                    }
+
+                    if (!shouldContinue(p, item.errorOccurred)) {
+                        item.active = false;
+                    } else if (CollectionUtils.isNotEmpty(sprouts)) {
+                        item.sprouts.addAll(sprouts);
+                    }
+                }
+                continue;
+            }
+
+            List<List<IBaseDataObject>> sproutsByPayload = null;
+            try (TimedResource tr = resourceWatcherStart(p)) {
+                assert tr != null; // to silence an unused resource warning
+                List<List<IBaseDataObject>> results = p.agentProcessHeavyDutyBatch(List.copyOf(selectedPayloads));
+                if (results == null || results.size() != selectedItems.size()) {
+                    throw new IllegalStateException("agentProcessHeavyDutyBatch must return one result list per input payload");
+                }
+                for (int i = 0; i < results.size(); i++) {
+                    if (results.get(i) == null) {
+                        throw new IllegalStateException("agentProcessHeavyDutyBatch returned a null result list for "
+                                + selectedItems.get(i).payload.shortName());
+                    }
+                }
+                sproutsByPayload = results;
+            } catch (Exception ex) {
+                // A batch failure has no per-item cause; apply the same exception policy to each affected payload.
+                for (CoordinationBatchItem item : selectedItems) {
+                    item.errorOccurred = handlePlaceException(p, true, ex);
+                    if (!shouldContinue(p, item.errorOccurred)) {
+                        item.active = false;
+                    }
+                }
+            } finally {
+                if (Thread.interrupted()) {
+                    logger.warn("Place {} was interrupted during execution", p);
+                }
+            }
+
+            if (sproutsByPayload != null) {
+                for (int i = 0; i < selectedItems.size(); i++) {
+                    CoordinationBatchItem item = selectedItems.get(i);
+                    item.errorOccurred = Form.ERROR.equals(item.payload.currentForm());
+                    if (!shouldContinue(p, item.errorOccurred)) {
+                        item.active = false;
+                    } else {
+                        item.sprouts.addAll(sproutsByPayload.get(i));
+                    }
+                }
+            }
+        }
+
+        List<List<IBaseDataObject>> results = new ArrayList<>(items.size());
+        for (CoordinationBatchItem item : items) {
+            applyForm(item.payload, item.errorOccurred);
+            sproutHook(item.sprouts, item.payload, true);
+            cleanUpHook(item.payload);
+            results.add(item.sprouts);
+        }
+        return results;
+    }
+
+    @Override
+    public List<List<IBaseDataObject>> processHeavyDutyBatch(List<IBaseDataObject> payloads) throws ResourceException {
+        if (payloads.isEmpty()) {
+            return List.of();
+        }
+
+        // Keep the scalar coordination path when batching is unavailable, and use it for a singleton so its hooks and
+        // exception behavior exactly match existing processing.
+        if (payloads.size() == 1 || !isBatchProcessingEnabled()) {
+            List<List<IBaseDataObject>> results = new ArrayList<>(payloads.size());
+            for (IBaseDataObject payload : payloads) {
+                results.add(processHeavyDuty(payload));
+            }
+            return results;
+        }
+
+        return coordinateBatch(payloads);
     }
 
     /**

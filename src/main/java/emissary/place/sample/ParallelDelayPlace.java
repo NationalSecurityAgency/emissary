@@ -7,8 +7,8 @@ import java.io.IOException;
 import java.time.Duration;
 
 /**
- * Sample per-record place whose heavy-duty calls can run concurrently when PLACE_HD_PROCESSING_THREADS is greater than 1.
- * The delay makes the throughput gain easy to observe when several records are routed to this place together.
+ * Sample per-record place whose heavy-duty calls can run concurrently when PLACE_HD_PROCESSING_THREADS is greater than
+ * 1. The delay makes the throughput gain easy to observe when several records are routed to this place together.
  */
 public class ParallelDelayPlace extends ServiceProviderPlace {
 

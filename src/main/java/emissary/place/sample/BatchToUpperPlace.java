@@ -14,8 +14,8 @@ import static emissary.core.constants.Configurations.NEW_FORM;
 /**
  * Sample place that receives matching records together through {@link #processHeavyDutyBatch(List)}.
  *
- * A real place can replace the per-record transformation below with one bulk database or service request. It must return
- * one sprouts list for each input payload, in the same order.
+ * A real place can replace the per-record transformation below with one bulk database or service request. It must
+ * return one sprouts list for each input payload, in the same order.
  */
 public class BatchToUpperPlace extends ServiceProviderPlace {
 

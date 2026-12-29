@@ -296,16 +296,20 @@ public abstract class ServiceProviderPlace extends DirectoryProviderPlace implem
 
         List<IBaseDataObject> list = new ArrayList<>();
 
-        if (batchHeavyDutyMethodImplemented) {
-            return invokeBatchProcessing(payloadList);
+        List<List<IBaseDataObject>> sproutsByPayload = agentProcessHeavyDutyBatch(payloadList);
+        if (sproutsByPayload == null || sproutsByPayload.size() != payloadList.size()) {
+            throw new IllegalStateException("agentProcessHeavyDutyBatch must return one result list per input payload");
         }
-
-        if (heavyDutyProcessingThreads > 1 && payloadList.size() > 1) {
-            list.addAll(processHeavyDutyItemsInParallel(payloadList));
-        } else {
-            for (IBaseDataObject dataObject : payloadList) {
-                list.addAll(processSingleHeavyDuty(dataObject));
+        for (int i = 0; i < payloadList.size(); i++) {
+            List<IBaseDataObject> sprouts = sproutsByPayload.get(i);
+            if (sprouts == null) {
+                throw new IllegalStateException("agentProcessHeavyDutyBatch returned a null result list for " + payloadList.get(i).shortName());
             }
+            IBaseDataObject payload = payloadList.get(i);
+            if (!sprouts.isEmpty()) {
+                payload.setNumChildren(payload.getNumChildren() + sprouts.size());
+            }
+            list.addAll(sprouts);
         }
 
         // Some debug output
@@ -338,7 +342,24 @@ public abstract class ServiceProviderPlace extends DirectoryProviderPlace implem
         }
     }
 
-    private List<IBaseDataObject> invokeBatchProcessing(List<IBaseDataObject> payloadList) throws Exception {
+    @Override
+    public List<List<IBaseDataObject>> agentProcessHeavyDutyBatch(List<IBaseDataObject> payloadList) throws Exception {
+        if (batchHeavyDutyMethodImplemented) {
+            return invokeBatchProcessing(payloadList);
+        }
+
+        if (heavyDutyProcessingThreads > 1 && payloadList.size() > 1) {
+            return processHeavyDutyItemsInParallel(payloadList);
+        }
+
+        List<List<IBaseDataObject>> sproutsByPayload = new ArrayList<>(payloadList.size());
+        for (IBaseDataObject dataObject : payloadList) {
+            sproutsByPayload.add(processSingleHeavyDuty(dataObject));
+        }
+        return sproutsByPayload;
+    }
+
+    private List<List<IBaseDataObject>> invokeBatchProcessing(List<IBaseDataObject> payloadList) throws Exception {
         Map<String, String> previousContext = MDC.getCopyOfContextMap();
         try {
             if (!payloadList.isEmpty()) {
@@ -356,23 +377,18 @@ public abstract class ServiceProviderPlace extends DirectoryProviderPlace implem
                 }
             }
 
-            List<IBaseDataObject> allSprouts = new ArrayList<>();
             for (int i = 0; i < payloadList.size(); i++) {
-                IBaseDataObject payload = payloadList.get(i);
-                List<IBaseDataObject> sprouts = sproutsByPayload.get(i);
-                if (!sprouts.isEmpty()) {
-                    payload.setNumChildren(payload.getNumChildren() + sprouts.size());
-                }
-                rehash(payload);
-                allSprouts.addAll(sprouts);
+                rehash(payloadList.get(i));
             }
 
             if (logger.isDebugEnabled()) {
-                for (IBaseDataObject d : allSprouts) {
-                    logger.debug("Returning child {} -> {}", d.shortName(), d.getAllCurrentForms());
+                for (List<IBaseDataObject> sprouts : sproutsByPayload) {
+                    for (IBaseDataObject d : sprouts) {
+                        logger.debug("Returning child {} -> {}", d.shortName(), d.getAllCurrentForms());
+                    }
                 }
             }
-            return allSprouts;
+            return sproutsByPayload;
         } finally {
             restoreMdcContext(previousContext);
         }
@@ -380,11 +396,7 @@ public abstract class ServiceProviderPlace extends DirectoryProviderPlace implem
 
     private List<IBaseDataObject> processSingleHeavyDuty(IBaseDataObject dataObject) {
         try {
-            List<IBaseDataObject> sprouts = agentProcessHeavyDuty(dataObject);
-            if (!sprouts.isEmpty()) {
-                dataObject.setNumChildren(dataObject.getNumChildren() + sprouts.size());
-            }
-            return sprouts;
+            return agentProcessHeavyDuty(dataObject);
         } catch (Exception e) {
             logger.error("Place.process exception", e);
             dataObject.addProcessingError("agentProcessHD(" + keys.getFirst() + "): " + e);
@@ -393,10 +405,10 @@ public abstract class ServiceProviderPlace extends DirectoryProviderPlace implem
         }
     }
 
-    private List<IBaseDataObject> processHeavyDutyItemsInParallel(List<IBaseDataObject> payloadList) throws Exception {
+    private List<List<IBaseDataObject>> processHeavyDutyItemsInParallel(List<IBaseDataObject> payloadList) throws Exception {
         MobileAgent agent = getAgent();
         Map<String, String> context = MDC.getCopyOfContextMap();
-        List<IBaseDataObject> sprouts = new ArrayList<>();
+        List<List<IBaseDataObject>> sproutsByPayload = new ArrayList<>(payloadList.size());
         for (int start = 0; start < payloadList.size(); start += heavyDutyProcessingThreads) {
             int end = (int) Math.min((long) start + heavyDutyProcessingThreads, payloadList.size());
             List<Callable<List<IBaseDataObject>>> tasks = new ArrayList<>(end - start);
@@ -428,7 +440,7 @@ public abstract class ServiceProviderPlace extends DirectoryProviderPlace implem
             }
             for (Future<List<IBaseDataObject>> future : futures) {
                 try {
-                    sprouts.addAll(future.get());
+                    sproutsByPayload.add(future.get());
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     throw e;
@@ -444,7 +456,7 @@ public abstract class ServiceProviderPlace extends DirectoryProviderPlace implem
                 }
             }
         }
-        return sprouts;
+        return sproutsByPayload;
     }
 
     private synchronized ExecutorService getHeavyDutyExecutor() {
@@ -529,6 +541,14 @@ public abstract class ServiceProviderPlace extends DirectoryProviderPlace implem
         } else {
             throw new IllegalStateException("Neither process nor processHeavyDuty appears to be implemented");
         }
+    }
+
+    /**
+     * A place can process sibling payloads together when it overrides the batch hook or enables parallel per-payload work.
+     */
+    @Override
+    public boolean isBatchProcessingEnabled() {
+        return batchHeavyDutyMethodImplemented || heavyDutyProcessingThreads > 1;
     }
 
     /**

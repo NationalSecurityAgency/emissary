@@ -81,6 +81,19 @@ The [MobileAgent](src/main/java/emissary/core/MobileAgent.java) processing loop 
 
 To identify which [ServiceProviderPlace](src/main/java/emissary/place/ServiceProviderPlace.java) the [MobileAgent](src/main/java/emissary/core/MobileAgent.java) will visit next, it calls _getNextKey()_
 
+#### Batch processing
+
+`HDMobileAgent` groups sibling payloads for heavy-duty processing. A place can override `processHeavyDutyBatch(List<IBaseDataObject>)`
+to process a group together. It returns one sprouts list per input payload, in the same order, so the framework can retain
+parent-to-sprout associations and update child counts.
+
+`CoordinationPlace` forwards sibling groups to coordinated places that enable batch processing or parallel per-payload
+processing. Places that do not opt in continue through the existing per-payload path. Coordination still applies its
+continue, skip, output-form, sprout, cleanup, and exception hooks to each payload.
+
+Parallel per-payload processing is configured with `PLACE_HD_PROCESSING_THREADS`; the default is one thread. Places should
+raise this setting only when their processing is safe to run concurrently.
+
 ### Stages
 
 The Emissary data driven workflow has stages. These are specified by [emissary.core.Stage](src/main/java/emissary/core/Stage.java).

@@ -2,6 +2,7 @@ package emissary.place;
 
 import emissary.config.ConfigUtil;
 import emissary.config.Configurator;
+import emissary.core.Form;
 import emissary.core.IBaseDataObject;
 import emissary.core.MobileAgent;
 import emissary.core.NamespaceException;
@@ -14,6 +15,7 @@ import org.apache.commons.collections4.CollectionUtils;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 
@@ -101,6 +103,46 @@ public interface IServiceProviderPlace {
      * @return list of IBaseDataObject result attachments
      */
     List<IBaseDataObject> agentProcessHeavyDuty(List<IBaseDataObject> payloadList) throws Exception;
+
+    /**
+     * Process a group of payloads and retain the sprouts associated with each payload. This is used by coordinating places
+     * that need to pass sibling payloads to a child place without losing parent-to-sprout association.
+     * <p>
+     * Implementations should override this method when they can process a payload list as a unit. The default processes
+     * payloads individually and records failures on the affected payload, matching the normal heavy-duty list behavior.
+     * Child counts are accounted for by {@link #agentProcessHeavyDuty(List)} when its flattened result is returned to an
+     * agent.
+     *
+     * @param payloadList payloads to process
+     * @return one sprouts list per input payload, in input order
+     */
+    default List<List<IBaseDataObject>> agentProcessHeavyDutyBatch(List<IBaseDataObject> payloadList) throws Exception {
+        List<List<IBaseDataObject>> results = new ArrayList<>(payloadList.size());
+        for (IBaseDataObject payload : payloadList) {
+            try {
+                List<IBaseDataObject> sprouts = agentProcessHeavyDuty(payload);
+                if (sprouts == null) {
+                    throw new IllegalStateException("agentProcessHeavyDuty returned null");
+                }
+                results.add(sprouts);
+            } catch (Exception e) {
+                payload.addProcessingError("agentProcessHD(" + getKey() + "): " + e);
+                payload.replaceCurrentForm(Form.ERROR);
+                results.add(Collections.emptyList());
+            }
+        }
+        return results;
+    }
+
+    /**
+     * Whether this place can benefit from receiving sibling payloads together, either through a batch hook or parallel
+     * per-payload processing.
+     *
+     * @return true when list processing is enabled
+     */
+    default boolean isBatchProcessingEnabled() {
+        return false;
+    }
 
     /**
      * Override point for HD Agent calls

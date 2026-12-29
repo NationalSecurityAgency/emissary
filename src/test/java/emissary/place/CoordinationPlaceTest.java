@@ -18,6 +18,7 @@ import org.apache.commons.collections4.CollectionUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 
@@ -30,13 +31,16 @@ import java.util.stream.Collectors;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.endsWith;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.nullable;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class CoordinationPlaceTest extends UnitTest {
@@ -95,6 +99,101 @@ class CoordinationPlaceTest extends UnitTest {
         List<IBaseDataObject> sprouts = place.processHeavyDuty(ibdo);
         assertTrue(CollectionUtils.isNotEmpty(sprouts) && sprouts.size() == 1);
         assertTrue(ibdo.getAllCurrentForms().contains("TESTCOORDINATE"));
+    }
+
+    @Test
+    void batchProcessingRetainsSproutsPerPayloadAndUpdatesChildCounts() throws Exception {
+        IBaseDataObject firstPayload = DataObjectFactory.getInstance("first".getBytes(UTF_8), "first.txt", "text");
+        IBaseDataObject secondPayload = DataObjectFactory.getInstance("second".getBytes(UTF_8), "second.txt", "text");
+        IBaseDataObject firstSprout = DataObjectFactory.getInstance("first child".getBytes(UTF_8), "first-child.txt", "text");
+        IBaseDataObject secondSproutA = DataObjectFactory.getInstance("second child a".getBytes(UTF_8), "second-child-a.txt", "text");
+        IBaseDataObject secondSproutB = DataObjectFactory.getInstance("second child b".getBytes(UTF_8), "second-child-b.txt", "text");
+        List<IBaseDataObject> payloads = List.of(firstPayload, secondPayload);
+        List<List<IBaseDataObject>> expectedSprouts = List.of(List.of(firstSprout), List.of(secondSproutA, secondSproutB));
+
+        when(mockCoordPlace.isBatchProcessingEnabled()).thenReturn(true);
+        when(mockCoordPlace.agentProcessHeavyDutyBatch(Mockito.anyList())).thenReturn(expectedSprouts);
+
+        List<IBaseDataObject> sprouts = place.agentProcessHeavyDuty(payloads);
+
+        assertEquals(List.of(firstSprout, secondSproutA, secondSproutB), sprouts);
+        assertEquals(1, firstPayload.getNumChildren());
+        assertEquals(2, secondPayload.getNumChildren());
+        assertTrue(firstPayload.getAllCurrentForms().contains("TESTCOORDINATE"));
+        assertTrue(secondPayload.getAllCurrentForms().contains("TESTCOORDINATE"));
+        verify(mockCoordPlace).agentProcessHeavyDutyBatch(payloads);
+        verify(mockCoordPlace, never()).agentProcessHeavyDuty(Mockito.any(IBaseDataObject.class));
+    }
+
+    @Test
+    void batchProcessingFallsBackToScalarCallsForPlacesThatDoNotOptIn() throws Exception {
+        IBaseDataObject firstPayload = DataObjectFactory.getInstance("first".getBytes(UTF_8), "first.txt", "text");
+        IBaseDataObject secondPayload = DataObjectFactory.getInstance("second".getBytes(UTF_8), "second.txt", "text");
+        IBaseDataObject firstSprout = DataObjectFactory.getInstance("first child".getBytes(UTF_8), "first-child.txt", "text");
+        IBaseDataObject secondSprout = DataObjectFactory.getInstance("second child".getBytes(UTF_8), "second-child.txt", "text");
+        when(mockCoordPlace.agentProcessHeavyDuty(firstPayload)).thenReturn(List.of(firstSprout));
+        when(mockCoordPlace.agentProcessHeavyDuty(secondPayload)).thenReturn(List.of(secondSprout));
+
+        List<List<IBaseDataObject>> results = place.processHeavyDutyBatch(List.of(firstPayload, secondPayload));
+
+        assertEquals(2, results.size());
+        assertSame(firstSprout, results.get(0).getFirst());
+        assertSame(secondSprout, results.get(1).getFirst());
+        verify(mockCoordPlace).agentProcessHeavyDuty(firstPayload);
+        verify(mockCoordPlace).agentProcessHeavyDuty(secondPayload);
+        verify(mockCoordPlace, never()).agentProcessHeavyDutyBatch(Mockito.anyList());
+    }
+
+    @Test
+    void batchProcessingKeepsConfiguredPlaceOrder() throws Exception {
+        IServiceProviderPlace firstPlace = mock(IServiceProviderPlace.class);
+        IServiceProviderPlace secondPlace = mock(IServiceProviderPlace.class);
+        when(firstPlace.isBatchProcessingEnabled()).thenReturn(true);
+        when(secondPlace.isBatchProcessingEnabled()).thenReturn(true);
+        when(firstPlace.agentProcessHeavyDutyBatch(Mockito.anyList())).thenAnswer(invocation -> {
+            List<IBaseDataObject> payloads = invocation.getArgument(0);
+            payloads.forEach(payload -> payload.pushCurrentForm("FIRST_STAGE"));
+            return List.of(List.of(), List.of());
+        });
+        when(secondPlace.agentProcessHeavyDutyBatch(Mockito.anyList())).thenAnswer(invocation -> {
+            List<IBaseDataObject> payloads = invocation.getArgument(0);
+            payloads.forEach(payload -> assertEquals("FIRST_STAGE", payload.currentForm()));
+            return List.of(List.of(), List.of());
+        });
+        place.placeRefs = List.of(firstPlace, secondPlace);
+        List<IBaseDataObject> payloads = List.of(
+                DataObjectFactory.getInstance("first".getBytes(UTF_8), "first.txt", "text"),
+                DataObjectFactory.getInstance("second".getBytes(UTF_8), "second.txt", "text"));
+
+        place.processHeavyDutyBatch(payloads);
+
+        InOrder order = inOrder(firstPlace, secondPlace);
+        order.verify(firstPlace).agentProcessHeavyDutyBatch(Mockito.anyList());
+        order.verify(secondPlace).agentProcessHeavyDutyBatch(Mockito.anyList());
+    }
+
+    @Test
+    void batchExceptionHandlerCanAllowFollowingPlacesToRun() throws Exception {
+        CoordinationPlace continuingPlace = new CoordinationPlace("emissary.place.CoordinationPlace.cfg") {
+            @Override
+            protected boolean handlePlaceException(IServiceProviderPlace failedPlace, boolean hd, Exception ex) {
+                return false;
+            }
+        };
+        IServiceProviderPlace failingPlace = mock(IServiceProviderPlace.class);
+        IServiceProviderPlace followingPlace = mock(IServiceProviderPlace.class);
+        when(failingPlace.isBatchProcessingEnabled()).thenReturn(true);
+        when(followingPlace.isBatchProcessingEnabled()).thenReturn(true);
+        when(failingPlace.agentProcessHeavyDutyBatch(Mockito.anyList())).thenThrow(new IOException("expected test failure"));
+        when(followingPlace.agentProcessHeavyDutyBatch(Mockito.anyList())).thenReturn(List.of(List.of(), List.of()));
+        continuingPlace.placeRefs = List.of(failingPlace, followingPlace);
+        List<IBaseDataObject> payloads = List.of(
+                DataObjectFactory.getInstance("first".getBytes(UTF_8), "first.txt", "text"),
+                DataObjectFactory.getInstance("second".getBytes(UTF_8), "second.txt", "text"));
+
+        continuingPlace.processHeavyDutyBatch(payloads);
+
+        verify(followingPlace).agentProcessHeavyDutyBatch(Mockito.anyList());
     }
 
     @Test
