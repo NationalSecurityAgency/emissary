@@ -4,7 +4,9 @@ import emissary.config.ConfigUtil;
 import emissary.config.Configurator;
 import emissary.config.ServiceConfigGuide;
 import emissary.core.BaseDataObject;
+import emissary.core.DataObjectFactory;
 import emissary.core.EmissaryException;
+import emissary.core.HDMobileAgent;
 import emissary.core.IBaseDataObject;
 import emissary.core.Namespace;
 import emissary.directory.DirectoryEntry;
@@ -22,9 +24,16 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.BrokenBarrierException;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicInteger;
 
+import static emissary.core.constants.Configurations.PLACE_HD_PROCESSING_THREADS;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -624,6 +633,46 @@ class ServiceProviderPlaceTest extends UnitTest {
         }
     }
 
+    @Test
+    void parallelHeavyDutyProcessingRunsPayloadsConcurrentlyAndPreservesResultOrder() throws Exception {
+        Configurator parallelConfig = new ServiceConfigGuide();
+        parallelConfig.addEntry("SERVICE_KEY", "CFGTEST.ID.CFG_TEST_PLACE.http://localhost:8001/ParallelPlace");
+        parallelConfig.addEntry(PLACE_HD_PROCESSING_THREADS, "2");
+        ParallelPlace parallelPlace = new ParallelPlace(parallelConfig);
+        List<IBaseDataObject> payloads = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            IBaseDataObject payload = DataObjectFactory.getInstance(new byte[0], "parallel-" + i, "text");
+            payload.setParameter("INPUT_ID", Integer.toString(i));
+            payloads.add(payload);
+        }
+        String agentBinding = Thread.currentThread().getName();
+        Namespace.bind(agentBinding, new HDMobileAgent());
+
+        try {
+            assertTrue(parallelPlace.isBatchProcessingEnabled());
+            List<IBaseDataObject> sprouts = parallelPlace.agentProcessHeavyDuty(payloads);
+
+            assertEquals(4, sprouts.size());
+            assertEquals(List.of("0", "1", "2", "3"),
+                    sprouts.stream().map(sprout -> sprout.getParameterAsString("SOURCE_ID")).toList());
+            assertEquals(2, parallelPlace.getMaximumConcurrentCalls());
+            assertEquals(List.of(1, 1, 1, 1), payloads.stream().map(IBaseDataObject::getNumChildren).toList());
+        } finally {
+            Namespace.unbind(agentBinding);
+            parallelPlace.shutDown();
+        }
+    }
+
+    @Test
+    void processHeavyDutyOverrideMayReturnAListSubtype() throws Exception {
+        CovariantHeavyDutyPlace covariantPlace = new CovariantHeavyDutyPlace(new ByteArrayInputStream(configData));
+        try {
+            covariantPlace.process(new BaseDataObject());
+        } finally {
+            covariantPlace.shutDown();
+        }
+    }
+
     private static final class PlaceTest extends ServiceProviderPlace {
 
         public PlaceTest() throws IOException {
@@ -655,5 +704,50 @@ class ServiceProviderPlaceTest extends UnitTest {
             nukeMyProxies(d);
         }
 
+    }
+
+    private static final class ParallelPlace extends ServiceProviderPlace {
+        private final CyclicBarrier twoPayloadsStarted = new CyclicBarrier(2);
+        private final AtomicInteger concurrentCalls = new AtomicInteger();
+        private final AtomicInteger maximumConcurrentCalls = new AtomicInteger();
+
+        ParallelPlace(Configurator config) throws IOException {
+            super(config);
+        }
+
+        @Override
+        public List<IBaseDataObject> processHeavyDuty(IBaseDataObject payload) {
+            int activeCalls = concurrentCalls.incrementAndGet();
+            maximumConcurrentCalls.accumulateAndGet(activeCalls, Math::max);
+            try {
+                twoPayloadsStarted.await(5, TimeUnit.SECONDS);
+                IBaseDataObject sprout = DataObjectFactory.getInstance(new byte[0], "child-" + payload.getParameterAsString("INPUT_ID"), "text");
+                sprout.setParameter("SOURCE_ID", payload.getParameterAsString("INPUT_ID"));
+                return List.of(sprout);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new AssertionError("Configured worker threads were interrupted", e);
+            } catch (BrokenBarrierException | TimeoutException e) {
+                throw new AssertionError("Configured worker threads did not process payloads concurrently", e);
+            } finally {
+                concurrentCalls.decrementAndGet();
+            }
+        }
+
+        int getMaximumConcurrentCalls() {
+            return maximumConcurrentCalls.get();
+        }
+    }
+
+    private static final class CovariantHeavyDutyPlace extends ServiceProviderPlace {
+        CovariantHeavyDutyPlace(InputStream config) throws IOException {
+            super(config);
+        }
+
+        @Override
+        @SuppressWarnings("NonApiType") // A concrete List subtype exercises the return-type check.
+        public ArrayList<IBaseDataObject> processHeavyDuty(IBaseDataObject payload) {
+            return new ArrayList<>();
+        }
     }
 }

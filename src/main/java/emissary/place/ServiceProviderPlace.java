@@ -569,13 +569,13 @@ public abstract class ServiceProviderPlace extends DirectoryProviderPlace implem
         while (!c.isAssignableFrom(ServiceProviderPlace.class)) {
             for (Method m : c.getDeclaredMethods()) {
                 String mname = m.getName();
-                String rname = m.getReturnType().getName();
+                Class<?> returnType = m.getReturnType();
                 Class<?>[] params = m.getParameterTypes();
 
                 if (params.length == 1 && params[0].isAssignableFrom(IBaseDataObject.class)) {
-                    if (mname.equals("process") && rname.equals("void")) {
+                    if (mname.equals("process") && returnType == void.class) {
                         processMethodImplemented = true;
-                    } else if (mname.equals("processHeavyDuty") && rname.equals(List.class.getName())) {
+                    } else if (mname.equals("processHeavyDuty") && List.class.isAssignableFrom(returnType)) {
                         heavyDutyMethodImplemented = true;
                     }
                 }
