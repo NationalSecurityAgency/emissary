@@ -1401,8 +1401,8 @@ public class BaseDataObject implements Serializable, Cloneable, Remote, IBaseDat
     }
 
     @Override
-    public void addExtractedRecord(final IBaseDataObject record) {
-        if (record == null) {
+    public void addExtractedRecord(final IBaseDataObject extractedRecord) {
+        if (extractedRecord == null) {
             throw new IllegalArgumentException("Added record must not be null");
         }
 
@@ -1411,8 +1411,8 @@ public class BaseDataObject implements Serializable, Cloneable, Remote, IBaseDat
         }
 
         final IBaseDataObject currentTld = this.getTld() == null ? this : this.getTld();
-        record.setTld(currentTld);
-        this.extractedRecords.add(record);
+        extractedRecord.setTld(currentTld);
+        this.extractedRecords.add(extractedRecord);
     }
 
     @Override
@@ -1510,8 +1510,8 @@ public class BaseDataObject implements Serializable, Cloneable, Remote, IBaseDat
         this.tld = tld;
         if (this.extractedRecords != null) {
             final IBaseDataObject currentTld = tld == null ? this : tld;
-            for (final IBaseDataObject record : this.extractedRecords) {
-                record.setTld(currentTld);
+            for (final IBaseDataObject extractedRecord : this.extractedRecords) {
+                extractedRecord.setTld(currentTld);
             }
         }
     }
