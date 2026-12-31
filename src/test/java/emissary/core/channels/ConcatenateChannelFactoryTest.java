@@ -59,7 +59,7 @@ class ConcatenateChannelFactoryTest extends UnitTest {
 
     @Test
     void testRead() throws IOException {
-        final byte[] expectedBytes = new byte[] {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
+        final byte[] expectedBytes = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
         final SeekableByteChannelFactory firstSbcf = InMemoryChannelFactory.create(new byte[] {0, 1, 2, 3, 4, 5});
         final SeekableByteChannelFactory secondSbcf = InMemoryChannelFactory.create(new byte[] {6, 7, 8, 9, 10});
         final SeekableByteChannelFactory sbcf = ConcatenateChannelFactory.create(firstSbcf, secondSbcf);

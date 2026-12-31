@@ -1468,7 +1468,7 @@ class BaseDataObjectTest extends UnitTest {
 
         assertNull(ibdo.newInputStream());
 
-        final byte[] bytes1 = new byte[] {0, 1, 2, 3};
+        final byte[] bytes1 = {0, 1, 2, 3};
 
         ibdo.setData(bytes1);
 
@@ -1479,7 +1479,7 @@ class BaseDataObjectTest extends UnitTest {
             assertArrayEquals(bytes1, byteArrayOutputStream.toByteArray());
         }
 
-        final byte[] bytes2 = new byte[] {4, 5, 6, 7};
+        final byte[] bytes2 = {4, 5, 6, 7};
         final SeekableByteChannelFactory sbcf = SeekableByteChannelHelper.memory(bytes2);
 
         ibdo.setChannelFactory(sbcf);

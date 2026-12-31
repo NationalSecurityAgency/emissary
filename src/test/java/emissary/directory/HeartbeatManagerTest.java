@@ -71,7 +71,7 @@ class HeartbeatManagerTest extends UnitTest {
         String responseString = "Unauthorized heartbeat man";
         when(mockHttpEntity.getContent()).thenReturn(IOUtils.toInputStream(responseString, StandardCharsets.UTF_8));
         BasicHeader header1 = new BasicHeader(HttpHeaders.CONTENT_TYPE, MediaType.TEXT_PLAIN);
-        Header[] headers = new Header[] {header1};
+        Header[] headers = {header1};
         when(mockResponse.getHeaders(any())).thenReturn(headers);
 
         EmissaryResponse resp = new EmissaryResponse(mockResponse);

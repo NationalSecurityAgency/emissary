@@ -124,7 +124,7 @@ class MagicMathTest extends UnitTest {
 
     @Test
     void testResizeShrinksOnlyLeadingZeroBytes() {
-        byte[] data = new byte[] {0x00, 0x00, 0x41, 0x42};
+        byte[] data = {0x00, 0x00, 0x41, 0x42};
         assertSame(data, MagicMath.setLength(data, 4), "asking for the same size hands back the original array");
         assertArrayEquals(new byte[] {0x41, 0x42}, MagicMath.setLength(data, 2));
         assertArrayEquals(new byte[0], MagicMath.setLength(new byte[] {0x00}, 0));

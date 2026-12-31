@@ -67,7 +67,7 @@ class DataObjectFactoryTest extends UnitTest {
 
     @Test
     void testWithArgs() {
-        final Object[] args = new Object[] {"This is a test".getBytes(UTF_8), "TestItem"};
+        final Object[] args = {"This is a test".getBytes(UTF_8), "TestItem"};
         DataObjectFactory.setImplementingClass(MyDataObject.class.getName());
         final IBaseDataObject d = DataObjectFactory.getInstance(args);
         assertNotNull(d, "DataObject created");

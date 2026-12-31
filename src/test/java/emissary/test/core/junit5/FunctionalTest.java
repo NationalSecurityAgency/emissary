@@ -87,7 +87,7 @@ public abstract class FunctionalTest extends UnitTest {
         }
 
         String nodeName = "localhost";
-        String[] args = new String[] {"-b", PROJECT_BASE, "-p", Integer.toString(port), "-h", nodeName, "--mobileAgents", Integer.toString(3)};
+        String[] args = {"-b", PROJECT_BASE, "-p", Integer.toString(port), "-h", nodeName, "--mobileAgents", Integer.toString(3)};
         try {
             ServerCommand cmd = ServerCommand.parse(ServerCommand.class, args);
 

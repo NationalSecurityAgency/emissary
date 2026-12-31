@@ -43,7 +43,7 @@ public class DependencyCheck {
      */
     public static boolean executableExists(String executable) {
         boolean exists = false;
-        String[] command = new String[] {"which", executable};
+        String[] command = {"which", executable};
         Executrix exec = new Executrix();
         int returnVal = exec.execute(command);
         if (returnVal == 0) {

@@ -91,7 +91,7 @@ final class SsdeepTest extends UnitTest {
     private static final int MANY_RANDOM_ITERATIONS = 10000;
     private static final int MANY_RANDOM_MIN_LENGTH = 1;
     private static final int MANY_RANDOM_MAX_LENGTH = 10000;
-    private static final byte[] MANY_RANDOM_HASH_TRAILER = new byte[] {'|'};
+    private static final byte[] MANY_RANDOM_HASH_TRAILER = {'|'};
     private static final int MANY_RANDOM_EXPECTED_INPUT_BYTES = 49728342;
     private static final int MANY_RANDOM_EXPECTED_HASH_CHARS = 766956;
     private static final String MANY_RANDOM_EXPECTED_HEX_DIGEST = "049f48a823c7441e4f679a5d1d08bc3615349690";

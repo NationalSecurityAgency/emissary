@@ -63,7 +63,7 @@ class RequestUtilTest extends UnitTest {
     void testSanitizeStringArrayParameters() {
         String testOk = "this_is_fine";
         String testBad = "this\ris\r\nnot\nfine\n\r";
-        String[] testStrings = new String[] {testOk, null, testBad};
+        String[] testStrings = {testOk, null, testBad};
 
         String[] resultStrings = RequestUtil.sanitizeParameters(testStrings);
         assertEquals(testOk, resultStrings[0]);
