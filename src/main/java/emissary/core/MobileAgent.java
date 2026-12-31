@@ -95,7 +95,7 @@ public abstract class MobileAgent implements IMobileAgent, MobileAgentMBean {
     /**
      * Still have an uncaught exception handler but not really in a true ThreadGroup with other agents
      */
-    public MobileAgent() {
+    protected MobileAgent() {
         this(new AgentThreadGroup(TG_ID), AGENT_THREAD + agentCounter++);
     }
 
@@ -106,7 +106,7 @@ public abstract class MobileAgent implements IMobileAgent, MobileAgentMBean {
      * @param threadName symbolic name for this agent thread
      */
     @SuppressWarnings("ThreadPriorityCheck")
-    public MobileAgent(final ThreadGroup threadGroup, final String threadName) {
+    protected MobileAgent(final ThreadGroup threadGroup, final String threadName) {
         logger.debug("Constructing agent {}", threadName);
         this.thread = new Thread(threadGroup, this, threadName);
         this.thread.setPriority(Thread.NORM_PRIORITY);

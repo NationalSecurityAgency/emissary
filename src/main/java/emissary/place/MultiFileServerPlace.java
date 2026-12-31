@@ -21,23 +21,23 @@ public abstract class MultiFileServerPlace extends PickUpPlace implements IMulti
     protected TypeEngine typeEngine;
     protected Set<?> nonPropagatingMetadataValues;
 
-    public MultiFileServerPlace() throws IOException {
+    protected MultiFileServerPlace() throws IOException {
         super();
         configureAbstractPlace();
     }
 
-    public MultiFileServerPlace(String configInfo, String dir, String placeLoc) throws IOException {
+    protected MultiFileServerPlace(String configInfo, String dir, String placeLoc) throws IOException {
         super(configInfo, dir, placeLoc);
         configureAbstractPlace();
     }
 
 
-    public MultiFileServerPlace(String configInfo, String placeLoc) throws IOException {
+    protected MultiFileServerPlace(String configInfo, String placeLoc) throws IOException {
         super(configInfo, placeLoc);
         configureAbstractPlace();
     }
 
-    public MultiFileServerPlace(InputStream configStream, String theDir, String thePlaceLocation) throws IOException {
+    protected MultiFileServerPlace(InputStream configStream, String theDir, String thePlaceLocation) throws IOException {
         super(configStream, theDir, thePlaceLocation);
         configureAbstractPlace();
     }
@@ -47,12 +47,12 @@ public abstract class MultiFileServerPlace extends PickUpPlace implements IMulti
         configureAbstractPlace();
     }
 
-    public MultiFileServerPlace(InputStream configStream, String thePlaceLocation) throws IOException {
+    protected MultiFileServerPlace(InputStream configStream, String thePlaceLocation) throws IOException {
         super(configStream, thePlaceLocation);
         configureAbstractPlace();
     }
 
-    public MultiFileServerPlace(Configurator configs) throws IOException {
+    protected MultiFileServerPlace(Configurator configs) throws IOException {
         super(configs);
         configureAbstractPlace();
     }
