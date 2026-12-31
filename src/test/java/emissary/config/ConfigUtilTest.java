@@ -627,7 +627,7 @@ class ConfigUtilTest extends UnitTest {
         final byte[] primary = ("IMPORT_FILE = \"" + impname + "\"").getBytes(UTF_8);
 
         // Initialize String[] for files for getConfigInfo(final String[] preferences)
-        final String[] files = new String[] {priname};
+        final String[] files = {priname};
 
         String result = "";
         String importFileName = Path.of(impname).getFileName().toString();

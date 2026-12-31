@@ -147,9 +147,9 @@ class DirectoryEntryMapTest extends UnitTest {
     @Test
     void testCollectAllMatching() {
         // Create a bunch of entries spread out onto several data identifiers
-        final String[] phases = new String[] {"ID", "TRANSFORM", "ANALYZE", "IO"};
+        final String[] phases = {"ID", "TRANSFORM", "ANALYZE", "IO"};
         final int phasesLength = phases.length;
-        final String[] forms = new String[] {"UNKNOWN", "PETERPAN", "WENDY", "CROC", "MR_SMEE"};
+        final String[] forms = {"UNKNOWN", "PETERPAN", "WENDY", "CROC", "MR_SMEE"};
         final int formsLength = forms.length;
         for (int i = 1; i < 10000; i++) {
             String sb = forms[i % formsLength] +
@@ -163,7 +163,7 @@ class DirectoryEntryMapTest extends UnitTest {
             // forms[i % formsLength], phases[i
             // % phasesLength], i), "blah", i % 100, 50));
         }
-        final int[] expectedCount = new int[] {2501, 2002, 501, 2002, 501, 10002, 10002, 1};
+        final int[] expectedCount = {2501, 2002, 501, 2002, 501, 10002, 10002, 1};
         final String[] searchPatterns =
                 new String[] {"*.*.ID.*", "UNKNOWN.*.*.*", "UNKNOWN.*.ID.*", "?NKNOWN*.*.*.*", "UNKNOWN.*.TRANSFORM.*", "*.FOOPLACE.*.*", "*.*.*.*",
                         "*.FOOPLACE.*.http://host-1001.domain.com:7001/ThePlace"};

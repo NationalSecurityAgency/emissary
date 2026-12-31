@@ -193,8 +193,8 @@ class ByteUtilTest extends UnitTest {
 
     @Test
     void testIsControlOrBlankSpace() {
-        byte[] no = new byte[] {'a', 'A', 'z', 'Z', '0', '9', '~'};
-        byte[] yes = new byte[] {' ', '\t', '\n', '\r', (byte) 12, (byte) (0xff & 254)};
+        byte[] no = {'a', 'A', 'z', 'Z', '0', '9', '~'};
+        byte[] yes = {' ', '\t', '\n', '\r', (byte) 12, (byte) (0xff & 254)};
         for (int pos = 0; pos < yes.length; pos++) {
             assertTrue(ByteUtil.isControlOrBlankSpace(yes, pos), "Should be control at pos " + pos);
         }

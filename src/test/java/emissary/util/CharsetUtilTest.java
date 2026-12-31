@@ -58,7 +58,7 @@ class CharsetUtilTest extends UnitTest {
 
     @Test
     void testNotUTF8() {
-        byte[] b = new byte[] {(byte) 192, (byte) 192, (byte) 224, (byte) 224, (byte) 192, (byte) 0, (byte) 192, (byte) 224};
+        byte[] b = {(byte) 192, (byte) 192, (byte) 224, (byte) 224, (byte) 192, (byte) 0, (byte) 192, (byte) 224};
         assertFalse(CharsetUtil.isUtf8(b), "Bad utf-8 stream is not utf-8");
     }
 
@@ -82,8 +82,8 @@ class CharsetUtilTest extends UnitTest {
 
     @Test
     void jGetUtfCharArrayNullCharsetUsesLatin1Fallback() {
-        final byte[] bytes = new byte[] {0, 1, 0x7f, (byte) 0x80, (byte) 0xff};
-        final char[] expected = new char[] {0, 1, 0x7f, (char) 0x80, (char) 0xff};
+        final byte[] bytes = {0, 1, 0x7f, (byte) 0x80, (byte) 0xff};
+        final char[] expected = {0, 1, 0x7f, (char) 0x80, (char) 0xff};
         assertArrayEquals(expected, CharsetUtil.jGetUtfCharArray(bytes, null, 0, -1), "latin-1 for null charset");
     }
 

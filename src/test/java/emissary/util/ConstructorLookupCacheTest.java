@@ -45,16 +45,16 @@ class ConstructorLookupCacheTest extends UnitTest {
 
     private static final Class<ExampleClass> EXAMPLE_CLASS = ExampleClass.class;
 
-    private static final Class<?>[] ARGS_NONE = new Class<?>[] {};
+    private static final Class<?>[] ARGS_NONE = {};
     private static final Constructor<ExampleClass> EXAMPLE_CONSTRUCTOR_NONE = ExampleClass.getConstructor(ARGS_NONE);
 
-    private static final Class<?>[] ARGS_INT = new Class<?>[] {Integer.class};
+    private static final Class<?>[] ARGS_INT = {Integer.class};
     private static final Constructor<ExampleClass> EXAMPLE_CONSTRUCTOR_INT = ExampleClass.getConstructor(ARGS_INT);
 
-    private static final Class<?>[] ARGS_STRINGS = new Class<?>[] {String.class, String.class, List.class};
+    private static final Class<?>[] ARGS_STRINGS = {String.class, String.class, List.class};
     private static final Constructor<ExampleClass> EXAMPLE_CONSTRUCTOR_STRINGS = ExampleClass.getConstructor(ARGS_STRINGS);
 
-    private static final Class<?>[] ARGS_PRIM = new Class<?>[] {Integer.TYPE, Double.TYPE, Boolean.TYPE, String.class};
+    private static final Class<?>[] ARGS_PRIM = {Integer.TYPE, Double.TYPE, Boolean.TYPE, String.class};
     private static final Constructor<ExampleClass> EXAMPLE_CONSTRUCTOR_PRIM = ExampleClass.getConstructor(ARGS_PRIM);
 
     /**
