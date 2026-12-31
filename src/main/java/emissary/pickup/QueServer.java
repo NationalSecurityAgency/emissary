@@ -137,7 +137,7 @@ public abstract class QueServer extends Pausable {
                     String fn = i.next();
                     fnb.append(fn).append(",");
                 }
-                logger.warn("Processing exception on {}", fnb.toString(), e);
+                logger.warn("Processing exception on {}", fnb, e);
                 logger.debug("Initiating bundle failed msg for {}", paths.getBundleId());
                 space.bundleCompleted(paths.getBundleId(), false);
             }
