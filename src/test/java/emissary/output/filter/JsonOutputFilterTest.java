@@ -116,15 +116,15 @@ class JsonOutputFilterTest extends UnitTest {
 
         List<IBaseDataObject> nested = new ArrayList<>();
         for (int i = 1; i < 10; i++) {
-            IBaseDataObject record = DataObjectFactory.getInstance();
-            record.setFilename("/this/is/a/testfile-att-" + i);
-            record.setFileType("FTYPE-" + i);
-            record.putParameter("FOO_" + i, "BAR_" + i);
-            nested.add(record);
+            IBaseDataObject ibdoRecord = DataObjectFactory.getInstance();
+            ibdoRecord.setFilename("/this/is/a/testfile-att-" + i);
+            ibdoRecord.setFileType("FTYPE-" + i);
+            ibdoRecord.putParameter("FOO_" + i, "BAR_" + i);
+            nested.add(ibdoRecord);
         }
         payload.setExtractedRecords(nested);
-        for (IBaseDataObject record : nested) {
-            assertSame(payload, record.getTld(), "Extracted records should retain their runtime TLD reference");
+        for (IBaseDataObject nestedRecord : nested) {
+            assertSame(payload, nestedRecord.getTld(), "Extracted records should retain their runtime TLD reference");
         }
 
         List<IBaseDataObject> payloadList = new ArrayList<>();

@@ -933,9 +933,9 @@ public interface IBaseDataObject {
     /**
      * Add an extracted child
      *
-     * @param record the extracted child to add
+     * @param extractedRecord the extracted child to add
      */
-    void addExtractedRecord(IBaseDataObject record);
+    void addExtractedRecord(IBaseDataObject extractedRecord);
 
     /**
      * Add extracted children

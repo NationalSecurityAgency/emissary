@@ -184,20 +184,20 @@ public class KffFile implements KffFilter {
     /**
      * Compares the given hash/crc to the one in the record.
      *
-     * @param record bytes from the kff binary file, one record long
+     * @param kffBytes bytes from the kff binary file, one record long
      * @param hash HASH to compare to record
      * @param crc CRC to compare to record
      * @return &lt;0 if given value is less than record, &gt;0 if given value is greater than record, 0 if they match
      */
     @SuppressWarnings("PMD.UnusedPrivateMethod")
-    private static int compare(@Nonnull byte[] record, @Nonnull byte[] hash, long crc) {
+    private static int compare(@Nonnull byte[] kffBytes, @Nonnull byte[] hash, long crc) {
         int i;
 
         // Compare the hashes first. We can't compare the bytes directly because a Java byte is signed and may generate the
         // wrong result. We must convert to integers and then mask off the sign bits to get proper results.
         for (i = 0; i < hash.length; i++) {
             int ihash = hash[i] & 0xff;
-            int irec = record[i] & 0xff;
+            int irec = kffBytes[i] & 0xff;
             if (ihash < irec) {
                 return -1;
             } else if (ihash > irec) {
@@ -207,9 +207,9 @@ public class KffFile implements KffFilter {
 
         // If the hashes match, check the CRCs.
         if (crc != -1L) {
-            for (int j = 24; i < record.length; i++, j -= 8) {
+            for (int j = 24; i < kffBytes.length; i++, j -= 8) {
                 int icrc = ((int) crc >> j) & 0xff;
-                int irec = record[i] & 0xff;
+                int irec = kffBytes[i] & 0xff;
                 if (icrc < irec) {
                     return -1;
                 } else if (icrc > irec) {
