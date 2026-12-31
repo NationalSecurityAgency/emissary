@@ -253,7 +253,7 @@ public class RequestUtil {
                 sanitizedParameters.add(sanitizeParameter(parameter));
             }
         }
-        return sanitizedParameters.toArray(new String[0]);
+        return sanitizedParameters.toArray(String[]::new);
     }
 
     /**
