@@ -42,7 +42,7 @@ public class ResourceWatcher implements Runnable {
     protected transient Thread monitor = null;
 
     // Loop control
-    protected boolean timeToQuit = false;
+    protected volatile boolean timeToQuit = false;
 
     protected MetricRegistry metrics;
 
@@ -182,12 +182,18 @@ public class ResourceWatcher implements Runnable {
 
     public void resetStats() {
         // We use reflection to reset the histograms that track finished events, but leaves the namespace for active timers
+        final Field histogramField;
+        try {
+            histogramField = Timer.class.getDeclaredField("histogram");
+            histogramField.setAccessible(true);
+        } catch (NoSuchFieldException e) {
+            LOG.error("Issue resetting placeStats in ResourceWatcher", e);
+            return;
+        }
         for (Timer timer : this.metrics.getTimers().values()) {
             try {
-                Field histogramField = Timer.class.getDeclaredField("histogram");
-                histogramField.setAccessible(true);
                 histogramField.set(timer, new Histogram(new ExponentiallyDecayingReservoir()));
-            } catch (NoSuchFieldException | IllegalAccessException e) {
+            } catch (IllegalAccessException e) {
                 LOG.error("Issue resetting placeStats in ResourceWatcher", e);
             }
         }
