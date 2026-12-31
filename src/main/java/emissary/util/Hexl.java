@@ -1,7 +1,5 @@
 package emissary.util;
 
-import org.apache.commons.io.IOUtils;
-
 import java.io.DataInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -128,7 +126,7 @@ public class Hexl {
 
             try (InputStream theFile = Files.newInputStream(Path.of(argv[i]));
                     DataInputStream theStream = new DataInputStream(theFile)) {
-                theContent = IOUtils.toByteArray(theStream);
+                theContent = theStream.readAllBytes();
             } catch (IOException e) {
                 System.err.println("Error reading from " + argv[i]);
                 continue;
