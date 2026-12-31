@@ -11,7 +11,7 @@ import java.net.JarURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
+import java.util.Comparator;
 import java.util.Enumeration;
 import java.util.List;
 import java.util.jar.JarEntry;
@@ -214,7 +214,7 @@ public class ResourceReader {
             results.addAll(getFileResourcesFor(c, url, suffix));
         }
 
-        Collections.sort(results);
+        results.sort(Comparator.naturalOrder());
         return results;
     }
 
