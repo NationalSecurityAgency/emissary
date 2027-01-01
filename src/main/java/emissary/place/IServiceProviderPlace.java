@@ -111,6 +111,35 @@ public interface IServiceProviderPlace {
     List<IBaseDataObject> processHeavyDuty(IBaseDataObject payload) throws ResourceException;
 
     /**
+     * Optional override point for HD Agent calls that processes a batch of sibling payloads at once.
+     * <p>
+     * This is deliberately a distinct method name rather than an overload of {@link #processHeavyDuty(IBaseDataObject)} so
+     * that existing calls such as {@code processHeavyDuty(null)} do not become ambiguous. The default implementation
+     * preserves prior behavior by processing each payload individually, so existing places do not need to change. Places
+     * that opt into batch processing override this method; {@link #isBatchProcessingEnabled()} will then report
+     * {@code true} for them.
+     *
+     * @param payloadList list of sibling payloads to be processed
+     * @return list of IBaseDataObject result attachments
+     */
+    default List<IBaseDataObject> processHeavyDutyBatch(List<IBaseDataObject> payloadList) throws ResourceException {
+        List<IBaseDataObject> list = new ArrayList<>();
+        for (IBaseDataObject payload : payloadList) {
+            list.addAll(processHeavyDuty(payload));
+        }
+        return list;
+    }
+
+    /**
+     * Whether this place overrides {@link #processHeavyDutyBatch(List)} to handle the full sibling payload list at once
+     * 
+     * @return {@code true} if the place should be handed the full payload batch
+     */
+    default boolean isBatchProcessingEnabled() {
+        return false;
+    }
+
+    /**
      * Override point for non-HD agent calls
      * 
      * @param payload the payload to be processed
